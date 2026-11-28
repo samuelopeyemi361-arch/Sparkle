@@ -194,12 +194,71 @@ module.exports = async function handler(req, res) {
     if (!expected) return res.status(503).json({ error: "Marketplace admin storage credential is not configured." });
     const p = req.body || {};
     const slug = String(p.slug || "").trim();
-    const status = String(p.status || "");
-    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !["draft", "published", "archived"].includes(status)) {
-      return res.status(400).json({ error: "A valid product slug and status are required." });
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+      return res.status(400).json({ error: "A valid product slug is required." });
     }
+
     try {
-      const rows = await db("products?slug=eq." + encodeURIComponent(slug), "PATCH", { status, updated_at: new Date().toISOString() }, expected);
+      const existing = await db(
+        "products?select=source,supplier_price_rmb,exchange_rate_ngn_per_rmb&slug=eq." + encodeURIComponent(slug) + "&limit=1",
+        "GET", null, expected
+      );
+      if (!existing || !existing.length) return res.status(404).json({ error: "Product not found." });
+
+      const update = { updated_at: new Date().toISOString() };
+      if (p.status !== undefined) {
+        const status = String(p.status);
+        if (!["draft", "published", "archived"].includes(status)) {
+          return res.status(400).json({ error: "Invalid product status." });
+        }
+        update.status = status;
+      }
+
+      if (p.updates !== undefined) {
+        if (!p.updates || typeof p.updates !== "object" || Array.isArray(p.updates)) {
+          return res.status(400).json({ error: "Product updates must be an object." });
+        }
+        if (existing[0].source !== "manual") {
+          return res.status(400).json({ error: "Supplier-imported products must be rechecked against their 1688 listing before editing." });
+        }
+        const u = p.updates;
+        if (u.title !== undefined) {
+          const title = String(u.title || "").trim();
+          if (!title || title.length > 240) return res.status(400).json({ error: "Enter a valid product title." });
+          update.title = title;
+        }
+        if (u.description !== undefined) {
+          const description = String(u.description || "");
+          if (description.length > 20000) return res.status(400).json({ error: "Product description is too long." });
+          update.description = description || null;
+        }
+        if (u.category !== undefined) {
+          const category = String(u.category || "").trim();
+          if (category.length > 120) return res.status(400).json({ error: "Product category is too long." });
+          update.category = category || null;
+        }
+        if (u.variants !== undefined) {
+          if (!Array.isArray(u.variants) || u.variants.length > 100) return res.status(400).json({ error: "Product variants must be a list of up to 100 entries." });
+          update.variants = u.variants;
+        }
+        if (u.supplier_url !== undefined) update.supplier_url = u.supplier_url ? String(u.supplier_url).slice(0, 2048) : null;
+        if (u.supplier_price_rmb !== undefined || u.exchange_rate_ngn_per_rmb !== undefined) {
+          const rmb = u.supplier_price_rmb !== undefined ? Number(u.supplier_price_rmb) : Number(existing[0].supplier_price_rmb);
+          const rate = u.exchange_rate_ngn_per_rmb !== undefined ? Number(u.exchange_rate_ngn_per_rmb) : Number(existing[0].exchange_rate_ngn_per_rmb);
+          if (!Number.isFinite(rmb) || rmb < 0 || !Number.isFinite(rate) || rate <= 0) {
+            return res.status(400).json({ error: "Valid RMB price and positive exchange rate are required." });
+          }
+          update.supplier_price_rmb = rmb;
+          update.exchange_rate_ngn_per_rmb = rate;
+          update.product_price_ngn = Math.round(rmb * rate * 100) / 100;
+        }
+        if (u.source_checked_at !== undefined) update.source_checked_at = u.source_checked_at || null;
+      }
+
+      if (Object.keys(update).length === 1) {
+        return res.status(400).json({ error: "No product changes were provided." });
+      }
+      const rows = await db("products?slug=eq." + encodeURIComponent(slug), "PATCH", update, expected);
       if (!rows || !rows.length) return res.status(404).json({ error: "Product not found." });
       return res.status(200).json({ product: rows[0] });
     } catch (error) {
