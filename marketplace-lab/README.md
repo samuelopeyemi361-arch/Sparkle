@@ -23,15 +23,21 @@ This work remains on `feature/marketplace-1688-importer`. It is not merged into 
 - Branch: `feature/marketplace-1688-importer`
 - Preview lab: `/marketplace-lab/`
 - Each published product receives a stable slug-based share link: `/marketplace-lab/product.html?slug=<slug>`.
-- The connected catalogue API was smoke-tested successfully (HTTP 200; currently no published products).
-- Database policy smoke test: a valid marketplace admin token passed the draft-write check; a request without the token was denied. The temporary draft test was rolled back.
+- The connected catalogue and settings APIs were smoke-tested successfully (HTTP 200); the product list is currently empty and the admin RMB/NGN rate is intentionally unset.
+- The importer supports 1688 keyword search, product detail review, paginated search, draft saving, gallery storage, manual fallback drafts, private draft preview, and explicit publish/unpublish.
+- Manual draft editing updates the existing draft rather than creating a duplicate.
+- Product details and images are stored with a source-check timestamp; customer catalogue reads expose published rows only.
+- Static JavaScript checks passed for the Marketplace API routes and the catalogue/product page inline scripts. Preview route smoke tests passed; the protected POST supplier-import and image-storage paths still need a real API key and supplier image to test end to end.
 - The API reads/writes the dedicated `marketplace` schema. Preview-only Vercel variables are used; production environment and branch are unchanged.
 
-## 1688 importer limitation
+## 1688 importer and provider access
 - No real product listings are fabricated or scraped.
-- Automatic import still requires authorised 1688 Open Platform product-search/detail access, or a free/approved compliant feed.
-- No paid API/provider has been enabled. The importer must handle paging, variants, source IDs, image URLs, supplier price/stock refresh and unavailable listings.
-- Once a permitted source is available, imported rows enter the same catalogue as optional manually added products.
+- The importer has a server-side Nexscope adapter for 1688 product search and product detail. It supports a temporary API key supplied from the protected preview page; the key is not written to local storage, the database, or repository files.
+- Nexscope currently advertises a 1,000-credit trial for 3 days without a credit card. Its 1688 Product Search cost is variable (recently 10–19 credits per call); Product Detail is documented at 10 credits per call. Check the provider account's live estimate/usage before each request.
+- No provider key is configured and no paid request or API subscription has been enabled. A permanent, free and authorised 1688 data feed has not been secured.
+- The preview interface supports Chinese keyword search, pagination, offer detail, current supplier title/price/MOQ, SKU variants, and gallery import. Only admin-approved drafts are published.
+- The 1688 Open Platform's partner program is an alternative route, subject to its legal-entity/partner agreement and approval requirements.
+- The supplier import still needs a first real product test using an authorised key. Imported rows use the same catalogue tables as optional manual entries.
 
 ## Business rules retained
 - Customer preorder model: the owner places the 1688 order after the customer submits and pays.
