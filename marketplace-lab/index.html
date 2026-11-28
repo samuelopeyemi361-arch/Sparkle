@@ -83,13 +83,17 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
      <div><label for="importSupplierPrice">Supplier price (RMB ¥)</label><input id="importSupplierPrice" type="number" min="0" step="0.01" placeholder="Enter if not returned"></div>
      <div><label for="importMOQ">Minimum order quantity</label><input id="importMOQ" type="number" min="1" step="1" placeholder="Not provided"></div>
      <div class="full"><label for="importMainImageUrl">Main product photo URL</label><input id="importMainImageUrl" type="url" placeholder="Automatically filled from 1688 when available"></div>
-     <div class="full"><label for="importVariants">Available options / variants (one per line)</label><textarea id="importVariants" placeholder="Colours, sizes, models and other options"></textarea></div>
-     <div><label for="importWeight">Packed weight (kg)</label><input id="importWeight" type="number" min="0" step="0.001" placeholder="Not provided by supplier"></div>
+     <div class="full"><label for="importVariants">Available colour / size / model combinations (English)</label><textarea id="importVariants" placeholder="One exact 1688 option per line, e.g. Colour: Black | Size: M | Price: 12.50 | Stock: 20"></textarea><p class="hint">Keep only combinations the 1688 supplier actually sells. You can add multiple colours in one size or multiple sizes in one colour.</p></div>
+     <div><label for="importWeight">Packed weight (kg) — required to publish</label><input id="importWeight" type="number" min="0.001" step="0.001" placeholder="Enter supplier-confirmed weight"></div>
      <div><label for="importLength">Packed length (cm)</label><input id="importLength" type="number" min="0" step="0.1" placeholder="Not provided"></div>
      <div><label for="importWidth">Packed width (cm)</label><input id="importWidth" type="number" min="0" step="0.1" placeholder="Not provided"></div>
      <div><label for="importHeight">Packed height (cm)</label><input id="importHeight" type="number" min="0" step="0.1" placeholder="Not provided"></div>
+     <div class="full"><label for="importWeightConfirmationNote">1688 supplier weight confirmation record *</label><textarea id="importWeightConfirmationNote" placeholder="Example: Supplier confirmed gross packed weight in 1688 chat on 29 Nov 2026."></textarea></div>
+     <div class="full"><label class="checkline"><input id="importWeightConfirmed" type="checkbox"> I personally confirmed this packed weight with the 1688 supplier (not just copied an unverified page value).</label></div>
+     <div class="full"><label for="importQualityNotes">Product quality, material and supplier evidence (English) *</label><textarea id="importQualityNotes" placeholder="Record the actual material, quality grade, certificates or supplier quality details you checked. State clearly when the supplier provides no certificate or grade."></textarea></div>
+     <div class="full"><label class="checkline"><input id="importQualityChecked" type="checkbox"> I checked the product quality and the supplier's claims against the 1688 listing / supplier conversation.</label></div>
     </div>
-    <div class="status" id="importLogisticsStatus">Weight and packed dimensions will be filled only when the supplier listing provides them.</div>
+    <div class="status" id="importLogisticsStatus">A weight shown on a 1688 page is not treated as confirmed. The supplier must confirm the packed weight before publication.</div>
     <div class="pricebox"><div class="hint">Estimated product price only · freight not included</div><strong id="linkImportNairaPrice">₦ —</strong><div class="hint" id="linkImportRateNote">Admin exchange rate is used for the Naira calculation.</div></div>
     <div class="actions" style="margin-top:12px">
      <button class="primary" id="save1688Draft" type="button" disabled style="width:auto;flex:1">Save product as draft</button>
@@ -209,14 +213,35 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   if(typeof value==="string")return value;
   if(!value||typeof value!=="object")return String(value??"");
   const attrs=value.attributes||value.specAttributes||value.skuAttributes||value.properties;
+  let labels=[];
   if(Array.isArray(attrs)){
-   const labels=attrs.map(a=>typeof a==="string"?a:[a.name||a.attributeName||a.label||a.key,a.value||a.attributeValue||a.valueName].filter(Boolean).join(": ")).filter(Boolean);
-   if(labels.length)return labels.join(" · ");
+   labels=attrs.map(a=>typeof a==="string"?a:[a.name||a.attributeName||a.label||a.key,a.value||a.attributeValue||a.valueName].filter(Boolean).join(": ")).filter(Boolean);
   }
-  const label=value.label||value.name||value.skuName||value.specName;
-  if(label)return String(label);
-  const simple=Object.entries(value).filter(([k,v])=>!["skuId","specId","price","retailPrice","amountOnSale","cargoNumber"].includes(k)&&typeof v!=="object").map(([k,v])=>k+": "+v);
-  return simple.slice(0,4).join(" · ")||"Product option";
+  if(!labels.length){
+   const label=value.label||value.name||value.skuName||value.specName;
+   if(label)labels.push(String(label));
+  }
+  if(value.price_rmb!=null)labels.push("Price: "+value.price_rmb);
+  if(value.stock!=null)labels.push("Stock: "+value.stock);
+  if(!labels.length){
+   const simple=Object.entries(value).filter(([k,v])=>!["skuId","sku_id","specId","price","retailPrice","amountOnSale","cargoNumber","image_url"].includes(k)&&typeof v!=="object").map(([k,v])=>k+": "+v);
+   labels=simple.slice(0,4);
+  }
+  return labels.join(" | ")||"Product option";
+ }
+ function parseSkuEditor(text){
+  return String(text||"").split(/\n+/).map(line=>line.trim()).filter(Boolean).slice(0,100).map(line=>{
+   const attributes=[];let price=null,stock=null;
+   line.split("|").map(part=>part.trim()).filter(Boolean).forEach(part=>{
+    const split=part.match(/^([^:：=]+)\s*[:：=]\s*(.+)$/);
+    if(!split){attributes.push({name:"Option "+(attributes.length+1),value:part});return}
+    const key=split[1].trim(),value=split[2].trim(),normalized=key.toLowerCase();
+    if(/^(price|rmb|supplier price|¥)$/.test(normalized)){const n=Number(value.replace(/[¥,]/g,""));if(Number.isFinite(n)&&n>0)price=n;return}
+    if(/^(stock|inventory|quantity|qty)$/.test(normalized)){const n=Number(value.replace(/,/g,""));if(Number.isFinite(n)&&n>=0)stock=n;return}
+    attributes.push({name:key,value});
+   });
+   return {sku_id:null,attributes,price_rmb:price,stock,admin_entered:true};
+  }).filter(row=>row.attributes.length);
  }
  function updateLinkImportPrice(){
   const r=Number($("importSupplierPrice").value),rate=Number($("importRate").value);
@@ -236,7 +261,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    const payload=await response.json();
    if(!response.ok)throw new Error(payload.error||"Could not read this 1688 product.");
    const p=payload.product||{};
-   selected1688={offerId:String(p.offerId||""),title:p.title||"",supplier_url:p.supplier_url||url,supplier_price_rmb:p.supplier_price_rmb,image_url:p.image_url||"",gallery_urls:Array.isArray(p.gallery_urls)?p.gallery_urls:[],description:p.description||"",variants:Array.isArray(p.variants)?p.variants:[],moq:p.minimum_order_quantity??"",supplier_shop_name:p.supplier_shop_name||"",package_weight_kg:p.package_weight_kg,package_length_cm:p.package_length_cm,package_width_cm:p.package_width_cm,package_height_cm:p.package_height_cm,package_weight_source:p.package_weight_source};
+   selected1688={offerId:String(p.offerId||""),title:p.title||"",supplier_url:p.supplier_url||url,supplier_price_rmb:p.supplier_price_rmb,image_url:p.image_url||"",gallery_urls:Array.isArray(p.gallery_urls)?p.gallery_urls:[],description:p.description||"",variants:Array.isArray(p.variants)?p.variants:[],moq:p.minimum_order_quantity??"",supplier_shop_name:p.supplier_shop_name||"",supplier_quality_data:p.supplier_quality_data||{},package_weight_kg:p.package_weight_kg,package_length_cm:p.package_length_cm,package_width_cm:p.package_width_cm,package_height_cm:p.package_height_cm,package_weight_source:p.package_weight_source};
    $("detailOfferId").textContent="1688 offer "+selected1688.offerId;
    $("importTitle").value=selected1688.title;
    $("importDescription").value=selected1688.description;
@@ -246,6 +271,12 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    $("importMainImageUrl").value=selected1688.image_url;
    $("importVariants").value=selected1688.variants.map(formatImportedVariant).filter(Boolean).join("\n");
    selected1688.originalVariantsText=$("importVariants").value;
+   $("importWeightConfirmed").checked=false;
+   $("importWeightConfirmationNote").value="";
+   $("importQualityChecked").checked=false;
+   $("importQualityNotes").value=Object.keys(selected1688.supplier_quality_data||{}).length
+    ?"Supplier information returned by 1688 (inspect and write an English quality assessment before publishing): "+JSON.stringify(selected1688.supplier_quality_data)
+    :"No structured quality evidence was returned by the automatic reader. Check the material, quality grade and seller claims directly on 1688.";
    $("importWeight").value=selected1688.package_weight_kg??"";
    $("importLength").value=selected1688.package_length_cm??"";
    $("importWidth").value=selected1688.package_width_cm??"";
@@ -261,7 +292,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     '<div class="detailcell"><small>Minimum order</small><b>'+esc(selected1688.moq||"Not provided")+'</b></div></div>'+
     (images.length?'<div class="detailphotos">'+images.map(url=>'<img src="'+esc(url)+'" alt="Product photo" loading="lazy">').join("")+'</div>':'<div class="status error">No product photos were exposed by 1688. Paste a supplier image link into the Main product photo field before saving.</div>')+
     '<div class="status">'+(ex.title?"Title read":"Title not found")+' · '+(ex.photos||0)+' photo(s) · '+(ex.supplier_price?"price found":"price not returned")+' · '+(ex.variants||0)+' variant record(s) · '+(ex.weight?"weight found":"weight not provided")+'</div></div>';
-   $("importLogisticsStatus").textContent=selected1688.package_weight_kg!=null?"Packed weight read from the 1688 listing: "+selected1688.package_weight_kg+" kg. Verify it before calculating freight.": "1688 did not provide a verified packed weight. It is left blank for supplier confirmation; no weight has been guessed.";
+   $("importLogisticsStatus").textContent=selected1688.package_weight_kg!=null?"1688 listing shows "+selected1688.package_weight_kg+" kg, but this is NOT confirmed. Ask the supplier to confirm the gross packed weight and record their reply below.":"1688 did not provide a reliable packed weight. Ask the supplier and enter the confirmed figure below.";
    if(selected1688.package_length_cm==null&&selected1688.package_width_cm==null&&selected1688.package_height_cm==null)$("importLogisticsStatus").textContent+=" Packed dimensions were not provided either.";
    updateLinkImportPrice();
    $("importDetailPanel").scrollIntoView({behavior:"smooth",block:"start"});
@@ -289,16 +320,26 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    const variantsText=$("importVariants").value;
    const variants=variantsText===selected1688.originalVariantsText
     ? selected1688.variants
-    : variantsText.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+    : parseSkuEditor(variantsText);
+   const weight=nullableNumber("importWeight");
+   const weightConfirmed=$("importWeightConfirmed").checked;
+   const qualityChecked=$("importQualityChecked").checked;
+   const weightNote=$("importWeightConfirmationNote").value.trim();
+   const qualityNotes=$("importQualityNotes").value.trim();
+   if(weightConfirmed&&(!(weight>0)||weightNote.length<8)){setImportStatus("Enter a positive packed weight and the supplier's confirmation record before marking it confirmed.","error");return}
+   if(qualityChecked&&qualityNotes.length<12){setImportStatus("Record the quality / material / supplier evidence in English before marking quality checked.","error");return}
    const body={
     ...selected1688,title,description:$("importDescription").value.trim(),supplier_url:selected1688.supplier_url,
     supplier_offer_id:selected1688.offerId,source:"1688",supplier_shop_name:$("importShopName").value.trim(),
+    supplier_quality_data:selected1688.supplier_quality_data||{},
     supplier_price_rmb:supplierPrice,exchange_rate_ngn_per_rmb:rate,status:"draft",
     category:$("importCategory").value,variants,minimum_order_quantity:nullableNumber("importMOQ"),
     image_url:imageUrl,gallery_urls:selected1688.gallery_urls||[],
-    package_weight_kg:nullableNumber("importWeight"),package_length_cm:nullableNumber("importLength"),
+    package_weight_kg:weight,package_length_cm:nullableNumber("importLength"),
     package_width_cm:nullableNumber("importWidth"),package_height_cm:nullableNumber("importHeight"),
-    package_weight_source:nullableNumber("importWeight")===null?null:(selected1688.package_weight_source||"admin-entered; supplier confirmation pending"),
+    package_weight_source:weight===null?null:(selected1688.package_weight_source||"1688 listing; supplier confirmation required"),
+    package_weight_confirmed:weightConfirmed,package_weight_confirmation_note:weightConfirmed?weightNote:null,
+    quality_checked:qualityChecked,product_quality_notes:qualityNotes||null,
     source_checked_at:checkedAt,last_supplier_sync_at:checkedAt
    };
    const response=await fetch("/api/marketplace/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -342,12 +383,12 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    const products=Array.isArray(data.products)?data.products:[];
    count.textContent=products.length+" products";
    if(!products.length){root.innerHTML='<div class="empty">No imported products yet. Search 1688 and save a verified product as a draft.</div>';return}
-   root.innerHTML=products.map(p=>'<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"1688 product")+' · '+money(Number(p.product_price_ngn)||0)+' · '+esc(p.status||"draft")+'</small></div><div class="actions"><a class="secondary" href="/marketplace-lab/product.html?slug='+encodeURIComponent(p.slug)+'&preview=1" target="_blank" rel="noopener">Preview product</a>'+(p.status==="published"?'<button class="secondary danger" data-status-slug="'+esc(p.slug)+'" data-status="draft">Unpublish</button>':'<button class="secondary" data-status-slug="'+esc(p.slug)+'" data-status="published">Publish</button>')+'</div></div>').join("");
+   root.innerHTML=products.map(p=>'<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"1688 product")+' · '+money(Number(p.product_price_ngn)||0)+' · '+esc(p.status||"draft")+' · '+(p.package_weight_confirmed?"Weight confirmed":"Weight pending")+' · '+(p.quality_checked?"Quality checked":"Quality pending")+'</small></div><div class="actions"><a class="secondary" href="/marketplace-lab/product.html?slug='+encodeURIComponent(p.slug)+'&preview=1" target="_blank" rel="noopener">Preview product</a>'+(p.status==="published"?'<button class="secondary danger" data-status-slug="'+esc(p.slug)+'" data-status="draft">Unpublish</button>':'<button class="secondary" data-status-slug="'+esc(p.slug)+'" data-status="published">Publish</button>')+'</div></div>').join("");
    root.querySelectorAll("[data-status-slug]").forEach(button=>button.addEventListener("click",()=>setProductStatus(button.dataset.statusSlug,button.dataset.status)));
   }catch(error){count.textContent="Unavailable";root.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
  }
  async function setProductStatus(slug,status){
-  if(status==="published"&&!confirm("Publish this product to the customer catalogue? Confirm that the supplier price, variants, images and item details have been checked."))return;
+  if(status==="published"&&!confirm("Publish this 1688 product? The system will reject publication unless the packed weight has been confirmed directly with the supplier and the product quality check has been recorded in English."))return;
   if(status==="draft"&&!confirm("Remove this product from the published customer catalogue?"))return;
   try{
    const response=await fetch("/api/marketplace/product",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({slug,status})});
