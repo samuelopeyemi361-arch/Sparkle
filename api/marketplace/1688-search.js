@@ -1,11 +1,4 @@
 const https = require("https");
-const crypto = require("crypto");
-
-function safeEqual(a, b) {
-  const left = Buffer.from(String(a || ""));
-  const right = Buffer.from(String(b || ""));
-  return left.length === right.length && crypto.timingSafeEqual(left, right);
-}
 
 function requestJson(url, apiKey, body) {
   return new Promise((resolve, reject) => {
@@ -48,24 +41,33 @@ function requestJson(url, apiKey, body) {
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
-  const expected = process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN;
-  const authorization = String(req.headers.authorization || "");
-  const supplied = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : "";
-  if (!expected || !safeEqual(supplied, expected)) {
-    return res.status(401).json({ error: "Marketplace admin access required." });
+  if (process.env.VERCEL_ENV !== "preview") {
+    return res.status(404).json({ error: "The private 1688 importer is available only on the protected preview." });
   }
-  const apiKey = process.env.NEXSCOPE_API_KEY;
-  if (!apiKey) return res.status(503).json({ error: "No 1688 data provider is configured. No paid API request was sent." });
+
+  const apiKey = String(req.headers["x-nexscope-api-key"] || process.env.NEXSCOPE_API_KEY || "").trim();
+  if (!apiKey || apiKey.length > 300) {
+    return res.status(503).json({ error: "Paste your Nexscope API key in the private importer. No paid request was sent." });
+  }
   const keyword = String((req.body && req.body.keyword) || "").trim();
-  if (!keyword || keyword.length > 50) return res.status(400).json({ error: "Enter a product keyword (maximum 50 characters)." });
+  if (!keyword || keyword.length > 50) {
+    return res.status(400).json({ error: "Enter a Simplified Chinese product keyword (maximum 50 characters)." });
+  }
+  const pageIndex = Math.max(1, Math.min(100, Number(req.body && req.body.pageIndex) || 1));
+  const pageSize = Math.max(1, Math.min(20, Number(req.body && req.body.pageSize) || 20));
+
   try {
     const data = await requestJson("https://api.nexscope.ai/dl/productSearch", apiKey, {
       keyWord: keyword,
+      pageIndex,
+      pageSize,
+      cycle: "30",
       searchType: 1,
       sortField: "orderCount30d"
     });
-    return res.status(200).json({ data });
+    return res.status(200).json({ data, pageIndex, pageSize });
   } catch (error) {
     return res.status(502).json({ error: error.message || "1688 search provider is temporarily unavailable." });
   }
