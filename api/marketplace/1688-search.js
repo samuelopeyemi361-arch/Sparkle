@@ -1,4 +1,11 @@
 const https = require("https");
+const crypto = require("crypto");
+
+function safeEqual(a, b) {
+  const left = Buffer.from(String(a || ""));
+  const right = Buffer.from(String(b || ""));
+  return left.length === right.length && crypto.timingSafeEqual(left, right);
+}
 
 function requestJson(url, apiKey, body) {
   return new Promise((resolve, reject) => {
@@ -25,7 +32,10 @@ function requestJson(url, apiKey, body) {
         if (res.statusCode < 200 || res.statusCode >= 300) {
           return reject(new Error("1688 provider request failed with HTTP " + res.statusCode));
         }
-        resolve(parsed);
+        if (parsed && parsed.code !== undefined && Number(parsed.code) !== 0) {
+          return reject(new Error("1688 provider rejected the search request."));
+        }
+        resolve(parsed && parsed.data !== undefined ? parsed.data : parsed);
       });
     });
     req.on("timeout", () => req.destroy(new Error("1688 provider request timed out")));
@@ -39,13 +49,14 @@ module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
-  const expected = process.env.MARKETPLACE_IMPORT_ADMIN_TOKEN;
-  const supplied = (req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-  if (!expected || !supplied || supplied !== expected) {
-    return res.status(401).json({ error: "Marketplace importer is not configured for admin access yet." });
+  const expected = process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN;
+  const authorization = String(req.headers.authorization || "");
+  const supplied = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : "";
+  if (!expected || !safeEqual(supplied, expected)) {
+    return res.status(401).json({ error: "Marketplace admin access required." });
   }
   const apiKey = process.env.NEXSCOPE_API_KEY;
-  if (!apiKey) return res.status(503).json({ error: "1688 provider API key is not configured on the server yet." });
+  if (!apiKey) return res.status(503).json({ error: "No 1688 data provider is configured. No paid API request was sent." });
   const keyword = String((req.body && req.body.keyword) || "").trim();
   if (!keyword || keyword.length > 50) return res.status(400).json({ error: "Enter a product keyword (maximum 50 characters)." });
   try {
