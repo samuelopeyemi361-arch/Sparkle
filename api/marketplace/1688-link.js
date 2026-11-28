@@ -49,47 +49,66 @@ function safeImage(value) {
 function hasChinese(value) {
   return /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(String(value || ""));
 }
+const translationCache = new Map();
+let activeTranslations = 0;
+const translationWaiters = [];
+async function withTranslationLimit(task) {
+  if (activeTranslations >= 4) await new Promise(resolve => translationWaiters.push(resolve));
+  activeTranslations++;
+  try { return await task(); }
+  finally {
+    activeTranslations--;
+    const next = translationWaiters.shift();
+    if (next) next();
+  }
+}
 async function translateTextToEnglish(value) {
   const input = String(value || "").trim();
   if (!input || !hasChinese(input)) return input;
-  const chunks = [];
-  for (let i = 0; i < input.length; i += 700) chunks.push(input.slice(i, i + 700));
-  const output = [];
-  for (const chunk of chunks) {
-    const query = new URLSearchParams({ client: "dict-chrome-ex", sl: "auto", tl: "en", q: chunk });
-    const endpoints = [
-      "https://clients5.google.com/translate_a/t?" + query.toString(),
-      "https://translate.googleapis.com/translate_a/single?" + new URLSearchParams({ client: "gtx", sl: "auto", tl: "en", dt: "t", q: chunk }).toString()
-    ];
-    let translated = "";
-    for (const endpoint of endpoints) {
-      try {
-        const response = await fetch(endpoint, {
-          method: "GET",
-          redirect: "error",
-          signal: AbortSignal.timeout(7000),
-          headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 TheSparkleMarketplace/1.0" }
-        });
-        if (!response.ok) continue;
-        const data = await response.json();
-        if (Array.isArray(data) && Array.isArray(data[0])) {
-          if (typeof data[0][0] === "string") translated = String(data[0][0] || "");
-          else translated = data[0].map(part => Array.isArray(part) ? String(part[0] || "") : "").join("");
-        } else if (data && Array.isArray(data.sentences)) {
-          translated = data.sentences.map(part => String(part.trans || "")).join("");
-        } else if (Array.isArray(data) && typeof data[0] === "string") {
-          translated = data[0];
-        }
-        if (translated.trim() && !hasChinese(translated)) break;
-        translated = "";
-      } catch (_) {}
+  if (translationCache.has(input)) return translationCache.get(input);
+  const pending = withTranslationLimit(async () => {
+    const chunks = [];
+    for (let i = 0; i < input.length; i += 700) chunks.push(input.slice(i, i + 700));
+    const output = [];
+    for (const chunk of chunks) {
+      const query = new URLSearchParams({ client: "dict-chrome-ex", sl: "auto", tl: "en", q: chunk });
+      const endpoints = [
+        "https://clients5.google.com/translate_a/t?" + query.toString(),
+        "https://translate.googleapis.com/translate_a/single?" + new URLSearchParams({ client: "gtx", sl: "auto", tl: "en", dt: "t", q: chunk }).toString()
+      ];
+      let translated = "";
+      for (const endpoint of endpoints) {
+        try {
+          const response = await fetch(endpoint, {
+            method: "GET",
+            redirect: "error",
+            signal: AbortSignal.timeout(7000),
+            headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 TheSparkleMarketplace/1.0" }
+          });
+          if (!response.ok) continue;
+          const data = await response.json();
+          if (Array.isArray(data) && Array.isArray(data[0])) {
+            if (typeof data[0][0] === "string") translated = String(data[0][0] || "");
+            else translated = data[0].map(part => Array.isArray(part) ? String(part[0] || "") : "").join("");
+          } else if (data && Array.isArray(data.sentences)) {
+            translated = data.sentences.map(part => String(part.trans || "")).join("");
+          } else if (Array.isArray(data) && typeof data[0] === "string") {
+            translated = data[0];
+          }
+          if (translated.trim() && !hasChinese(translated)) break;
+          translated = "";
+        } catch (_) {}
+      }
+      if (!translated.trim() || hasChinese(translated)) {
+        throw new Error("English translation could not be confirmed. The product was not imported; try again or enter the product details in English.");
+      }
+      output.push(translated.trim());
     }
-    if (!translated.trim() || hasChinese(translated)) {
-      throw new Error("English translation could not be confirmed. The product was not imported; try again or enter the product details in English.");
-    }
-    output.push(translated.trim());
-  }
-  return output.join(" ").replace(/\s+/g, " ").trim();
+    return output.join(" ").replace(/\s+/g, " ").trim();
+  });
+  translationCache.set(input, pending);
+  try { return await pending; }
+  catch (error) { translationCache.delete(input); throw error; }
 }
 async function translateTreeToEnglish(value, depth = 0) {
   if (depth > 10 || value == null) return value;
