@@ -100,7 +100,7 @@ function measure(value, dimension) {
     const unit = value.unit ?? value.measureUnit ?? value.unitName ?? "";
     if (amount != null) value = String(amount) + " " + String(unit);
   }
-  const match = String(value).replace(/,/g, "").match(/(\d+(?:\.\d+)?)\s*(kg|公斤|千克|g|克|cm|厘米|mm|毫米|m|米)\b?/i);
+  const match = String(value).replace(/,/g, "").match(/(\d+(?:\.\d+)?)\s*(kg|公斤|千克|g|克|cm|厘米|mm|毫米|m|米)/i);
   if (!match) return null;
   const n = Number(match[1]), unit = match[2].toLowerCase();
   if (dimension === "weight") {
