@@ -39,8 +39,10 @@ function safeImage(value) {
   if (raw.startsWith("http://")) raw = "https://" + raw.slice(7);
   try {
     const u = new URL(raw);
-    if (u.protocol !== "https:" || !allowedHost(u.hostname)) return "";
-    if (!/(?:alicdn|1688)\.com$/i.test(u.hostname)) return "";
+    const host = u.hostname.toLowerCase();
+    const trustedImageHost = allowedHost(host) || host === "alicdn.com" || host.endsWith(".alicdn.com");
+    if (u.protocol !== "https:" || !trustedImageHost) return "";
+    if (!/(?:alicdn|1688)\.com$/i.test(host)) return "";
     if (!/(?:\/img\/|\/ibank\/|\/image\/|\/pic\/|\.(?:jpe?g|png|webp)(?:$|\?))/i.test(u.pathname + u.search)) return "";
     return u.href;
   } catch (_) { return ""; }
