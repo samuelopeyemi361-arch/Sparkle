@@ -125,12 +125,17 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    const offerId = String(p.supplier_offer_id || "").replace(/[^0-9]/g, "").slice(0, 20);
-    const slug = slugify(p.slug || title) + "-" + (offerId || crypto.randomBytes(3).toString("hex")).slice(-8).toLowerCase();
+    const offerId = String(p.supplier_offer_id || "").trim();
+    if (source === "1688" && !/^\\d{5,20}$/.test(offerId)) {
+      return res.status(400).json({ error: "A valid 1688 offer ID is required for supplier products." });
+    }
+    const slugBase = slugify(p.slug || title) || "1688-product";
+    const slugSuffix = source === "1688" ? offerId.slice(-8).toLowerCase() : crypto.randomBytes(3).toString("hex");
+    const slug = slugBase + "-" + slugSuffix;
     const row = {
       slug, source,
       supplier_url: p.supplier_url || null,
-      supplier_offer_id: offerId || null,
+      supplier_offer_id: source === "1688" ? offerId : (offerId || null),
       title,
       image_url: images.image_url,
       gallery_urls: images.gallery_urls,
