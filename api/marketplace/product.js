@@ -131,8 +131,7 @@ module.exports = async function handler(req, res) {
   }
   if (req.method === "POST") {
     const expected = process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN;
-    const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
-    if (!expected || !safeEqual(supplied, expected)) return res.status(401).json({ error: "Admin access required." });
+    if (!adminAuthorized(req)) return res.status(401).json({ error: "Admin access required." });
     const p = req.body || {};
     const title = String(p.title || "").trim();
     const rmb = Number(p.supplier_price_rmb), rate = Number(p.exchange_rate_ngn_per_rmb);
