@@ -7,10 +7,13 @@
 <script>
 (async function(){
   const root=document.getElementById("app");
-  const slug=new URLSearchParams(location.search).get("slug");
+  const params=new URLSearchParams(location.search);
+  const slug=params.get("slug");
+  const preview=params.get("preview")==="1";
+  if(preview){const robots=document.querySelector('meta[name="robots"]');if(robots)robots.content="noindex,nofollow";}
   if(!slug){root.textContent="Product link is incomplete.";return}
   try{
-    const r=await fetch("/api/marketplace/product?slug="+encodeURIComponent(slug));
+    const r=await fetch("/api/marketplace/product?slug="+encodeURIComponent(slug)+(preview?"&admin=1":""));
     const j=await r.json();
     if(!r.ok)throw new Error(j.error||"Product unavailable");
     const p=j.product;
