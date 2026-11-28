@@ -298,8 +298,31 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    $("importDetailPanel").scrollIntoView({behavior:"smooth",block:"start"});
    setImportStatus("Product information read directly from the 1688 link. Check the photos and correct any missing details before saving.","ok");
   }catch(error){
-   selected1688=null;$("importDetail").innerHTML='<div class="status error">'+esc(error.message)+'</div>';
-   setImportStatus(error.message,"error");$("importDetailPanel").hidden=false;
+   const offerMatch=url.match(/(?:offer|product)\/(\d+)(?:\.html)?/i);
+   selected1688={offerId:offerMatch?offerMatch[1]:"",title:"",supplier_url:url,supplier_price_rmb:null,image_url:"",gallery_urls:[],description:"",variants:[],moq:"",supplier_shop_name:"",supplier_quality_data:{},package_weight_kg:null,package_length_cm:null,package_width_cm:null,package_height_cm:null,package_weight_source:"manual"};
+   $("detailOfferId").textContent=selected1688.offerId?"1688 offer "+selected1688.offerId:"1688 product link";
+   $("importTitle").value="";
+   $("importDescription").value="";
+   $("importShopName").value="";
+   $("importSupplierPrice").value="";
+   $("importMOQ").value="";
+   $("importMainImageUrl").value="";
+   $("importVariants").value="";
+   $("importWeight").value="";
+   $("importLength").value="";
+   $("importWidth").value="";
+   $("importHeight").value="";
+   $("importWeightConfirmed").checked=false;
+   $("importWeightConfirmationNote").value="";
+   $("importQualityChecked").checked=false;
+   $("importQualityNotes").value="";
+   $("importCategory").value="";
+   $("importDetail").innerHTML='<div class="status error">1688 accepted this link, but did not expose the product details to the automatic reader.</div><p class="hint"><b>You can still add this product.</b> The original 1688 link has been kept. Enter the details you can see on the supplier page in the English fields below. Add the product photos and every actual colour/size combination. Leave unknown values blank and confirm packed weight directly with the supplier.</p>';
+   $("importLogisticsStatus").textContent="Manual product entry selected. Packed weight and dimensions must be checked with the supplier; do not guess.";
+   updateLinkImportPrice();
+   $("importDetailPanel").hidden=false;
+   setImportStatus("The 1688 link is valid, but automatic reading was blocked. Manual entry is ready below; your original supplier link is saved.","error");
+   $("importTitle").focus();
   }finally{button.disabled=false;button.textContent="Read product details"}
  }
  ["importSupplierPrice","importRate","importTitle","importMainImageUrl","importCategory"].forEach(id=>{ $(id).addEventListener("input",updateLinkImportPrice); $(id).addEventListener("change",updateLinkImportPrice); });
