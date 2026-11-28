@@ -184,6 +184,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
 
  let selected1688=null;
  let savedRate=null;
+ let offerCache=new Map();
  function providerKey(){return $("providerKey").value.trim()}
  function setImportStatus(message,kind){const node=$("importerStatus");node.textContent=message;node.className="status"+(kind?" "+kind:"")}
  function findOfferArray(value,depth=0){
@@ -217,10 +218,11 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  }
  function displayOffers(items){
   const root=$("searchResults"),unique=[...new Map(items.map(x=>[x.offerId,x])).values()];
+  offerCache=new Map(unique.map(item=>[item.offerId,item]));
   $("searchCount").textContent=unique.length+" products";
   if(!unique.length){root.innerHTML='<div class="empty">No product cards were found in the provider response. Try another Chinese keyword.</div>';return}
   root.innerHTML=unique.slice(0,30).map(item=>'<div class="offer-card">'+(item.imageUrl?'<img src="'+esc(item.imageUrl)+'" alt="">':'<div class="empty">No photo</div>')+'<div><b>'+esc(item.title)+'</b><small>Offer ID: '+esc(item.offerId)+'</small><small>Supplier price shown by search: '+esc(item.price||"Not returned")+'</small><div class="actions"><button class="secondary" type="button" data-load-offer="'+esc(item.offerId)+'">Get full details</button><a class="secondary" href="https://detail.1688.com/offer/'+encodeURIComponent(item.offerId)+'.html" target="_blank" rel="noopener">Open on 1688</a></div></div></div>').join("");
-  root.querySelectorAll("[data-load-offer]").forEach(button=>button.addEventListener("click",()=>load1688Details(button.dataset.loadOffer)));
+  root.querySelectorAll("[data-load-offer]").forEach(button=>button.addEventListener("click",()=>load1688Details(button.dataset.loadOffer,offerCache.get(button.dataset.loadOffer))));
  }
  async function search1688(keyword,category){
   const key=providerKey(),query=String(keyword||$("searchKeyword").value).trim();
@@ -256,7 +258,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   const raw=String(value).replace(/,/g,"").match(/\d+(?:\.\d+)?/);
   if(!raw)return null;const amount=Number(raw[0]);return Number.isFinite(amount)&&amount>0?amount:null;
  }
- async function load1688Details(offerId){
+ async function load1688Details(offerId,searchOffer){
   const key=providerKey();
   if(!key){setImportStatus("Paste your Nexscope API key to continue.","error");return}
   $("importDetailPanel").hidden=false;
@@ -268,16 +270,19 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    const payload=await response.json();
    if(!response.ok)throw new Error(payload.error||"Could not load product details.");
    const d=payload.data||{};
-   const title=recursiveValue(d,["subject","title","productTitle","offerTitle"]);
+   const title=recursiveValue(d,["subject","title","productTitle","offerTitle"])||(searchOffer&&searchOffer.title);
    const skuList=Array.isArray(d.skuList)?d.skuList:[];
    const saleInfo=d.saleInfo||{};
    let price=parsePrice(saleInfo.retailPrice)||parsePrice(recursiveValue(d,["retailPrice"]));
    if(!price&&Array.isArray(saleInfo.priceRanges)&&saleInfo.priceRanges.length)price=parsePrice(saleInfo.priceRanges[0].price);
    if(!price&&skuList.length)price=parsePrice(skuList.find(x=>parsePrice(x.retailPrice)||parsePrice(x.price))?.retailPrice||skuList.find(x=>parsePrice(x.price))?.price);
    if(!price)price=parsePrice(recursiveValue(d,["price"]));
-   const images=[...new Set(collectImages(d))].slice(0,12);
+   if(!price&&searchOffer)price=parsePrice(searchOffer.price);
+   const imageCandidates=collectImages(d);
+   if(searchOffer&&searchOffer.imageUrl&&isSupplierImage(searchOffer.imageUrl))imageCandidates.push(searchOffer.imageUrl);
+   const images=[...new Set(imageCandidates)].slice(0,12);
    const variants=skuList.length?skuList.slice(0,100):(Array.isArray(d.productAttributes)?d.productAttributes.slice(0,100):[]);
-   const moq=recursiveValue(d,["minOrderQuantity","beginAmount","batchNumber"]);
+   const moq=recursiveValue(d,["minOrderQuantity","beginAmount","batchNumber","quantityBegin","startQuantity"])||(searchOffer&&searchOffer.raw&&searchOffer.raw.quantityBegin);
    const desc=recursiveValue(d,["description","productDescription","detail"]);
    selected1688={offerId:String(offerId),title:title?String(title):"",supplier_url:"https://detail.1688.com/offer/"+encodeURIComponent(offerId)+".html",supplier_price_rmb:price,image_url:images[0]||"",gallery_urls:images.slice(1),description:typeof desc==="string"?desc:"",variants,moq:moq==null?"":String(moq),raw:d};
    if(!Array.from($("importCategory").options).some(option=>option.value===$("importCategory").value))$("importCategory").value="";
