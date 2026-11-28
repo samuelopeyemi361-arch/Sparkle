@@ -45,7 +45,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     <label for="searchKeyword">Search 1688 in Simplified Chinese</label>
     <input id="searchKeyword" maxlength="50" placeholder="例如：蓝牙耳机">
     <button class="primary" id="search1688" type="button">Search 1688 products</button>
-    <div class="hint" style="margin-top:9px">Credit notice: 1688 search recently costs 10–19 credits per call (average 19); product detail costs 10 credits per call. Provider charges can change, so check your Nexscope usage. No request is made until you press Search.</div>
+    <div class="hint" style="margin-top:9px">Credit notice: 1688 search recently costs 10–19 credits per call (average 19); product detail costs 10 credits per call. Trial limit: one request at a time, at least one second apart. Charges can change; check Nexscope usage. No request is made until you press Search.</div>
     <div class="categories" id="categorySearches">
      <button type="button" class="cat" data-keyword="手机配件" data-category="Phone accessories">Phone accessories</button>
      <button type="button" class="cat" data-keyword="蓝牙耳机" data-category="Electronics">Electronics</button>
@@ -198,10 +198,23 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  let selected1688=null;
  let savedRate=null;
  let offerCache=new Map();
+ let supplierRequestBusy=false;
+ let lastSupplierRequestAt=0;
  let currentOffers=[];
  let currentPage=1;
  let currentKeyword="";
  function providerKey(){return $("providerKey").value.trim()}
+ async function supplierApiRequest(path,key,payload){
+  if(supplierRequestBusy)throw new Error("An 1688 request is already running. Wait for it to finish before starting another.");
+  const wait=Math.max(0,1100-(Date.now()-lastSupplierRequestAt));
+  if(wait)await new Promise(resolve=>setTimeout(resolve,wait));
+  if(supplierRequestBusy)throw new Error("An 1688 request is already running. Wait for it to finish before starting another.");
+  supplierRequestBusy=true;
+  lastSupplierRequestAt=Date.now();
+  try{
+   return await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","x-nexscope-api-key":key},body:JSON.stringify(payload)});
+  }finally{supplierRequestBusy=false}
+ }
  function setImportStatus(message,kind){const node=$("importerStatus");node.textContent=message;node.className="status"+(kind?" "+kind:"")}
  function findOfferArray(value,depth=0){
   if(depth>7||value==null)return [];
@@ -253,7 +266,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   setImportStatus("Searching 1688. This search uses Nexscope credits; the recent documented range is 10–19 per call.","");
   try{
    const page=append?currentPage+1:1;
-   const response=await fetch("/api/marketplace/1688-search",{method:"POST",headers:{"Content-Type":"application/json","x-nexscope-api-key":key},body:JSON.stringify({keyword:query,pageIndex:page,pageSize:20})});
+   const response=await supplierApiRequest("/api/marketplace/1688-search",key,{keyword:query,pageIndex:page,pageSize:20});
    const payload=await response.json();
    if(!response.ok)throw new Error(payload.error||"1688 search failed.");
    const items=findOfferArray(payload.data);
@@ -289,7 +302,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   $("importDetail").innerHTML='<div class="empty">Fetching supplier details…</div>';
   $("save1688Draft").disabled=true;
   try{
-   const response=await fetch("/api/marketplace/1688-detail",{method:"POST",headers:{"Content-Type":"application/json","x-nexscope-api-key":key},body:JSON.stringify({offerId})});
+   const response=await supplierApiRequest("/api/marketplace/1688-detail",key,{offerId});
    const payload=await response.json();
    if(!response.ok)throw new Error(payload.error||"Could not load product details.");
    const d=payload.data||{};
