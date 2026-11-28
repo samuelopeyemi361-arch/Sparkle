@@ -33,7 +33,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
 <body>
 <header><div class="brand">TheSparkle <small>MARKETPLACE · PRIVATE BUILD LAB</small></div></header>
 <main>
- <section class="intro"><h1>TheSparkle Marketplace</h1><p>Automatic 1688 catalogue is the primary product source. Manual product upload is optional.</p></section>
+ <section class="intro"><h1>TheSparkle Marketplace</h1><p>Choose a product on 1688, paste its link, and review the details TheSparkle reads automatically.</p></section>
  <div class="layout">
   <div>
    <section class="panel">
@@ -42,7 +42,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     <label for="linkImportUrl">1688 product link</label>
     <input id="linkImportUrl" type="url" inputmode="url" placeholder="https://detail.1688.com/offer/123456789.html">
     <button class="primary" id="inspect1688Link" type="button">Read product details</button>
-    <p class="hint">No Nexscope account, API key or search credits are used. You choose the product on 1688, then paste its link here. Some 1688 pages block automatic reading or hide logistics data; anything not supplied will stay blank for you to enter.</p>
+    <p class="hint">No third-party product-search subscription or search credits are needed. You choose the product on 1688, then paste its link here. Some 1688 pages block automatic reading or hide logistics data; anything not supplied will stay blank for you to enter.</p>
    </section>
    <div id="legacyPaidSearch" hidden>
     <input id="providerKey" type="password">
@@ -430,7 +430,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    setImportStatus(error.message,"error");$("importDetailPanel").hidden=false;
   }finally{button.disabled=false;button.textContent="Read product details"}
  }
- ["importSupplierPrice","importRate","importTitle","importMainImageUrl","importCategory"].forEach(id=>$(id).addEventListener("input",updateLinkImportPrice));
+ ["importSupplierPrice","importRate","importTitle","importMainImageUrl","importCategory"].forEach(id=>{ $(id).addEventListener("input",updateLinkImportPrice); $(id).addEventListener("change",updateLinkImportPrice); });
  $("linkImportUrl").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();inspect1688Link()}});
  $("inspect1688Link").addEventListener("click",inspect1688Link);
  async function save1688Draft(){
