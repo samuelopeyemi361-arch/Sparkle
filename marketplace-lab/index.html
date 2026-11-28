@@ -89,6 +89,10 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    <section class="panel" id="importDetailPanel" hidden>
     <div class="topline"><h2>Selected 1688 product</h2><span class="count" id="detailOfferId"></span></div>
     <div id="importDetail" class="empty">Choose a search result to fetch full supplier details.</div>
+    <label for="importTitle">Customer-facing product title</label>
+    <input id="importTitle" maxlength="240" placeholder="Review and translate the supplier title if necessary">
+    <label for="importDescription">Product description and specifications</label>
+    <textarea id="importDescription" placeholder="Supplier details; remove or correct any unverified claims"></textarea>
     <label for="importCategory">Marketplace category</label>
     <select id="importCategory"><option value="">Choose the product category</option><option>Phone accessories</option><option>Electronics</option><option>Home & kitchen</option><option>Fashion</option><option>Beauty & personal care</option><option>Baby & kids</option><option>Automotive</option><option>Sports & outdoors</option><option>Tools & hardware</option><option>Office supplies</option><option>Other</option></select>
     <div class="actions" style="margin-top:12px">
@@ -259,6 +263,8 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    const desc=recursiveValue(d,["description","productDescription","detail"]);
    selected1688={offerId:String(offerId),title:title?String(title):"",supplier_url:"https://detail.1688.com/offer/"+encodeURIComponent(offerId)+".html",supplier_price_rmb:price,image_url:images[0]||"",gallery_urls:images.slice(1),description:typeof desc==="string"?desc:"",variants,moq:moq==null?"":String(moq),raw:d};
    if(!Array.from($("importCategory").options).some(option=>option.value===$("importCategory").value))$("importCategory").value="";
+   $("importTitle").value=selected1688.title;
+   $("importDescription").value=selected1688.description;
    const rate=Number($("importRate").value)||0;
    $("importDetail").innerHTML='<div><b>'+esc(selected1688.title||"1688 offer "+offerId)+'</b><div class="detailgrid"><div class="detailcell"><small>Supplier price</small><b>'+(price?"¥"+price:"Not returned — verify before saving")+'</b></div><div class="detailcell"><small>Minimum order</small><b>'+esc(selected1688.moq||"Not returned")+'</b></div><div class="detailcell"><small>Images found</small><b>'+images.length+'</b></div><div class="detailcell"><small>Variant records</small><b>'+variants.length+'</b></div></div>'+(images.length?'<div class="detailphotos">'+images.map(url=>'<img src="'+esc(url)+'" alt="">').join("")+'</div>':'<div class="status error">No supported 1688 image URLs were returned. This item cannot be imported with an empty photo set.</div>')+(rate&&price?'<div class="pricebox"><div class="hint">Indicative product price before shipping</div><strong>'+money(price*rate)+'</strong><div class="hint">¥'+price+' × ₦'+rate+' per RMB</div></div>':'<div class="status">Set the admin exchange rate before saving this product.</div>')+'</div>';
    $("save1688Draft").disabled=!(selected1688.title&&price&&images.length&&rate>0&&$("importCategory").value);
@@ -267,15 +273,16 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  }
  async function save1688Draft(){
   if(!selected1688)return;
+  if(!$("importTitle").value.trim()){setImportStatus("Enter a customer-facing product title first.","error");return}
   const rate=Number($("importRate").value);
   if(!(rate>0)){setImportStatus("Set a valid exchange rate first.","error");return}
   const button=$("save1688Draft");button.disabled=true;button.textContent="Saving images and draft…";
   try{
-   const body={...selected1688,supplier_offer_id:selected1688.offerId,source:"1688",exchange_rate_ngn_per_rmb:rate,status:"draft",category:$("importCategory").value};
+   const body={...selected1688,title:$("importTitle").value.trim(),description:$("importDescription").value.trim(),supplier_offer_id:selected1688.offerId,source:"1688",exchange_rate_ngn_per_rmb:rate,status:"draft",category:$("importCategory").value};
    const response=await fetch("/api/marketplace/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
    const payload=await response.json();
    if(!response.ok)throw new Error(payload.error||"Product draft could not be saved.");
-   $("importDetail").insertAdjacentHTML("beforeend",'<div class="status ok">Saved as draft. '+Number(payload.images_saved_to_storage||0)+' product image(s) saved to Marketplace storage.</div>');
+   $("importDetail").insertAdjacentHTML("beforeend",'<div class="status ok">Saved as draft. '+Number(payload.images_saved_to_storage||0)+' product image(s) saved or reused in Marketplace storage.</div>');
    setImportStatus("Product saved as a draft. It is not visible to customers until published.","ok");
    await loadAdminProducts();await loadCatalogue();
   }catch(error){setImportStatus(error.message,"error");alert(error.message)}
