@@ -63,6 +63,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    <section class="panel">
     <div class="topline"><h2>1688 search results</h2><span class="count" id="searchCount">No search yet</span></div>
     <div id="searchResults" class="draftlist"><div class="empty">Choose a product category or enter a Chinese keyword to search 1688.</div></div>
+    <button class="secondary" id="loadMore1688" type="button" hidden style="width:100%;margin-top:10px">Load more 1688 results · 12 credits</button>
    </section>
    <section class="panel">
     <h2>Admin RMB → NGN exchange rate</h2>
@@ -185,6 +186,9 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  let selected1688=null;
  let savedRate=null;
  let offerCache=new Map();
+ let currentOffers=[];
+ let currentPage=1;
+ let currentKeyword="";
  function providerKey(){return $("providerKey").value.trim()}
  function setImportStatus(message,kind){const node=$("importerStatus");node.textContent=message;node.className="status"+(kind?" "+kind:"")}
  function findOfferArray(value,depth=0){
@@ -224,22 +228,29 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   root.innerHTML=unique.slice(0,30).map(item=>'<div class="offer-card">'+(item.imageUrl?'<img src="'+esc(item.imageUrl)+'" alt="">':'<div class="empty">No photo</div>')+'<div><b>'+esc(item.title)+'</b><small>Offer ID: '+esc(item.offerId)+'</small><small>Supplier price shown by search: '+esc(item.price||"Not returned")+'</small><div class="actions"><button class="secondary" type="button" data-load-offer="'+esc(item.offerId)+'">Get full details</button><a class="secondary" href="https://detail.1688.com/offer/'+encodeURIComponent(item.offerId)+'.html" target="_blank" rel="noopener">Open on 1688</a></div></div></div>').join("");
   root.querySelectorAll("[data-load-offer]").forEach(button=>button.addEventListener("click",()=>load1688Details(button.dataset.loadOffer,offerCache.get(button.dataset.loadOffer))));
  }
- async function search1688(keyword,category){
-  const key=providerKey(),query=String(keyword||$("searchKeyword").value).trim();
+ async function search1688(keyword,category,append){
+  const key=providerKey(),query=String(keyword||currentKeyword||$("searchKeyword").value).trim();
   if(category!==undefined)$("importCategory").value=category;
-  else if(!keyword)$("importCategory").value="";
+  else if(!keyword&&!append)$("importCategory").value="";
+  if(!append){currentPage=1;currentOffers=[];currentKeyword=query;}
+
   if(!key){setImportStatus("Paste a Nexscope API key first. The free trial is optional; no request has been sent.","error");$("providerKey").focus();return}
   if(!query){setImportStatus("Enter a Simplified Chinese search phrase.","error");return}
   $("searchKeyword").value=query;
   $("search1688").disabled=true; $("search1688").textContent="Searching…";
   setImportStatus("Searching 1688. This request uses 12 Nexscope credits.","");
   try{
-   const response=await fetch("/api/marketplace/1688-search",{method:"POST",headers:{"Content-Type":"application/json","x-nexscope-api-key":key},body:JSON.stringify({keyword:query,pageIndex:1,pageSize:20})});
+   const page=append?currentPage+1:1;
+   const response=await fetch("/api/marketplace/1688-search",{method:"POST",headers:{"Content-Type":"application/json","x-nexscope-api-key":key},body:JSON.stringify({keyword:query,pageIndex:page,pageSize:20})});
    const payload=await response.json();
    if(!response.ok)throw new Error(payload.error||"1688 search failed.");
    const items=findOfferArray(payload.data);
-   displayOffers(items);
-   setImportStatus("Search completed. Select a listing to inspect its current supplier details.","ok");
+   currentPage=page;
+   currentOffers=append?[...currentOffers,...items]:items;
+   displayOffers(currentOffers);
+   const total=Number(payload.data&&payload.data.total)||0;
+   $("loadMore1688").hidden=items.length<20||(total>0&&currentOffers.length>=total);
+   setImportStatus("Search completed. Each additional page uses another 12 credits. Select a listing to inspect its supplier details.","ok");
   }catch(error){$("searchCount").textContent="Search failed";$("searchResults").innerHTML='<div class="empty">'+esc(error.message)+'</div>';setImportStatus(error.message,"error")}
   finally{$("search1688").disabled=false;$("search1688").textContent="Search 1688 products"}
  }
@@ -357,6 +368,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   }catch(error){alert(error.message)}
  }
  $("search1688").addEventListener("click",()=>search1688());
+ $("loadMore1688").addEventListener("click",()=>search1688(currentKeyword,undefined,true));
  $("searchKeyword").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();search1688()}});
  $("categorySearches").querySelectorAll("[data-keyword]").forEach(button=>button.addEventListener("click",()=>search1688(button.dataset.keyword,button.dataset.category)));
  $("save1688Draft").addEventListener("click",save1688Draft);
