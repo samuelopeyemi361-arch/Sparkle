@@ -1,20 +1,24 @@
 const crypto = require("crypto");
+
 function safeEqual(a, b) {
   const left = Buffer.from(String(a || ""));
   const right = Buffer.from(String(b || ""));
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
+
 function slugify(value) {
   return String(value || "").normalize("NFKD").toLowerCase()
     .replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "").slice(0, 70);
 }
+
 function config() {
   const url = process.env.MARKETPLACE_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = process.env.MARKETPLACE_SUPABASE_SERVICE_ROLE_KEY || process.env.MARKETPLACE_SUPABASE_ANON_KEY;
   if (!url || !key) throw new Error("Marketplace database is not configured on this preview.");
   return { url: url.replace(/\/$/, ""), key };
 }
+
 async function db(path, method, body, adminToken) {
   const c = config();
   const headers = {
@@ -35,6 +39,50 @@ async function db(path, method, body, adminToken) {
   if (!response.ok) throw new Error("Marketplace database request failed (" + response.status + ").");
   return text ? JSON.parse(text) : null;
 }
+
+function isMarketplaceStoredImage(value, base) {
+  try {
+    const candidate = new URL(value);
+    const origin = new URL(base).origin;
+    return candidate.origin === origin &&
+      candidate.pathname.startsWith("/storage/v1/object/public/marketplace-products/");
+  } catch (_) {
+    return false;
+  }
+}
+
+async function import1688Image(sourceUrl, adminToken, base) {
+  if (isMarketplaceStoredImage(sourceUrl, base)) return sourceUrl;
+  const response = await fetch(base + "/functions/v1/marketplace-image-import", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-marketplace-admin-token": adminToken
+    },
+    body: JSON.stringify({ image_url: sourceUrl })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.image_url) {
+    throw new Error("A supplier product image could not be saved to Marketplace storage.");
+  }
+  return result.image_url;
+}
+
+async function persist1688Images(p, adminToken) {
+  const c = config();
+  const supplied = [p.image_url, ...(Array.isArray(p.gallery_urls) ? p.gallery_urls : [])]
+    .filter(value => typeof value === "string" && value.trim())
+    .map(value => value.trim());
+  const unique = [...new Set(supplied)].slice(0, 12);
+  if (!unique.length) throw new Error("A 1688 product must include at least one supplier image.");
+
+  const stored = [];
+  for (const sourceUrl of unique) {
+    stored.push(await import1688Image(sourceUrl, adminToken, c.url));
+  }
+  return { image_url: stored[0], gallery_urls: stored.slice(1) };
+}
+
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
@@ -60,25 +108,49 @@ module.exports = async function handler(req, res) {
     const p = req.body || {};
     const title = String(p.title || "").trim();
     const rmb = Number(p.supplier_price_rmb), rate = Number(p.exchange_rate_ngn_per_rmb);
+    const source = p.source === "manual" ? "manual" : "1688";
     const status = ["draft", "published", "archived"].includes(p.status) ? p.status : "draft";
     if (!title || title.length > 240 || !(rmb >= 0) || !(rate > 0) || !Number.isFinite(rmb) || !Number.isFinite(rate))
       return res.status(400).json({ error: "Title, valid RMB price and positive admin exchange rate are required." });
-    const slug = slugify(p.slug || title) + "-" + String(p.supplier_offer_id || crypto.randomBytes(3).toString("hex")).replace(/[^a-zA-Z0-9]/g, "").slice(-8).toLowerCase();
+
+    let images = {
+      image_url: p.image_url || null,
+      gallery_urls: Array.isArray(p.gallery_urls) ? p.gallery_urls.slice(0, 12) : []
+    };
+    if (source === "1688") {
+      try {
+        images = await persist1688Images(p, expected);
+      } catch (error) {
+        return res.status(502).json({ error: error.message || "1688 product images could not be imported." });
+      }
+    }
+
+    const offerId = String(p.supplier_offer_id || "").replace(/[^0-9]/g, "").slice(0, 20);
+    const slug = slugify(p.slug || title) + "-" + (offerId || crypto.randomBytes(3).toString("hex")).slice(-8).toLowerCase();
     const row = {
-      slug, source: p.source === "manual" ? "manual" : "1688",
-      supplier_url: p.supplier_url || null, supplier_offer_id: p.supplier_offer_id || null,
-      title, image_url: p.image_url || null,
-      gallery_urls: Array.isArray(p.gallery_urls) ? p.gallery_urls.slice(0, 12) : [],
-      description: p.description || null, category: p.category || null,
+      slug, source,
+      supplier_url: p.supplier_url || null,
+      supplier_offer_id: offerId || null,
+      title,
+      image_url: images.image_url,
+      gallery_urls: images.gallery_urls,
+      description: p.description || null,
+      category: p.category || null,
       variants: Array.isArray(p.variants) ? p.variants : [],
-      supplier_price_rmb: rmb, exchange_rate_ngn_per_rmb: rate,
+      supplier_price_rmb: rmb,
+      exchange_rate_ngn_per_rmb: rate,
       product_price_ngn: Math.round(rmb * rate * 100) / 100,
-      status, source_checked_at: p.source_checked_at || null,
+      status,
+      source_checked_at: p.source_checked_at || null,
       last_supplier_sync_at: p.last_supplier_sync_at || null
     };
     try {
       const rows = await db("products?on_conflict=slug", "POST", row, expected);
-      return res.status(201).json({ product: rows && rows[0], share_path: "/marketplace-lab/product.html?slug=" + encodeURIComponent(slug) });
+      return res.status(201).json({
+        product: rows && rows[0],
+        share_path: "/marketplace-lab/product.html?slug=" + encodeURIComponent(slug),
+        images_saved_to_storage: source === "1688" ? images.gallery_urls.length + 1 : 0
+      });
     } catch (error) { return res.status(503).json({ error: error.message }); }
   }
   res.setHeader("Allow", "GET, POST");
