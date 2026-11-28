@@ -1,0 +1,268 @@
+const PAGE_HOSTS = ["1688.com"];
+function allowedHost(host) {
+  const h = String(host || "").toLowerCase();
+  return PAGE_HOSTS.some(root => h === root || h.endsWith("." + root));
+}
+function decodeHtml(value) {
+  return String(value || "")
+    .replace(/&amp;/gi, "&").replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'").replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">").replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n) || 0))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16) || 0))
+    .replace(/\\u0026/gi, "&").replace(/\\\//g, "/");
+}
+function cleanText(value) {
+  return decodeHtml(String(value || "").replace(/<[^>]*>/g, " "))
+    .replace(/\s+/g, " ").trim();
+}
+function normalizePageUrl(value) {
+  let u;
+  try { u = new URL(String(value || "").trim()); } catch (_) { throw new Error("Paste a valid 1688 product link."); }
+  if (u.protocol !== "https:" || !allowedHost(u.hostname) || !/\/offer\/\d+\.html?/i.test(u.pathname)) {
+    throw new Error("Use a 1688 product link in the format detail.1688.com/offer/PRODUCT_ID.html.");
+  }
+  const match = u.pathname.match(/\/offer\/(\d+)\.html?/i);
+  if (!match) throw new Error("The product ID could not be read from this link.");
+  return { url: u.href, offerId: match[1] };
+}
+function metaTags(html) {
+  const out = {};
+  const tags = html.match(/<meta\b[^>]*>/gi) || [];
+  for (const tag of tags) {
+    const key = (tag.match(/\b(?:property|name|itemprop)\s*=\s*["']([^"']+)["']/i) || [])[1];
+    const val = (tag.match(/\bcontent\s*=\s*["']([^"']*)["']/i) || [])[1];
+    if (key && val && !out[key.toLowerCase()]) out[key.toLowerCase()] = decodeHtml(val);
+  }
+  return out;
+}
+function safeImage(value) {
+  let raw = decodeHtml(String(value || "").trim()).replace(/^\/\//, "https://");
+  if (raw.startsWith("http://")) raw = "https://" + raw.slice(7);
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== "https:" || !allowedHost(u.hostname)) return "";
+    if (!/(?:alicdn|1688)\.com$/i.test(u.hostname)) return "";
+    if (!/(?:\/img\/|\/ibank\/|\/image\/|\/pic\/|\.(?:jpe?g|png|webp)(?:$|\?))/i.test(u.pathname + u.search)) return "";
+    return u.href;
+  } catch (_) { return ""; }
+}
+function walk(root, visit, depth = 0) {
+  if (root == null || depth > 12) return;
+  visit(root);
+  if (Array.isArray(root)) {
+    for (const value of root) walk(value, visit, depth + 1);
+  } else if (typeof root === "object") {
+    for (const value of Object.values(root)) walk(value, visit, depth + 1);
+  }
+}
+function valuesForKeys(roots, keys) {
+  const wanted = new Set(keys.map(k => k.toLowerCase()));
+  const found = [];
+  for (const root of roots) {
+    walk(root, node => {
+      if (!node || typeof node !== "object" || Array.isArray(node)) return;
+      for (const [key, value] of Object.entries(node)) {
+        if (wanted.has(key.toLowerCase()) && value != null && value !== "") found.push(value);
+      }
+    });
+  }
+  return found;
+}
+function firstText(values) {
+  for (const value of values) {
+    if (typeof value === "string" || typeof value === "number") {
+      const text = cleanText(value);
+      if (text && text.length < 12000) return text;
+    }
+  }
+  return "";
+}
+function numericValue(value) {
+  if (value == null) return null;
+  const match = String(value).replace(/,/g, "").match(/\d+(?:\.\d+)?/);
+  if (!match) return null;
+  const n = Number(match[0]);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+function firstPrice(roots, html) {
+  const values = valuesForKeys(roots, ["price", "retailPrice", "minPrice", "offerPrice", "salePrice", "priceValue"]);
+  for (const value of values) {
+    const candidate = value && typeof value === "object" ? (value.price || value.value || value.minPrice) : value;
+    const parsed = numericValue(candidate);
+    if (parsed != null && parsed < 100000000) return parsed;
+  }
+  const match = html.match(/["'](?:retailPrice|offerPrice|minPrice|price)["']\s*:\s*["']?(\d+(?:\.\d+)?)/i);
+  return match ? numericValue(match[1]) : null;
+}
+function measure(value, dimension) {
+  if (value == null) return null;
+  const match = String(value).replace(/,/g, "").match(/(\d+(?:\.\d+)?)\s*(kg|公斤|千克|g|克|cm|厘米|mm|毫米|m|米)\b?/i);
+  if (!match) return null;
+  const n = Number(match[1]), unit = match[2].toLowerCase();
+  if (dimension === "weight") {
+    if (unit === "kg" || unit === "公斤" || unit === "千克") return n;
+    if (unit === "g" || unit === "克") return n / 1000;
+    return null;
+  }
+  if (unit === "cm" || unit === "厘米") return n;
+  if (unit === "mm" || unit === "毫米") return n / 10;
+  if (unit === "m" || unit === "米") return n * 100;
+  return null;
+}
+function firstMeasure(roots, keys, kind) {
+  for (const value of valuesForKeys(roots, keys)) {
+    const parsed = measure(value, kind);
+    if (parsed != null && parsed > 0 && parsed < (kind === "weight" ? 10000 : 100000)) return parsed;
+  }
+  return null;
+}
+function variantsFrom(roots) {
+  const values = valuesForKeys(roots, ["skuList", "skuProps", "skuPropertyList", "productAttributes", "skuSpecList", "skuMap"]);
+  for (const value of values) {
+    if (Array.isArray(value) && value.length) return value.slice(0, 100);
+    if (value && typeof value === "object") return Object.entries(value).slice(0, 100).map(([key, val]) => ({ name: key, value: val }));
+  }
+  return [];
+}
+function categoryGuess(text) {
+  const s = String(text || "").toLowerCase();
+  const match = (terms) => terms.some(term => s.includes(term));
+  if (match(["玩具","积木","毛绒","拼图","toy","building block","doll"])) return "Toys & kids";
+  if (match(["家用电器","小家电","电饭煲","吸尘器","风扇","空气炸锅","appliance","home appliance"])) return "Home appliances";
+  if (match(["厨房","餐具","锅","刀具","收纳盒","kitchen","cookware"])) return "Kitchen & dining";
+  if (match(["手机","数码","电子","蓝牙","耳机","充电器","数据线","phone","gadget","electronic"])) return "Gadgets & electronics";
+  if (match(["女包","男包","服装","鞋","帽","饰品","fashion","bag","clothing"])) return "Fashion";
+  if (match(["美妆","化妆","护肤","美容","makeup","beauty"])) return "Beauty & personal care";
+  if (match(["婴儿","儿童","宝宝","母婴","baby","kids"])) return "Baby & kids";
+  if (match(["汽车","车载","汽车用品","car accessory","automotive"])) return "Automotive";
+  if (match(["运动","健身","瑜伽","露营","sports","fitness"])) return "Sports & outdoors";
+  if (match(["工具","五金","螺丝","hardware","tool"])) return "Tools & hardware";
+  if (match(["办公","文具","笔","office","stationery"])) return "Office supplies";
+  if (match(["家居","日用品","灯","清洁","home","household"])) return "Home essentials";
+  return "Other";
+}
+function parseJsonRoots(html) {
+  const roots = [];
+  const scripts = html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) || [];
+  for (const script of scripts) {
+    if (!/(application\/ld\+json|__|offer|product|sku|detail)/i.test(script.slice(0, 600))) continue;
+    const body = script.replace(/^<script\b[^>]*>/i, "").replace(/<\/script>$/i, "").trim();
+    try { roots.push(JSON.parse(body)); } catch (_) {
+      const candidates = body.match(/\{[\s\S]{30,500000}\}/g) || [];
+      for (const candidate of candidates.slice(0, 8)) {
+        try { roots.push(JSON.parse(candidate)); } catch (_) {}
+      }
+    }
+  }
+  return roots;
+}
+function collectImages(roots, html, meta) {
+  const images = [];
+  const add = value => {
+    if (Array.isArray(value)) { value.forEach(add); return; }
+    if (typeof value === "string") {
+      const url = safeImage(value);
+      if (url) images.push(url);
+    } else if (value && typeof value === "object") {
+      for (const [key, nested] of Object.entries(value)) {
+        if (/image|img|pic|photo|picture|url/i.test(key)) add(nested);
+      }
+    }
+  };
+  add(meta["og:image"]);
+  for (const root of roots) {
+    for (const value of valuesForKeys([root], ["images", "image", "offerPicUrl", "offerPicURL", "picUrl", "imageUrl", "mainImage", "gallery"])) add(value);
+  }
+  const source = decodeHtml(html).replace(/\\\//g, "/").replace(/\\u0026/gi, "&");
+  const matches = source.match(/https?:\/\/[a-z0-9.-]*(?:alicdn\.com|1688\.com)\/[^"'<>\\\s]+/gi) || [];
+  matches.forEach(add);
+  return [...new Set(images)].slice(0, 12);
+}
+
+module.exports = async function handler(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
+  if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed." });
+  if (process.env.VERCEL_ENV !== "preview" || !process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN) {
+    return res.status(404).json({ error: "The private Marketplace link importer is only available in the protected preview." });
+  }
+  let target;
+  try { target = normalizePageUrl(req.body && req.body.url); }
+  catch (error) { return res.status(400).json({ error: error.message }); }
+
+  try {
+    const response = await fetch(target.url, {
+      method: "GET",
+      redirect: "follow",
+      signal: AbortSignal.timeout(25000),
+      headers: {
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "Referer": "https://www.1688.com/"
+      }
+    });
+    const finalUrl = new URL(response.url || target.url);
+    if (!allowedHost(finalUrl.hostname)) return res.status(400).json({ error: "The 1688 link redirected outside 1688. Import stopped for safety." });
+    if (!response.ok) return res.status(502).json({ error: "1688 did not allow the product page to be read right now (HTTP " + response.status + "). You can still enter the supplier details manually." });
+    const html = await response.text();
+    if (!html || html.length > 12000000) return res.status(502).json({ error: "The 1688 page was empty or too large to inspect." });
+    const meta = metaTags(html);
+    const roots = parseJsonRoots(html);
+    const title = firstText(valuesForKeys(roots, ["subject", "title", "productTitle", "offerTitle", "name"])) ||
+      cleanText(meta["og:title"] || meta["twitter:title"] || ((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || ""));
+    const description = firstText(valuesForKeys(roots, ["description", "productDescription", "detail"])) ||
+      cleanText(meta["og:description"] || meta["description"] || "");
+    const imageUrls = collectImages(roots, html, meta);
+    const supplierPrice = firstPrice(roots, html);
+    const minQty = numericValue(firstText(valuesForKeys(roots, ["minOrderQuantity", "beginAmount", "batchNumber", "quantityBegin", "startQuantity"])));
+    const weight = firstMeasure(roots, ["packageWeight", "packedWeight", "grossWeight", "netWeight", "weight", "物流重量", "包装重量", "毛重", "净重"], "weight");
+    const length = firstMeasure(roots, ["packageLength", "package_length", "length", "包装长"], "length");
+    const width = firstMeasure(roots, ["packageWidth", "package_width", "width", "包装宽"], "length");
+    const height = firstMeasure(roots, ["packageHeight", "package_height", "height", "包装高"], "length");
+    const shopName = firstText(valuesForKeys(roots, ["shopName", "sellerName", "companyName", "supplierName"]));
+    const variants = variantsFrom(roots);
+    const categoryText = [title, description, firstText(valuesForKeys(roots, ["categoryName", "category", "productCategory"]))].filter(Boolean).join(" ");
+    const category = categoryGuess(categoryText);
+    const challenge = /(验证码|访问验证|访问受限|安全验证|captcha|robot check|请登录)/i.test(html.slice(0, 150000));
+    if (!title && imageUrls.length === 0 && challenge) {
+      return res.status(422).json({ error: "1688 is showing a verification page instead of the product. Open the link yourself and try again later, or fill the product details manually." });
+    }
+    if (!title && imageUrls.length === 0) {
+      return res.status(422).json({ error: "1688 did not expose product information to the automatic reader. The link is valid, but the page needs manual entry." });
+    }
+    return res.status(200).json({
+      product: {
+        offerId: target.offerId,
+        supplier_url: target.url,
+        title: title || "",
+        description: description || "",
+        image_url: imageUrls[0] || "",
+        gallery_urls: imageUrls.slice(1),
+        supplier_price_rmb: supplierPrice,
+        minimum_order_quantity: minQty,
+        variants,
+        supplier_shop_name: shopName || "",
+        package_weight_kg: weight,
+        package_length_cm: length,
+        package_width_cm: width,
+        package_height_cm: height,
+        package_weight_source: weight == null ? null : "1688 listing",
+        category
+      },
+      extraction: {
+        title: !!title,
+        photos: imageUrls.length,
+        supplier_price: supplierPrice != null,
+        variants: variants.length,
+        minimum_order_quantity: minQty != null,
+        weight: weight != null,
+        dimensions: [length, width, height].filter(v => v != null).length
+      }
+    });
+  } catch (error) {
+    const timedOut = String(error && error.name) === "TimeoutError";
+    return res.status(502).json({ error: timedOut ? "1688 took too long to respond. Try the link again later." : "Could not read this 1688 product page. It may be blocked or require sign-in." });
+  }
+};
