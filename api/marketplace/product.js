@@ -39,7 +39,7 @@ function publicationBlockers(product) {
   }
   if (hasChinese(product.title) || hasChinese(product.description) ||
       hasChinese(product.category) || hasChinese(product.variants) ||
-      hasChinese(product.product_quality_notes)) {
+      hasChinese(product.product_quality_notes) || hasChinese(product.package_weight_confirmation_note)) {
     errors.push("All customer-facing product information and options must be in English.");
   }
   return errors;
@@ -340,7 +340,11 @@ module.exports = async function handler(req, res) {
           update.package_weight_confirmed = u.package_weight_confirmed === true;
           update.package_weight_confirmed_at = update.package_weight_confirmed ? new Date().toISOString() : null;
         }
-        if (u.package_weight_confirmation_note !== undefined) update.package_weight_confirmation_note = String(u.package_weight_confirmation_note || "").trim().slice(0, 2000) || null;
+        if (u.package_weight_confirmation_note !== undefined) {
+          const note = String(u.package_weight_confirmation_note || "").trim();
+          if (hasChinese(note)) return res.status(400).json({ error: "Supplier weight confirmation record must be in English." });
+          update.package_weight_confirmation_note = note.slice(0, 2000) || null;
+        }
         if (u.quality_checked !== undefined) {
           update.quality_checked = u.quality_checked === true;
           update.quality_checked_at = update.quality_checked ? new Date().toISOString() : null;
