@@ -170,7 +170,7 @@ function skuRowsFrom(roots) {
     const rawImage = row.skuImageUrl || row.imageUrl || row.image || imageMap[row.specId] || imageMap[skuId] || "";
     const imageUrl = safeImage(rawImage);
     const price = numericValue(row.skuPrice || row.price || row.consignPrice || row.retailPrice || row.offerPrice);
-    const stock = numericValue(row.canBookCount ?? row.amountOnSale ?? row.stock ?? row.quantity);
+    const stock = countValue(row.canBookCount ?? row.amountOnSale ?? row.stock ?? row.quantity);
     if (!attributes.length) return null;
     return { sku_id: skuId || null, attributes, price_rmb: price, stock, image_url: imageUrl || null };
   }).filter(Boolean);
@@ -227,6 +227,13 @@ function numericValue(value) {
   if (!match) return null;
   const n = Number(match[0]);
   return Number.isFinite(n) && n > 0 ? n : null;
+}
+function countValue(value) {
+  if (value == null || value === "") return null;
+  const match = String(value).replace(/,/g, "").match(/\d+(?:\.\d+)?/);
+  if (!match) return null;
+  const n = Number(match[0]);
+  return Number.isFinite(n) && n >= 0 ? n : null;
 }
 function firstPrice(roots, html) {
   const values = valuesForKeys(roots, ["price", "retailPrice", "minPrice", "offerPrice", "salePrice", "priceValue"]);
