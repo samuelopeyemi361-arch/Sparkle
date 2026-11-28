@@ -25,6 +25,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
 .formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.full{grid-column:1/-1}.pricebox{background:#f4f8ff;border:1px solid #dce8ff;border-radius:12px;padding:12px;margin-top:14px}.pricebox strong{font-size:20px;color:var(--navy)}
 .draftlist{display:grid;gap:9px}.draftrow{border:1px solid var(--line);border-radius:11px;padding:11px;display:flex;align-items:center;justify-content:space-between;gap:10px}.draftrow b{font-size:12px}.draftrow small{display:block;color:var(--muted);font-size:11px}.actions{display:flex;gap:7px;flex-wrap:wrap}
 .notice{margin-top:18px;font-size:11px;color:#71809a;line-height:1.6}.checkline{display:flex;align-items:flex-start;gap:8px;font-size:11px;color:#52627c;margin-top:10px}.checkline input{width:auto;margin-top:2px}
+.offer-card{border:1px solid var(--line);border-radius:12px;padding:11px;display:grid;grid-template-columns:72px 1fr;gap:11px;align-items:start}.offer-card img{width:72px;height:72px;object-fit:contain;border-radius:8px;background:#f7f9fc}.offer-card b{font-size:12px;display:block}.offer-card small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.offer-card .actions{margin-top:8px}.offer-card .secondary{font-size:11px;padding:7px 9px}.detailgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.detailcell{background:#f7f9fd;padding:9px;border-radius:9px}.detailcell small{display:block;color:var(--muted);font-size:10px}.detailcell b{font-size:12px;overflow-wrap:anywhere}.detailphotos{display:flex;gap:7px;overflow:auto;padding:7px 0}.detailphotos img{width:64px;height:64px;object-fit:contain;background:#f8faff;border:1px solid var(--line);border-radius:8px}.status{overflow-wrap:anywhere}
 @media(max-width:760px){.layout{grid-template-columns:1fr}main{margin:19px auto}.intro h1{font-size:23px}}
 @media(max-width:430px){.formgrid{grid-template-columns:1fr}.full{grid-column:auto}.draftrow{align-items:flex-start;flex-direction:column}}
 </style>
@@ -36,17 +37,41 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  <div class="layout">
   <div>
    <section class="panel">
-    <div class="topline"><h2>Automatic 1688 catalogue</h2><span class="count">Primary source</span></div>
-    <div class="status">Not connected yet · Waiting for authorised 1688 API access</div>
-    <p class="hint">This is the main catalogue path. Once an approved API connection is available, the importer will discover products by category, fetch listing photos, titles, RMB prices, variants and product details, then sync them into the marketplace catalogue.</p>
-    <div class="categories">
-     <div class="cat">Electronics</div><div class="cat">Phone accessories</div>
-     <div class="cat">Home & kitchen</div><div class="cat">Fashion</div>
-     <div class="cat">Beauty & personal care</div><div class="cat">Baby & kids</div>
-     <div class="cat">Automotive</div><div class="cat">Sports & outdoors</div>
-     <div class="cat">Tools & hardware</div><div class="cat">More categories</div>
+    <div class="topline"><h2>Automatic 1688 product importer</h2><span class="count">Primary source</span></div>
+    <div class="status ok" id="importerStatus">Private admin preview is protected by Vercel team sign-in.</div>
+    <label for="providerKey">Nexscope API key (temporary)</label>
+    <input id="providerKey" type="password" autocomplete="off" placeholder="Paste your free-trial API key">
+    <p class="hint">The key stays in this page's memory only. It is sent securely with each supplier request and is not saved to this website, local storage or the database.</p>
+    <label for="searchKeyword">Search 1688 in Simplified Chinese</label>
+    <input id="searchKeyword" maxlength="50" placeholder="例如：蓝牙耳机">
+    <button class="primary" id="search1688" type="button">Search 1688 products</button>
+    <div class="hint" style="margin-top:9px">Credit notice: 12 credits per search · 10 credits per product detail. No request is made until you press Search.</div>
+    <div class="categories" id="categorySearches">
+     <button type="button" class="cat" data-keyword="手机配件">Phone accessories</button>
+     <button type="button" class="cat" data-keyword="蓝牙耳机">Electronics</button>
+     <button type="button" class="cat" data-keyword="厨房用品">Home & kitchen</button>
+     <button type="button" class="cat" data-keyword="女包">Fashion</button>
+     <button type="button" class="cat" data-keyword="美妆工具">Beauty</button>
+     <button type="button" class="cat" data-keyword="儿童用品">Baby & kids</button>
+     <button type="button" class="cat" data-keyword="汽车用品">Automotive</button>
+     <button type="button" class="cat" data-keyword="运动用品">Sports</button>
+     <button type="button" class="cat" data-keyword="五金工具">Tools</button>
+     <button type="button" class="cat" data-keyword="家居日用品">Home essentials</button>
     </div>
-    <div class="notice">No supplier data is being fabricated or scraped. Automatic listings will appear here only after a permitted data connection is configured and tested.</div>
+    <div class="notice">The Nexscope free trial currently advertises 1,000 credits for 3 days without a credit card. It is temporary, not an unlimited free API. <a href="https://www.nexscope.ai/pricing" target="_blank" rel="noopener">Free-trial and credit details</a> · <a href="https://www.nexscope.ai/api-docs/1688-product-search" target="_blank" rel="noopener">1688 search API documentation</a>.</div>
+   </section>
+   <section class="panel">
+    <div class="topline"><h2>1688 search results</h2><span class="count" id="searchCount">No search yet</span></div>
+    <div id="searchResults" class="draftlist"><div class="empty">Choose a product category or enter a Chinese keyword to search 1688.</div></div>
+   </section>
+   <section class="panel">
+    <h2>Admin RMB → NGN exchange rate</h2>
+    <p class="hint">Enter the rate you have approved. The importer will not invent or estimate this value. A rate change applies to newly imported products; each saved product keeps its rate snapshot.</p>
+    <div class="formgrid">
+     <div><label for="importRate">NGN per 1 RMB (¥)</label><input id="importRate" type="number" min="0.0001" step="0.0001" placeholder="Enter approved rate"></div>
+     <div style="display:flex;align-items:end"><button type="button" class="secondary" id="saveRate" style="width:100%;padding:11px">Save exchange rate</button></div>
+    </div>
+    <div class="status" id="rateStatus">No exchange rate has been set yet.</div>
    </section>
    <section class="panel">
     <h2>Optional manual product upload</h2>
@@ -61,6 +86,15 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    </section>
   </div>
   <div>
+   <section class="panel" id="importDetailPanel" hidden>
+    <div class="topline"><h2>Selected 1688 product</h2><span class="count" id="detailOfferId"></span></div>
+    <div id="importDetail" class="empty">Choose a search result to fetch full supplier details.</div>
+    <div class="actions" style="margin-top:12px">
+     <button class="primary" id="save1688Draft" type="button" disabled style="width:auto;flex:1">Save product as draft</button>
+     <button class="secondary" id="closeImportDetail" type="button">Close</button>
+    </div>
+    <p class="notice">Saving a draft copies the verified supplier photos into Marketplace storage. Products remain unpublished until you approve them.</p>
+   </section>
    <section class="panel" id="manualEditor" hidden>
     <h2 id="editorTitle">Optional product draft editor</h2>
     <p class="hint">Copy details from the supplier listing. Leave unknown fields blank; never guess weight, dimensions or supplier price.</p>
@@ -91,10 +125,15 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   </div>
  </div>
 
-  <section class="panel" id="liveCatalogue" style="margin-top:18px">
-   <div class="topline"><h2>Published product catalogue</h2><span class="count" id="catalogueCount">Loading…</span></div>
+  <section class="panel" id="adminProducts" style="margin-top:18px">
+   <div class="topline"><h2>Imported products & approval</h2><span class="count" id="adminProductCount">Loading…</span></div>
+   <div id="adminProductGrid" class="draftlist"><div class="empty">Loading Marketplace drafts…</div></div>
+   <p class="notice">New 1688 imports are saved as drafts. Publish only after checking the supplier listing, price, variants and shipping restrictions.</p>
+  </section>
+  <section class="panel" id="liveCatalogue">
+   <div class="topline"><h2>Published customer catalogue</h2><span class="count" id="catalogueCount">Loading…</span></div>
    <div id="catalogueGrid" class="draftlist"><div class="empty">Checking published marketplace products…</div></div>
-   <p class="notice">Every published product has its own shareable product page. The catalogue stays empty until real products are imported and approved.</p>
+   <p class="notice">Every published product has its own shareable product page. Only approved products appear to customers.</p>
   </section>
 </main>
 <script>
@@ -119,8 +158,177 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  $("importBtn").onclick=()=>$("importFile").click();
  $("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());const incoming=Array.isArray(data)?data:data.drafts;if(!Array.isArray(incoming))throw new Error("Invalid draft file");const clean=incoming.filter(x=>x&&typeof x==="object"&&x.title&&x.rmb).map(x=>({...x,id:x.id||"draft_"+Date.now()+"_"+Math.random().toString(36).slice(2,7)}));drafts=[...clean,...drafts];persist();alert("Imported "+clean.length+" draft(s).")}catch(err){alert("Could not import this JSON file: "+err.message)}e.target.value=""};
 
+ let selected1688=null;
+ let savedRate=null;
+ function providerKey(){return $("providerKey").value.trim()}
+ function setImportStatus(message,kind){const node=$("importerStatus");node.textContent=message;node.className="status"+(kind?" "+kind:"")}
+ function findOfferArray(value,depth=0){
+  if(depth>7||value==null)return [];
+  if(Array.isArray(value)){
+   const parsed=value.map(offer=>offer&&typeof offer==="object"?normalizeOffer(offer):null).filter(Boolean);
+   if(parsed.length)return parsed;
+   for(const item of value){const nested=findOfferArray(item,depth+1);if(nested.length)return nested}
+   return [];
+  }
+  if(typeof value==="object"){
+   for(const key of Object.keys(value)){const nested=findOfferArray(value[key],depth+1);if(nested.length)return nested}
+  }
+  return [];
+ }
+ function recursiveValue(root,keys,depth=0){
+  if(!root||typeof root!=="object"||depth>7)return null;
+  for(const key of keys){if(root[key]!==undefined&&root[key]!==null&&root[key]!=="")return root[key]}
+  for(const value of Object.values(root)){if(value&&typeof value==="object"){const got=recursiveValue(value,keys,depth+1);if(got!==null&&got!==undefined&&got!=="")return got}}
+  return null;
+ }
+ function normalizeOffer(item){
+  const root=item.data&&typeof item.data==="object"?{...item,...item.data}:item;
+  const id=recursiveValue(root,["offerId","offer_id","productId","id"]);
+  const title=recursiveValue(root,["subject","title","productTitle","offerTitle","name"]);
+  if(!id||!title)return null;
+  const image=recursiveValue(root,["offerPicUrl","offerPicURL","imageUrl","picUrl","mainImage","image"]);
+  const price=recursiveValue(root,["price","retailPrice"]);
+  const priceText=price&&typeof price==="object"?(price.price||price.value||""):price;
+  return {offerId:String(id),title:String(title),imageUrl:typeof image==="string"?image:"",price:priceText==null?"":String(priceText),raw:root};
+ }
+ function displayOffers(items){
+  const root=$("searchResults"),unique=[...new Map(items.map(x=>[x.offerId,x])).values()];
+  $("searchCount").textContent=unique.length+" products";
+  if(!unique.length){root.innerHTML='<div class="empty">No product cards were found in the provider response. Try another Chinese keyword.</div>';return}
+  root.innerHTML=unique.slice(0,30).map(item=>'<div class="offer-card">'+(item.imageUrl?'<img src="'+esc(item.imageUrl)+'" alt="">':'<div class="empty">No photo</div>')+'<div><b>'+esc(item.title)+'</b><small>Offer ID: '+esc(item.offerId)+'</small><small>Supplier price shown by search: '+esc(item.price||"Not returned")+'</small><div class="actions"><button class="secondary" type="button" data-load-offer="'+esc(item.offerId)+'">Get full details</button><a class="secondary" href="https://detail.1688.com/offer/'+encodeURIComponent(item.offerId)+'.html" target="_blank" rel="noopener">Open on 1688</a></div></div></div>').join("");
+  root.querySelectorAll("[data-load-offer]").forEach(button=>button.addEventListener("click",()=>load1688Details(button.dataset.loadOffer)));
+ }
+ async function search1688(keyword){
+  const key=providerKey(),query=String(keyword||$("searchKeyword").value).trim();
+  if(!key){setImportStatus("Paste a Nexscope API key first. The free trial is optional; no request has been sent.","error");$("providerKey").focus();return}
+  if(!query){setImportStatus("Enter a Simplified Chinese search phrase.","error");return}
+  $("searchKeyword").value=query;
+  $("search1688").disabled=true; $("search1688").textContent="Searching…";
+  setImportStatus("Searching 1688. This request uses 12 Nexscope credits.","");
+  try{
+   const response=await fetch("/api/marketplace/1688-search",{method:"POST",headers:{"Content-Type":"application/json","x-nexscope-api-key":key},body:JSON.stringify({keyword:query,pageIndex:1,pageSize:20})});
+   const payload=await response.json();
+   if(!response.ok)throw new Error(payload.error||"1688 search failed.");
+   const items=findOfferArray(payload.data);
+   displayOffers(items);
+   setImportStatus("Search completed. Select a listing to inspect its current supplier details.","ok");
+  }catch(error){$("searchCount").textContent="Search failed";$("searchResults").innerHTML='<div class="empty">'+esc(error.message)+'</div>';setImportStatus(error.message,"error")}
+  finally{$("search1688").disabled=false;$("search1688").textContent="Search 1688 products"}
+ }
+ function isSupplierImage(value){
+  try{const url=new URL(value);const host=url.hostname.toLowerCase();return url.protocol==="https:"&&(host==="1688.com"||host.endsWith(".1688.com")||host==="alicdn.com"||host.endsWith(".alicdn.com"))}catch(_){return false}
+ }
+ function collectImages(root,depth=0,out=[]){
+  if(depth>8||root==null)return out;
+  if(typeof root==="string"){if(isSupplierImage(root)&&/\.(?:jpe?g|png|webp)(?:[?#]|$)/i.test(root))out.push(root);return out}
+  if(Array.isArray(root)){for(const item of root)collectImages(item,depth+1,out);return out}
+  if(typeof root==="object"){for(const value of Object.values(root))collectImages(value,depth+1,out)}
+  return out;
+ }
+ function parsePrice(value){
+  if(value==null)return null;
+  const raw=String(value).replace(/,/g,"").match(/\d+(?:\.\d+)?/);
+  if(!raw)return null;const amount=Number(raw[0]);return Number.isFinite(amount)&&amount>0?amount:null;
+ }
+ async function load1688Details(offerId){
+  const key=providerKey();
+  if(!key){setImportStatus("Paste your Nexscope API key to continue.","error");return}
+  $("importDetailPanel").hidden=false;
+  $("detailOfferId").textContent="Offer "+offerId;
+  $("importDetail").innerHTML='<div class="empty">Fetching supplier details…</div>';
+  $("save1688Draft").disabled=true;
+  try{
+   const response=await fetch("/api/marketplace/1688-detail",{method:"POST",headers:{"Content-Type":"application/json","x-nexscope-api-key":key},body:JSON.stringify({offerId})});
+   const payload=await response.json();
+   if(!response.ok)throw new Error(payload.error||"Could not load product details.");
+   const d=payload.data||{};
+   const title=recursiveValue(d,["subject","title","productTitle","offerTitle"]);
+   const skuList=Array.isArray(d.skuList)?d.skuList:[];
+   const saleInfo=d.saleInfo||{};
+   let price=parsePrice(saleInfo.retailPrice)||parsePrice(recursiveValue(d,["retailPrice"]));
+   if(!price&&Array.isArray(saleInfo.priceRanges)&&saleInfo.priceRanges.length)price=parsePrice(saleInfo.priceRanges[0].price);
+   if(!price&&skuList.length)price=parsePrice(skuList.find(x=>parsePrice(x.retailPrice)||parsePrice(x.price))?.retailPrice||skuList.find(x=>parsePrice(x.price))?.price);
+   if(!price)price=parsePrice(recursiveValue(d,["price"]));
+   const images=[...new Set(collectImages(d))].slice(0,12);
+   const variants=skuList.length?skuList.slice(0,100):(Array.isArray(d.productAttributes)?d.productAttributes.slice(0,100):[]);
+   const moq=recursiveValue(d,["minOrderQuantity","beginAmount","batchNumber"]);
+   const desc=recursiveValue(d,["description","productDescription","detail"]);
+   selected1688={offerId:String(offerId),title:title?String(title):"",supplier_url:"https://detail.1688.com/offer/"+encodeURIComponent(offerId)+".html",supplier_price_rmb:price,image_url:images[0]||"",gallery_urls:images.slice(1),description:typeof desc==="string"?desc:"",variants,moq:moq==null?"":String(moq),raw:d};
+   const rate=Number($("importRate").value)||0;
+   $("importDetail").innerHTML='<div><b>'+esc(selected1688.title||"1688 offer "+offerId)+'</b><div class="detailgrid"><div class="detailcell"><small>Supplier price</small><b>'+(price?"¥"+price:"Not returned — verify before saving")+'</b></div><div class="detailcell"><small>Minimum order</small><b>'+esc(selected1688.moq||"Not returned")+'</b></div><div class="detailcell"><small>Images found</small><b>'+images.length+'</b></div><div class="detailcell"><small>Variant records</small><b>'+variants.length+'</b></div></div>'+(images.length?'<div class="detailphotos">'+images.map(url=>'<img src="'+esc(url)+'" alt="">').join("")+'</div>':'<div class="status error">No supported 1688 image URLs were returned. This item cannot be imported with an empty photo set.</div>')+(rate&&price?'<div class="pricebox"><div class="hint">Indicative product price before shipping</div><strong>'+money(price*rate)+'</strong><div class="hint">¥'+price+' × ₦'+rate+' per RMB</div></div>':'<div class="status">Set the admin exchange rate before saving this product.</div>')+'</div>';
+   $("save1688Draft").disabled=!(selected1688.title&&price&&images.length&&rate>0);
+   setImportStatus("Product details loaded. Review photos, variants, MOQ and RMB price before saving.","ok");
+  }catch(error){selected1688=null;$("importDetail").innerHTML='<div class="empty">'+esc(error.message)+'</div>';setImportStatus(error.message,"error")}
+ }
+ async function save1688Draft(){
+  if(!selected1688)return;
+  const rate=Number($("importRate").value);
+  if(!(rate>0)){setImportStatus("Set a valid exchange rate first.","error");return}
+  const button=$("save1688Draft");button.disabled=true;button.textContent="Saving images and draft…";
+  try{
+   const body={...selected1688,source:"1688",exchange_rate_ngn_per_rmb:rate,status:"draft",category:"Imported from 1688"};
+   const response=await fetch("/api/marketplace/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+   const payload=await response.json();
+   if(!response.ok)throw new Error(payload.error||"Product draft could not be saved.");
+   $("importDetail").insertAdjacentHTML("beforeend",'<div class="status ok">Saved as draft. '+Number(payload.images_saved_to_storage||0)+' product image(s) saved to Marketplace storage.</div>');
+   setImportStatus("Product saved as a draft. It is not visible to customers until published.","ok");
+   await loadAdminProducts();await loadCatalogue();
+  }catch(error){setImportStatus(error.message,"error");alert(error.message)}
+  finally{button.disabled=false;button.textContent="Save product as draft"}
+ }
+ async function loadRate(){
+  try{
+   const response=await fetch("/api/marketplace/settings");
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Exchange rate unavailable.");
+   savedRate=Number(data.exchange_rate_ngn_per_rmb)||null;
+   if(savedRate){$("importRate").value=savedRate;$("rate").value=savedRate;$("rateStatus").textContent="Saved admin rate: ₦"+savedRate+" per RMB.";price()}
+   else $("rateStatus").textContent="No exchange rate saved. Enter the current approved rate before importing products.";
+  }catch(error){$("rateStatus").textContent=error.message}
+ }
+ async function saveRate(){
+  const rate=Number($("importRate").value);
+  if(!(rate>0)){ $("rateStatus").textContent="Enter a positive exchange rate.";return}
+  $("saveRate").disabled=true;
+  try{
+   const response=await fetch("/api/marketplace/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({exchange_rate_ngn_per_rmb:rate})});
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Could not save exchange rate.");
+   savedRate=Number(data.exchange_rate_ngn_per_rmb)||rate;$("rate").value=savedRate;price();
+   $("rateStatus").textContent="Exchange rate saved: ₦"+savedRate+" per RMB. New products use this rate.";
+  }catch(error){$("rateStatus").textContent=error.message}
+  finally{$("saveRate").disabled=false}
+ }
+ async function loadAdminProducts(){
+  const root=$("adminProductGrid"),count=$("adminProductCount");
+  try{
+   const response=await fetch("/api/marketplace/product?admin=1");
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Admin catalogue unavailable.");
+   const products=Array.isArray(data.products)?data.products:[];
+   count.textContent=products.length+" products";
+   if(!products.length){root.innerHTML='<div class="empty">No imported products yet. Search 1688 and save a verified product as a draft.</div>';return}
+   root.innerHTML=products.map(p=>'<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"1688 product")+' · '+money(Number(p.product_price_ngn)||0)+' · '+esc(p.status||"draft")+'</small></div><div class="actions"><a class="secondary" href="/marketplace-lab/product.html?slug='+encodeURIComponent(p.slug)+'" target="_blank" rel="noopener">Preview link</a>'+(p.status==="published"?'<button class="secondary danger" data-status-slug="'+esc(p.slug)+'" data-status="draft">Unpublish</button>':'<button class="secondary" data-status-slug="'+esc(p.slug)+'" data-status="published">Publish</button>')+'</div></div>').join("");
+   root.querySelectorAll("[data-status-slug]").forEach(button=>button.addEventListener("click",()=>setProductStatus(button.dataset.statusSlug,button.dataset.status)));
+  }catch(error){count.textContent="Unavailable";root.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
+ }
+ async function setProductStatus(slug,status){
+  if(status==="published"&&!confirm("Publish this product to the customer catalogue? Confirm that the supplier price, variants, images and item details have been checked."))return;
+  if(status==="draft"&&!confirm("Remove this product from the published customer catalogue?"))return;
+  try{
+   const response=await fetch("/api/marketplace/product",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({slug,status})});
+   const payload=await response.json();if(!response.ok)throw new Error(payload.error||"Product status could not be changed.");
+   await loadAdminProducts();await loadCatalogue();
+  }catch(error){alert(error.message)}
+ }
+ $("search1688").addEventListener("click",()=>search1688());
+ $("searchKeyword").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();search1688()}});
+ $("categorySearches").querySelectorAll("[data-keyword]").forEach(button=>button.addEventListener("click",()=>search1688(button.dataset.keyword)));
+ $("save1688Draft").addEventListener("click",save1688Draft);
+ $("closeImportDetail").addEventListener("click",()=>{$("importDetailPanel").hidden=true;selected1688=null});
+ $("saveRate").addEventListener("click",saveRate);
  async function loadCatalogue(){const root=$("catalogueGrid"),count=$("catalogueCount");try{const response=await fetch("/api/marketplace/product");const data=await response.json();if(!response.ok)throw new Error(data.error||"Catalogue unavailable");const products=Array.isArray(data.products)?data.products:[];count.textContent=products.length+" products";if(!products.length){root.innerHTML='<div class="empty">No published products yet. Automatic importing is waiting for an authorised 1688 data source.</div>';return}root.innerHTML=products.map(p=>{const link="/marketplace-lab/product.html?slug="+encodeURIComponent(p.slug);return '<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"Product")+' · '+money(Number(p.product_price_ngn)||0)+'</small></div><div class="actions"><a class="secondary" href="'+link+'" target="_blank" rel="noopener">Open product</a><button class="secondary" data-share="'+esc(link)+'">Share link</button></div></div>'}).join("");root.querySelectorAll("[data-share]").forEach(b=>b.onclick=async()=>{const url=new URL(b.dataset.share,location.origin).href;try{if(navigator.share)await navigator.share({title:"TheSparkle Marketplace product",url});else{await navigator.clipboard.writeText(url);alert("Product link copied.")}}catch(e){if(e.name!=="AbortError")alert(url)}})}catch(error){count.textContent="Not connected";root.innerHTML='<div class="empty">'+esc(error.message)+"</div>"}}
- render();price();loadCatalogue();
+ render();price();loadRate();loadCatalogue();loadAdminProducts();
 })();
 </script>
 </body>
