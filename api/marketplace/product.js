@@ -115,7 +115,9 @@ module.exports = async function handler(req, res) {
       return res.status(404).json({ error: "Admin catalogue is available only on the protected preview." });
     }
     try {
-      const fields = "select=slug,title,image_url,gallery_urls,description,category,variants,product_price_ngn,currency,status,updated_at";
+      const publicFields = "select=slug,title,image_url,gallery_urls,description,category,variants,product_price_ngn,currency,status,updated_at";
+      const adminFields = "select=slug,title,image_url,gallery_urls,description,category,variants,product_price_ngn,currency,status,updated_at,supplier_shop_name,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source";
+      const fields = adminView ? adminFields : publicFields;
       const statusFilter = adminView ? "" : "&status=eq.published";
       if (!slug) {
         const rows = await db("products?" + fields + statusFilter + "&order=updated_at.desc&limit=100", "GET", null, adminView ? process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN : null);
@@ -136,8 +138,27 @@ module.exports = async function handler(req, res) {
     const rmb = Number(p.supplier_price_rmb), rate = Number(p.exchange_rate_ngn_per_rmb);
     const source = p.source === "manual" ? "manual" : "1688";
     const status = ["draft", "published", "archived"].includes(p.status) ? p.status : "draft";
-    if (!title || title.length > 240 || !(rmb >= 0) || !(rate > 0) || !Number.isFinite(rmb) || !Number.isFinite(rate))
-      return res.status(400).json({ error: "Title, valid RMB price and positive admin exchange rate are required." });
+    if (!title || title.length > 240 || !(rmb > 0) || !(rate > 0) || !Number.isFinite(rmb) || !Number.isFinite(rate))
+      return res.status(400).json({ error: "Title, positive RMB price and positive admin exchange rate are required." });
+    const optionalNumber = (value, label) => {
+      if (value === undefined || value === null || value === "") return null;
+      const n = Number(value);
+      if (!Number.isFinite(n) || n < 0) throw new Error(label + " must be zero or greater.");
+      return n;
+    };
+    let minimumOrderQuantity, packageWeightKg, packageLengthCm, packageWidthCm, packageHeightCm;
+    try {
+      minimumOrderQuantity = optionalNumber(p.minimum_order_quantity, "Minimum order quantity");
+      if (minimumOrderQuantity !== null && (!Number.isInteger(minimumOrderQuantity) || minimumOrderQuantity < 1)) {
+        throw new Error("Minimum order quantity must be a whole number greater than zero.");
+      }
+      packageWeightKg = optionalNumber(p.package_weight_kg, "Packed weight");
+      packageLengthCm = optionalNumber(p.package_length_cm, "Package length");
+      packageWidthCm = optionalNumber(p.package_width_cm, "Package width");
+      packageHeightCm = optionalNumber(p.package_height_cm, "Package height");
+    } catch (error) {
+      return res.status(400).json({ error: error.message });
+    }
 
     let images = {
       image_url: p.image_url || null,
@@ -171,7 +192,14 @@ module.exports = async function handler(req, res) {
       gallery_urls: images.gallery_urls,
       description: p.description || null,
       category: p.category || null,
-      variants: Array.isArray(p.variants) ? p.variants : [],
+      variants: Array.isArray(p.variants) ? p.variants.slice(0, 100) : [],
+      supplier_shop_name: p.supplier_shop_name ? String(p.supplier_shop_name).slice(0, 300) : null,
+      minimum_order_quantity: minimumOrderQuantity,
+      package_weight_kg: packageWeightKg,
+      package_length_cm: packageLengthCm,
+      package_width_cm: packageWidthCm,
+      package_height_cm: packageHeightCm,
+      package_weight_source: p.package_weight_source ? String(p.package_weight_source).slice(0, 100) : (packageWeightKg === null ? null : "admin entered"),
       supplier_price_rmb: rmb,
       exchange_rate_ngn_per_rmb: rate,
       product_price_ngn: Math.round(rmb * rate * 100) / 100,
