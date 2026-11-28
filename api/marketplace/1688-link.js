@@ -442,6 +442,10 @@ module.exports = async function handler(req, res) {
     });
   } catch (error) {
     const timedOut = String(error && error.name) === "TimeoutError";
-    return res.status(502).json({ error: timedOut ? "1688 took too long to respond. Try the link again later." : "Could not read this 1688 product page. It may be blocked or require sign-in." });
+    const message = String(error && error.message || "");
+    const translationError = /English translation could not be confirmed|Some supplier details could not be translated/i.test(message);
+    return res.status(502).json({
+      error: translationError ? message : (timedOut ? "1688 took too long to respond. Try the link again later." : "Could not read this 1688 product page. It may be blocked or require sign-in.")
+    });
   }
 };
