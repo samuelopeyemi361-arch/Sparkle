@@ -14,7 +14,8 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed." });
   }
   const expected = process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN;
-  const supplied = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+  const authorization = String(req.headers.authorization || "");
+  const supplied = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : authorization.trim();
   if (!expected || !safeEqual(supplied, expected)) {
     return res.status(401).json({ error: "Admin access required." });
   }
@@ -22,15 +23,13 @@ module.exports = async function handler(req, res) {
   if (!imageUrl || imageUrl.length > 4096) {
     return res.status(400).json({ error: "A valid supplier image URL is required." });
   }
-  const base = String(process.env.MARKETPLACE_SUPABASE_URL || "").replace(/\\/$/, "");
+  let base = String(process.env.MARKETPLACE_SUPABASE_URL || "");
+  if (base.endsWith("/")) base = base.slice(0, -1);
   if (!base) return res.status(503).json({ error: "Marketplace storage is not configured." });
   try {
     const response = await fetch(base + "/functions/v1/marketplace-image-import", {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-marketplace-admin-token": expected
-      },
+      headers: { "Content-Type": "application/json", "x-marketplace-admin-token": expected },
       body: JSON.stringify({ image_url: imageUrl })
     });
     const payload = await response.json().catch(() => ({}));
