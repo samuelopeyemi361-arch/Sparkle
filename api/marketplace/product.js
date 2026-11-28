@@ -12,6 +12,39 @@ function slugify(value) {
     .replace(/^-+|-+$/g, "").slice(0, 70);
 }
 
+
+function hasChinese(value) {
+  if (value == null) return false;
+  if (typeof value === "string") return /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(value);
+  if (Array.isArray(value)) return value.some(hasChinese);
+  if (typeof value === "object") return Object.values(value).some(hasChinese);
+  return false;
+}
+function publicationBlockers(product) {
+  const errors = [];
+  if (product.source !== "1688") errors.push("Only products sourced from 1688 can be published.");
+  let supplierUrl;
+  try { supplierUrl = new URL(String(product.supplier_url || "")); } catch (_) {}
+  if (!supplierUrl || supplierUrl.protocol !== "https:" ||
+      !(supplierUrl.hostname === "1688.com" || supplierUrl.hostname.endsWith(".1688.com")) ||
+      !/\/offer\/\d+\.html?/i.test(supplierUrl.pathname)) {
+    errors.push("A verified 1688 offer link is required.");
+  }
+  if (!(Number(product.package_weight_kg) > 0) || product.package_weight_confirmed !== true ||
+      String(product.package_weight_confirmation_note || "").trim().length < 8) {
+    errors.push("Packed weight must be entered and personally confirmed with the 1688 supplier, with a confirmation note.");
+  }
+  if (product.quality_checked !== true || String(product.product_quality_notes || "").trim().length < 12) {
+    errors.push("Product quality must be checked and recorded in English before publishing.");
+  }
+  if (hasChinese(product.title) || hasChinese(product.description) ||
+      hasChinese(product.category) || hasChinese(product.variants) ||
+      hasChinese(product.product_quality_notes)) {
+    errors.push("All customer-facing product information and options must be in English.");
+  }
+  return errors;
+}
+
 function adminPreviewEnabled() {
   // This build is kept on Vercel Preview, which is protected by the project's
   // Vercel team SSO gate. Admin write routes are disabled outside Preview.
@@ -115,8 +148,8 @@ module.exports = async function handler(req, res) {
       return res.status(404).json({ error: "Admin catalogue is available only on the protected preview." });
     }
     try {
-      const publicFields = "select=slug,title,image_url,gallery_urls,description,category,variants,product_price_ngn,currency,status,updated_at";
-      const adminFields = "select=slug,title,image_url,gallery_urls,description,category,variants,product_price_ngn,currency,status,updated_at,supplier_shop_name,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source";
+      const publicFields = "select=slug,title,image_url,gallery_urls,description,category,variants,product_price_ngn,currency,status,updated_at,product_quality_notes,quality_checked";
+      const adminFields = "select=slug,title,image_url,gallery_urls,description,category,variants,product_price_ngn,currency,status,updated_at,supplier_shop_name,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,supplier_quality_data,source,supplier_url";
       const fields = adminView ? adminFields : publicFields;
       const statusFilter = adminView ? "" : "&status=eq.published";
       if (!slug) {
@@ -139,6 +172,9 @@ module.exports = async function handler(req, res) {
     const status = ["draft", "published", "archived"].includes(p.status) ? p.status : "draft";
     if (!title || title.length > 240 || !(rmb > 0) || !(rate > 0) || !Number.isFinite(rmb) || !Number.isFinite(rate))
       return res.status(400).json({ error: "Title, positive RMB price and positive admin exchange rate are required." });
+    if (hasChinese(title) || hasChinese(p.description) || hasChinese(p.category) || hasChinese(p.variants)) {
+      return res.status(400).json({ error: "Translate the product title, description, category and options into English before saving." });
+    }
     const optionalNumber = (value, label) => {
       if (value === undefined || value === null || value === "") return null;
       const n = Number(value);
@@ -175,6 +211,11 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    const packageWeightConfirmed = p.package_weight_confirmed === true && packageWeightKg > 0;
+    const packageWeightConfirmationNote = String(p.package_weight_confirmation_note || "").trim().slice(0, 2000);
+    const qualityChecked = p.quality_checked === true;
+    const productQualityNotes = String(p.product_quality_notes || "").trim().slice(0, 5000);
+    const supplierQualityData = p.supplier_quality_data && typeof p.supplier_quality_data === "object" && !Array.isArray(p.supplier_quality_data) ? p.supplier_quality_data : {};
     const offerId = String(p.supplier_offer_id || "").trim();
     if (source === "1688" && !/^\d{5,20}$/.test(offerId)) {
       return res.status(400).json({ error: "A valid 1688 offer ID is required for supplier products." });
@@ -199,6 +240,13 @@ module.exports = async function handler(req, res) {
       package_width_cm: packageWidthCm,
       package_height_cm: packageHeightCm,
       package_weight_source: p.package_weight_source ? String(p.package_weight_source).slice(0, 100) : (packageWeightKg === null ? null : "admin entered"),
+      package_weight_confirmed: packageWeightConfirmed,
+      package_weight_confirmed_at: packageWeightConfirmed ? new Date().toISOString() : null,
+      package_weight_confirmation_note: packageWeightConfirmationNote || null,
+      quality_checked: qualityChecked,
+      quality_checked_at: qualityChecked ? new Date().toISOString() : null,
+      product_quality_notes: productQualityNotes || null,
+      supplier_quality_data: supplierQualityData,
       supplier_price_rmb: rmb,
       exchange_rate_ngn_per_rmb: rate,
       product_price_ngn: Math.round(rmb * rate * 100) / 100,
@@ -206,6 +254,10 @@ module.exports = async function handler(req, res) {
       source_checked_at: p.source_checked_at || null,
       last_supplier_sync_at: p.last_supplier_sync_at || null
     };
+    if (status === "published") {
+      const blockers = publicationBlockers(row);
+      if (blockers.length) return res.status(400).json({ error: blockers.join(" ") });
+    }
     try {
       const rows = await db("products?on_conflict=slug", "POST", row, expected);
       return res.status(201).json({
@@ -227,7 +279,7 @@ module.exports = async function handler(req, res) {
 
     try {
       const existing = await db(
-        "products?select=source,supplier_price_rmb,exchange_rate_ngn_per_rmb&slug=eq." + encodeURIComponent(slug) + "&limit=1",
+        "products?select=source,supplier_url,supplier_offer_id,supplier_price_rmb,exchange_rate_ngn_per_rmb,package_weight_kg,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,title,description,category,variants&slug=eq." + encodeURIComponent(slug) + "&limit=1",
         "GET", null, expected
       );
       if (!existing || !existing.length) return res.status(404).json({ error: "Product not found." });
@@ -279,9 +331,34 @@ module.exports = async function handler(req, res) {
           update.exchange_rate_ngn_per_rmb = rate;
           update.product_price_ngn = Math.round(rmb * rate * 100) / 100;
         }
+        if (u.package_weight_kg !== undefined) {
+          const n = Number(u.package_weight_kg);
+          if (!Number.isFinite(n) || n <= 0) return res.status(400).json({ error: "Enter a positive packed weight in kg." });
+          update.package_weight_kg = n;
+        }
+        if (u.package_weight_confirmed !== undefined) {
+          update.package_weight_confirmed = u.package_weight_confirmed === true;
+          update.package_weight_confirmed_at = update.package_weight_confirmed ? new Date().toISOString() : null;
+        }
+        if (u.package_weight_confirmation_note !== undefined) update.package_weight_confirmation_note = String(u.package_weight_confirmation_note || "").trim().slice(0, 2000) || null;
+        if (u.quality_checked !== undefined) {
+          update.quality_checked = u.quality_checked === true;
+          update.quality_checked_at = update.quality_checked ? new Date().toISOString() : null;
+        }
+        if (u.product_quality_notes !== undefined) {
+          const notes = String(u.product_quality_notes || "").trim();
+          if (hasChinese(notes)) return res.status(400).json({ error: "Product quality notes must be in English." });
+          if (notes.length > 5000) return res.status(400).json({ error: "Product quality notes are too long." });
+          update.product_quality_notes = notes || null;
+        }
         if (u.source_checked_at !== undefined) update.source_checked_at = u.source_checked_at || null;
       }
 
+      if (update.status === "published") {
+        const candidate = { ...existing[0], ...update };
+        const blockers = publicationBlockers(candidate);
+        if (blockers.length) return res.status(400).json({ error: blockers.join(" ") });
+      }
       if (Object.keys(update).length === 1) {
         return res.status(400).json({ error: "No product changes were provided." });
       }
