@@ -42,7 +42,8 @@
           const ngn=sku.priceRmb>0&&Number(p.exchange_rate_ngn_per_rmb)>0?sku.priceRmb*Number(p.exchange_rate_ngn_per_rmb):null;
           const price=ngn!==null?money(ngn):"Price confirmed on request";
           const stock=sku.stock!==null?"Stock: "+sku.stock:"Stock to be reconfirmed";
-          return '<div class="sku-row"><div class="sku-info"><div class="sku-name">'+esc(label)+'</div><div class="sku-meta">'+esc(price)+' · '+esc(stock)+'</div></div><button type="button" data-add-sku="'+i+'">Add</button></div>';
+          const unavailable=sku.stock===0;
+          return '<div class="sku-row"><div class="sku-info"><div class="sku-name">'+esc(label)+'</div><div class="sku-meta">'+esc(price)+' · '+esc(stock)+'</div></div><button type="button" data-add-sku="'+i+'" '+(unavailable?'disabled aria-disabled="true"':'')+'>'+(unavailable?'Out of stock':'Add')+'</button></div>';
         }).join("")+'</div><div class="selected-panel"><h3>Your selected options</h3><div id="selectedSkuRows" class="empty-selection">No options selected yet.</div><div id="selectionTotal" class="selection-total"></div></div></section>'
       : '<section class="variant-panel"><h2>Product options</h2><p class="variant-help">The supplier has not provided confirmed colour-and-size combinations for this product yet. Contact us to confirm available options before ordering.</p></section>';
     root.className="card";
