@@ -235,15 +235,39 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   for(const value of Object.values(root)){if(value&&typeof value==="object"){const got=recursiveValue(value,keys,depth+1);if(got!==null&&got!==undefined&&got!=="")return got}}
   return null;
  }
+ function normalizeImageUrl(value){
+  if(typeof value!=="string")return "";
+  let raw=value.trim();
+  if(!raw)return "";
+  if(raw.startsWith("//"))raw="https:"+raw;
+  else if(raw.startsWith("http://"))raw="https://"+raw.slice(7);
+  try{
+   const u=new URL(raw);
+   const host=u.hostname.toLowerCase();
+   if(u.protocol!=="https:"||!(host==="1688.com"||host.endsWith(".1688.com")||host==="alicdn.com"||host.endsWith(".alicdn.com")))return "";
+   return u.href;
+  }catch(_){return ""}
+ }
+ function findImageValue(root,depth=0){
+  if(depth>8||root==null)return "";
+  if(typeof root==="string")return normalizeImageUrl(root);
+  if(Array.isArray(root)){for(const item of root){const found=findImageValue(item,depth+1);if(found)return found}return ""}
+  if(typeof root==="object"){
+   const preferred=["offerPicUrl","offerPicURL","offerPic","imageUrl","imageURL","picUrl","picURL","mainImage","image","imgUrl","img"];
+   for(const key of preferred){if(root[key]!==undefined){const found=findImageValue(root[key],depth+1);if(found)return found}}
+   for(const value of Object.values(root)){const found=findImageValue(value,depth+1);if(found)return found}
+  }
+  return "";
+ }
  function normalizeOffer(item){
   const root=item.data&&typeof item.data==="object"?{...item,...item.data}:item;
   const id=recursiveValue(root,["offerId","offer_id","productId","id"]);
   const title=recursiveValue(root,["subject","title","productTitle","offerTitle","name"]);
   if(!id||!title)return null;
-  const image=recursiveValue(root,["offerPicUrl","offerPicURL","imageUrl","picUrl","mainImage","image"]);
+  const image=findImageValue(root);
   const price=recursiveValue(root,["price","retailPrice"]);
   const priceText=price&&typeof price==="object"?(price.price||price.value||""):price;
-  return {offerId:String(id),title:String(title),imageUrl:typeof image==="string"?image:"",price:priceText==null?"":String(priceText),raw:root};
+  return {offerId:String(id),title:String(title),imageUrl:image,price:priceText==null?"":String(priceText),raw:root};
  }
  function displayOffers(items){
   const root=$("searchResults"),unique=[...new Map(items.map(x=>[x.offerId,x])).values()];
@@ -279,14 +303,18 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   }catch(error){$("searchCount").textContent="Search failed";$("searchResults").innerHTML='<div class="empty">'+esc(error.message)+'</div>';setImportStatus(error.message,"error")}
   finally{$("search1688").disabled=false;$("search1688").textContent="Search 1688 products"}
  }
- function isSupplierImage(value){
-  try{const url=new URL(value);const host=url.hostname.toLowerCase();return url.protocol==="https:"&&(host==="1688.com"||host.endsWith(".1688.com")||host==="alicdn.com"||host.endsWith(".alicdn.com"))}catch(_){return false}
- }
+ function isSupplierImage(value){return !!normalizeImageUrl(value)}
  function collectImages(root,depth=0,out=[]){
   if(depth>8||root==null)return out;
-  if(typeof root==="string"){if(isSupplierImage(root)&&/\.(?:jpe?g|png|webp)(?:[?#]|$)/i.test(root))out.push(root);return out}
+  if(typeof root==="string"){const url=normalizeImageUrl(root);if(url&&/(?:alicdn|1688)\.com/i.test(url))out.push(url);return out}
   if(Array.isArray(root)){for(const item of root)collectImages(item,depth+1,out);return out}
-  if(typeof root==="object"){for(const value of Object.values(root))collectImages(value,depth+1,out)}
+  if(typeof root==="object"){
+   const imageKeys=/image|img|pic|photo|picture/i;
+   for(const [key,value] of Object.entries(root)){
+    if(imageKeys.test(key))collectImages(value,depth+1,out);
+    else if(value&&typeof value==="object")collectImages(value,depth+1,out);
+   }
+  }
   return out;
  }
  function parsePrice(value){
