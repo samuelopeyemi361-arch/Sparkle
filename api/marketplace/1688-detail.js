@@ -43,7 +43,7 @@ module.exports = async function handler(req, res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
-  if (process.env.VERCEL_ENV !== "preview") {
+  if (process.env.VERCEL_ENV !== "preview" || !process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN) {
     return res.status(404).json({ error: "The private 1688 importer is available only on the protected preview." });
   }
 
