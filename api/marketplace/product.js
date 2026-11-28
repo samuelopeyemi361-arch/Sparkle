@@ -61,6 +61,16 @@ function isMarketplaceStoredImage(value, base) {
     return false;
   }
 }
+function is1688ImageHost(value) {
+  try {
+    const url = new URL(value);
+    const host = url.hostname.toLowerCase();
+    return url.protocol === "https:" &&
+      (host === "1688.com" || host.endsWith(".1688.com") || host === "alicdn.com" || host.endsWith(".alicdn.com"));
+  } catch (_) {
+    return false;
+  }
+}
 
 async function import1688Image(sourceUrl, adminToken, base) {
   if (isMarketplaceStoredImage(sourceUrl, base)) return sourceUrl;
@@ -133,11 +143,15 @@ module.exports = async function handler(req, res) {
       image_url: p.image_url || null,
       gallery_urls: Array.isArray(p.gallery_urls) ? p.gallery_urls.slice(0, 12) : []
     };
-    if (source === "1688") {
+    let imagesSavedToStorage = false;
+    const shouldStoreImages = source === "1688" ||
+      (source === "manual" && (isMarketplaceStoredImage(p.image_url, config().url) || is1688ImageHost(p.image_url)));
+    if (shouldStoreImages) {
       try {
         images = await persist1688Images(p, expected);
+        imagesSavedToStorage = true;
       } catch (error) {
-        return res.status(502).json({ error: error.message || "1688 product images could not be imported." });
+        return res.status(502).json({ error: error.message || "Product images could not be imported." });
       }
     }
 
@@ -170,7 +184,7 @@ module.exports = async function handler(req, res) {
       return res.status(201).json({
         product: rows && rows[0],
         share_path: "/marketplace-lab/product.html?slug=" + encodeURIComponent(slug),
-        images_saved_to_storage: source === "1688" ? images.gallery_urls.length + 1 : 0
+        images_saved_to_storage: imagesSavedToStorage ? images.gallery_urls.length + 1 : 0
       });
     } catch (error) { return res.status(503).json({ error: error.message }); }
   }
