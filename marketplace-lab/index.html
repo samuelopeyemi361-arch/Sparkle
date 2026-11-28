@@ -265,7 +265,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    if(selected1688.package_length_cm==null&&selected1688.package_width_cm==null&&selected1688.package_height_cm==null)$("importLogisticsStatus").textContent+=" Packed dimensions were not provided either.";
    updateLinkImportPrice();
    $("importDetailPanel").scrollIntoView({behavior:"smooth",block:"start"});
-   setImportStatus("Product information read without Nexscope. Check the photos and correct any missing details before saving.","ok");
+   setImportStatus("Product information read directly from the 1688 link. Check the photos and correct any missing details before saving.","ok");
   }catch(error){
    selected1688=null;$("importDetail").innerHTML='<div class="status error">'+esc(error.message)+'</div>';
    setImportStatus(error.message,"error");$("importDetailPanel").hidden=false;
