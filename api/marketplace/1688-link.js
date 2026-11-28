@@ -59,7 +59,7 @@ async function translateTextToEnglish(value) {
     const query = new URLSearchParams({ client: "dict-chrome-ex", sl: "auto", tl: "en", q: chunk });
     const endpoints = [
       "https://clients5.google.com/translate_a/t?" + query.toString(),
-      "https://translate.googleapis.com/translate_a/single?" + new URLSearchParams({ client: "dict-chrome-ex", sl: "auto", tl: "en", dt: "t", q: chunk }).toString()
+      "https://translate.googleapis.com/translate_a/single?" + new URLSearchParams({ client: "gtx", sl: "auto", tl: "en", dt: "t", q: chunk }).toString()
     ];
     let translated = "";
     for (const endpoint of endpoints) {
@@ -110,8 +110,16 @@ function firstArrayForKeys(roots, keys) {
   }
   return [];
 }
+function firstObjectForKeys(roots, keys) {
+  for (const value of valuesForKeys(roots, keys)) {
+    if (value && typeof value === "object" && !Array.isArray(value) && Object.keys(value).length) return value;
+  }
+  return null;
+}
 function skuRowsFrom(roots) {
-  const rawRows = firstArrayForKeys(roots, ["skuMapOriginal", "skuList", "skuMap"]);
+  const sourceRows = firstArrayForKeys(roots, ["skuList", "skuMapOriginal", "skuMap"]) ||
+    Object.values(firstObjectForKeys(roots, ["skuMapOriginal", "skuMap"]) || {});
+  const rawRows = sourceRows.length ? sourceRows : Object.entries(firstObjectForKeys(roots, ["skuMapOriginal", "skuMap"]) || {}).map(([id, row]) => ({ ...row, skuId: row && (row.skuId || row.sku_id || id) }));
   if (!rawRows.length) return variantsFrom(roots);
   const properties = firstArrayForKeys(roots, ["skuProps", "skuPropertyList", "skuSpecList", "productSkuProps"]);
   const propertyNames = properties.map((item, index) => {
@@ -119,12 +127,16 @@ function skuRowsFrom(roots) {
     if (!item || typeof item !== "object") return "Option " + (index + 1);
     return String(item.prop || item.name || item.propertyName || item.attrName || item.attributeName || item.label || "Option " + (index + 1));
   });
-  const skuImageMaps = valuesForKeys(roots, ["skuImageMap"]);
-  const imageMap = skuImageMaps.find(value => value && typeof value === "object" && !Array.isArray(value)) || {};
+  const imageMap = firstObjectForKeys(roots, ["skuImageMap"]) || {};
   return rawRows.slice(0, 100).map(row => {
     if (!row || typeof row !== "object") return null;
     let rawAttributes = row.attributes || row.specAttributes || row.specAttrs || row.propsName || row.properties || [];
-    if (typeof rawAttributes === "string") rawAttributes = rawAttributes.replace(/&gt;/gi, ">").split(/[>|]/);
+    if (typeof rawAttributes === "string") {
+      rawAttributes = rawAttributes.replace(/&gt;/gi, ">").split(">").map(part => {
+        const split = part.match(/^\s*([^:：=]+)\s*[:：=]\s*(.+?)\s*$/);
+        return split ? { name: split[1].trim(), value: split[2].trim() } : part.trim();
+      });
+    }
     if (!Array.isArray(rawAttributes)) rawAttributes = [];
     const attributes = rawAttributes.map((attribute, index) => {
       if (attribute && typeof attribute === "object") {
@@ -141,13 +153,7 @@ function skuRowsFrom(roots) {
     const price = numericValue(row.skuPrice || row.price || row.consignPrice || row.retailPrice || row.offerPrice);
     const stock = numericValue(row.canBookCount ?? row.amountOnSale ?? row.stock ?? row.quantity);
     if (!attributes.length) return null;
-    return {
-      sku_id: skuId || null,
-      attributes,
-      price_rmb: price,
-      stock,
-      image_url: imageUrl || null
-    };
+    return { sku_id: skuId || null, attributes, price_rmb: price, stock, image_url: imageUrl || null };
   }).filter(Boolean);
 }
 function qualityEvidenceFrom(roots) {
@@ -268,15 +274,45 @@ function categoryGuess(text) {
 function parseJsonRoots(html) {
   const roots = [];
   const scripts = html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) || [];
+  const seen = new Set();
   for (const script of scripts) {
-    if (!/(application\/ld\+json|__|offer|product|sku|detail|context)/i.test(script.slice(0, 600))) continue;
+    if (!/(application\/ld\+json|__|offer|product|sku|detail|context)/i.test(script.slice(0, 800))) continue;
     const body = script.replace(/^<script\b[^>]*>/i, "").replace(/<\/script>$/i, "").trim();
-    try { roots.push(JSON.parse(body)); } catch (_) {
-      const candidates = body.match(/\{[\s\S]{30,500000}\}/g) || [];
-      for (const candidate of candidates.slice(0, 8)) {
-        try { roots.push(JSON.parse(candidate)); } catch (_) {}
-      }
+    const addJson = candidate => {
+      if (!candidate || candidate.length > 1500000 || seen.has(candidate)) return;
+      seen.add(candidate);
+      try { roots.push(JSON.parse(candidate)); } catch (_) {}
+    };
+    addJson(body);
+    const assigned = body.match(/(?:window\.)?(?:context|__INIT_DATA__|__OFFER_DATA__|__PAGE_DATA__|offerData)\s*=\s*/i);
+    const scanStarts = [];
+    if (assigned) {
+      const start = body.indexOf("{", assigned.index + assigned[0].length);
+      if (start >= 0) scanStarts.push(start);
     }
+    for (let i = 0; i < body.length && scanStarts.length < 20; i++) {
+      if (body[i] === "{") scanStarts.push(i);
+    }
+    for (const start of [...new Set(scanStarts)]) {
+      let depth = 0, quoted = false, escaped = false;
+      for (let i = start; i < body.length && i - start <= 1500000; i++) {
+        const ch = body[i];
+        if (quoted) {
+          if (escaped) escaped = false;
+          else if (ch === "\\\\") escaped = true;
+          else if (ch === '"') quoted = false;
+          continue;
+        }
+        if (ch === '"') { quoted = true; continue; }
+        if (ch === "{") depth++;
+        else if (ch === "}") {
+          depth--;
+          if (depth === 0) { addJson(body.slice(start, i + 1)); break; }
+        }
+      }
+      if (roots.length >= 12) break;
+    }
+    if (roots.length >= 12) break;
   }
   return roots;
 }
