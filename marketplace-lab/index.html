@@ -165,16 +165,28 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   if(!d.title||!(Number(d.rmb)>0)){alert("Enter a product title and a valid supplier RMB price.");return}
   if(!(rate>0)){alert("Save the current approved RMB-to-NGN exchange rate first.");return}
   const description=[d.description,d.supplier?"Supplier: "+d.supplier:"",d.moq?"Minimum order quantity: "+d.moq:"",d.weight?"Verified packed weight (kg): "+d.weight:"",d.length||d.width||d.height?"Packed dimensions (cm): "+[d.length,d.width,d.height].join(" × "):"",d.notes?"Admin notes: "+d.notes:""].filter(Boolean).join("\n\n");
-  const body={source:"manual",supplier_url:d.supplierUrl||null,title:d.title,image_url:d.photo||null,description,category:d.category||"Other",variants:d.variants.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean),supplier_price_rmb:Number(d.rmb),exchange_rate_ngn_per_rmb:rate,status:"draft",source_checked_at:d.verified?new Date().toISOString():null};
-  $("saveBtn").disabled=true;$("saveBtn").textContent="Saving Marketplace draft…";
+  const variants=d.variants.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
+  const body={supplier_url:d.supplierUrl||null,title:d.title,description,category:d.category||"Other",variants,supplier_price_rmb:Number(d.rmb),exchange_rate_ngn_per_rmb:rate,source_checked_at:d.verified?new Date().toISOString():null};
+  const existingIndex=editingId?drafts.findIndex(x=>x.id===editingId):-1;
+  const existingDraft=existingIndex>=0?drafts[existingIndex]:null;
+  $("saveBtn").disabled=true;$("saveBtn").textContent=existingDraft&&existingDraft.remoteSlug?"Updating Marketplace draft…":"Saving Marketplace draft…";
   try{
-   const response=await fetch("/api/marketplace/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
-   const result=await response.json();
+   let response,result;
+   if(existingDraft&&existingDraft.remoteSlug){
+    response=await fetch("/api/marketplace/product",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({slug:existingDraft.remoteSlug,updates:body})});
+   }else{
+    response=await fetch("/api/marketplace/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,source:"manual",image_url:d.photo||null,status:"draft"})});
+   }
+   result=await response.json();
    if(!response.ok)throw new Error(result.error||"Manual Marketplace draft could not be saved.");
    const now=new Date().toISOString();
-   drafts.unshift({...d,id:"draft_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),remoteSlug:result.product&&result.product.slug,createdAt:now,updatedAt:now});
+   if(existingIndex>=0){
+    drafts[existingIndex]={...drafts[existingIndex],...d,remoteSlug:(result.product&&result.product.slug)||(existingDraft&&existingDraft.remoteSlug),updatedAt:now};
+   }else{
+    drafts.unshift({...d,id:"draft_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),remoteSlug:result.product&&result.product.slug,createdAt:now,updatedAt:now});
+   }
    persist();clear();await loadAdminProducts();await loadCatalogue();
-   alert("Saved to the shared Marketplace catalogue as a draft. It is not visible to customers until published.");
+   alert(existingDraft&&existingDraft.remoteSlug?"Marketplace draft updated. It remains unpublished until approved.":"Saved to the shared Marketplace catalogue as a draft. It is not visible to customers until published.");
   }catch(error){alert(error.message)}
   finally{$("saveBtn").disabled=false;$("saveBtn").textContent="Save product draft"}
  };
