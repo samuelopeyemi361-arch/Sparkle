@@ -365,23 +365,106 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    setImportStatus("Product details loaded. Review photos, variants, MOQ and RMB price before saving.","ok");
   }catch(error){selected1688=null;$("importDetail").innerHTML='<div class="empty">'+esc(error.message)+'</div>';setImportStatus(error.message,"error")}
  }
+ function formatImportedVariant(value){
+  if(typeof value==="string")return value;
+  if(!value||typeof value!=="object")return String(value??"");
+  const attrs=value.attributes||value.specAttributes||value.skuAttributes||value.properties;
+  if(Array.isArray(attrs)){
+   const labels=attrs.map(a=>typeof a==="string"?a:[a.name||a.attributeName||a.label||a.key,a.value||a.attributeValue||a.valueName].filter(Boolean).join(": ")).filter(Boolean);
+   if(labels.length)return labels.join(" · ");
+  }
+  const label=value.label||value.name||value.skuName||value.specName;
+  if(label)return String(label);
+  const simple=Object.entries(value).filter(([k,v])=>!["skuId","specId","price","retailPrice","amountOnSale","cargoNumber"].includes(k)&&typeof v!=="object").map(([k,v])=>k+": "+v);
+  return simple.slice(0,4).join(" · ")||"Product option";
+ }
+ function updateLinkImportPrice(){
+  const r=Number($("importSupplierPrice").value),rate=Number($("importRate").value);
+  $("linkImportNairaPrice").textContent=r>0&&rate>0?money(r*rate):"₦ —";
+  $("linkImportRateNote").textContent=r>0&&rate>0?"¥"+r+" × ₦"+rate+" per RMB. Freight and delivery are separate.":"Supplier price or approved exchange rate is still missing.";
+  const ready=!!selected1688&&!!$("importTitle").value.trim()&&r>0&&!!$("importMainImageUrl").value.trim()&&rate>0&&!!$("importCategory").value;
+  $("save1688Draft").disabled=!ready;
+ }
+ async function inspect1688Link(){
+  const url=$("linkImportUrl").value.trim();
+  if(!url){setImportStatus("Paste the 1688 product link first.","error");$("linkImportUrl").focus();return}
+  const button=$("inspect1688Link");button.disabled=true;button.textContent="Reading 1688 product…";
+  $("importDetailPanel").hidden=false;$("detailOfferId").textContent="";$("importDetail").innerHTML='<div class="empty">Reading the supplier page. This uses no paid product-search credits…</div>';
+  $("save1688Draft").disabled=true;selected1688=null;
+  try{
+   const response=await fetch("/api/marketplace/1688-link",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url})});
+   const payload=await response.json();
+   if(!response.ok)throw new Error(payload.error||"Could not read this 1688 product.");
+   const p=payload.product||{};
+   selected1688={offerId:String(p.offerId||""),title:p.title||"",supplier_url:p.supplier_url||url,supplier_price_rmb:p.supplier_price_rmb,image_url:p.image_url||"",gallery_urls:Array.isArray(p.gallery_urls)?p.gallery_urls:[],description:p.description||"",variants:Array.isArray(p.variants)?p.variants:[],moq:p.minimum_order_quantity??"",supplier_shop_name:p.supplier_shop_name||"",package_weight_kg:p.package_weight_kg,package_length_cm:p.package_length_cm,package_width_cm:p.package_width_cm,package_height_cm:p.package_height_cm,package_weight_source:p.package_weight_source};
+   $("detailOfferId").textContent="1688 offer "+selected1688.offerId;
+   $("importTitle").value=selected1688.title;
+   $("importDescription").value=selected1688.description;
+   $("importShopName").value=selected1688.supplier_shop_name;
+   $("importSupplierPrice").value=selected1688.supplier_price_rmb??"";
+   $("importMOQ").value=selected1688.moq??"";
+   $("importMainImageUrl").value=selected1688.image_url;
+   $("importVariants").value=selected1688.variants.map(formatImportedVariant).filter(Boolean).join("\n");
+   $("importWeight").value=selected1688.package_weight_kg??"";
+   $("importLength").value=selected1688.package_length_cm??"";
+   $("importWidth").value=selected1688.package_width_cm??"";
+   $("importHeight").value=selected1688.package_height_cm??"";
+   const categories=[...$("importCategory").options].map(o=>o.value);
+   $("importCategory").value=categories.includes(p.category)?p.category:"Other";
+   const ex=payload.extraction||{};
+   const images=[selected1688.image_url,...selected1688.gallery_urls].filter(Boolean);
+   $("importDetail").innerHTML='<div><b>'+esc(selected1688.title||"1688 product "+selected1688.offerId)+'</b><div class="detailgrid">'+
+    '<div class="detailcell"><small>Photos found</small><b>'+images.length+'</b></div>'+
+    '<div class="detailcell"><small>Supplier price</small><b>'+(selected1688.supplier_price_rmb!=null?"¥"+esc(selected1688.supplier_price_rmb):"Not returned")+'</b></div>'+
+    '<div class="detailcell"><small>Variants</small><b>'+selected1688.variants.length+'</b></div>'+
+    '<div class="detailcell"><small>Minimum order</small><b>'+esc(selected1688.moq||"Not provided")+'</b></div></div>'+
+    (images.length?'<div class="detailphotos">'+images.map(url=>'<img src="'+esc(url)+'" alt="Product photo" loading="lazy">').join("")+'</div>':'<div class="status error">No product photos were exposed by 1688. Paste a supplier image link into the Main product photo field before saving.</div>')+
+    '<div class="status">'+(ex.title?"Title read":"Title not found")+' · '+(ex.photos||0)+' photo(s) · '+(ex.supplier_price?"price found":"price not returned")+' · '+(ex.variants||0)+' variant record(s) · '+(ex.weight?"weight found":"weight not provided")+'</div></div>';
+   $("importLogisticsStatus").textContent=selected1688.package_weight_kg!=null?"Packed weight read from the 1688 listing: "+selected1688.package_weight_kg+" kg. Verify it before calculating freight.": "1688 did not provide a verified packed weight. It is left blank for supplier confirmation; no weight has been guessed.";
+   if(selected1688.package_length_cm==null&&selected1688.package_width_cm==null&&selected1688.package_height_cm==null)$("importLogisticsStatus").textContent+=" Packed dimensions were not provided either.";
+   updateLinkImportPrice();
+   $("importDetailPanel").scrollIntoView({behavior:"smooth",block:"start"});
+   setImportStatus("Product information read without Nexscope. Check the photos and correct any missing details before saving.","ok");
+  }catch(error){
+   selected1688=null;$("importDetail").innerHTML='<div class="status error">'+esc(error.message)+'</div>';
+   setImportStatus(error.message,"error");$("importDetailPanel").hidden=false;
+  }finally{button.disabled=false;button.textContent="Read product details"}
+ }
+ ["importSupplierPrice","importRate","importTitle","importMainImageUrl","importCategory"].forEach(id=>$(id).addEventListener("input",updateLinkImportPrice));
+ $("linkImportUrl").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();inspect1688Link()}});
+ $("inspect1688Link").addEventListener("click",inspect1688Link);
  async function save1688Draft(){
   if(!selected1688)return;
-  if(!$("importTitle").value.trim()){setImportStatus("Enter a customer-facing product title first.","error");return}
-  const rate=Number($("importRate").value);
-  if(!(rate>0)){setImportStatus("Set a valid exchange rate first.","error");return}
-  const button=$("save1688Draft");button.disabled=true;button.textContent="Saving images and draft…";
+  const title=$("importTitle").value.trim(),rate=Number($("importRate").value),supplierPrice=Number($("importSupplierPrice").value),imageUrl=$("importMainImageUrl").value.trim();
+  if(!title){setImportStatus("Enter the product title.","error");return}
+  if(!(supplierPrice>0)){setImportStatus("Enter or confirm the supplier price in RMB.","error");return}
+  if(!(rate>0)){setImportStatus("Set the approved RMB-to-NGN exchange rate first.","error");return}
+  if(!imageUrl){setImportStatus("A product photo is required before saving.","error");return}
+  if(!normalizeImageUrl(imageUrl)){setImportStatus("Use a valid 1688 or Alibaba CDN image URL.","error");return}
+  const button=$("save1688Draft");button.disabled=true;button.textContent="Saving product photos…";
   try{
    const checkedAt=new Date().toISOString();
-   const body={...selected1688,title:$("importTitle").value.trim(),description:$("importDescription").value.trim(),supplier_offer_id:selected1688.offerId,source:"1688",exchange_rate_ngn_per_rmb:rate,status:"draft",category:$("importCategory").value,source_checked_at:checkedAt,last_supplier_sync_at:checkedAt};
+   const nullableNumber=id=>$(id).value.trim()===""?null:Number($(id).value);
+   const variants=$("importVariants").value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+   const body={
+    ...selected1688,title,description:$("importDescription").value.trim(),supplier_url:selected1688.supplier_url,
+    supplier_offer_id:selected1688.offerId,source:"1688",supplier_shop_name:$("importShopName").value.trim(),
+    supplier_price_rmb:supplierPrice,exchange_rate_ngn_per_rmb:rate,status:"draft",
+    category:$("importCategory").value,variants,minimum_order_quantity:nullableNumber("importMOQ"),
+    image_url:imageUrl,gallery_urls:selected1688.gallery_urls||[],
+    package_weight_kg:nullableNumber("importWeight"),package_length_cm:nullableNumber("importLength"),
+    package_width_cm:nullableNumber("importWidth"),package_height_cm:nullableNumber("importHeight"),
+    package_weight_source:nullableNumber("importWeight")===null?null:(selected1688.package_weight_source||"admin entered / supplier-confirmed"),
+    source_checked_at:checkedAt,last_supplier_sync_at:checkedAt
+   };
    const response=await fetch("/api/marketplace/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
    const payload=await response.json();
    if(!response.ok)throw new Error(payload.error||"Product draft could not be saved.");
-   $("importDetail").insertAdjacentHTML("beforeend",'<div class="status ok">Saved as draft. '+Number(payload.images_saved_to_storage||0)+' product image(s) saved or reused in Marketplace storage.</div>');
-   setImportStatus("Product saved as a draft. It is not visible to customers until published.","ok");
+   $("importDetail").insertAdjacentHTML("beforeend",'<div class="status ok">Saved as draft. '+Number(payload.images_saved_to_storage||0)+' product photo(s) copied into Marketplace storage. It is not published yet.</div>');
+   setImportStatus("Product saved as a draft. It will not appear to customers until you publish it.","ok");
    await loadAdminProducts();await loadCatalogue();
   }catch(error){setImportStatus(error.message,"error");alert(error.message)}
-  finally{button.disabled=false;button.textContent="Save product as draft"}
+  finally{button.textContent="Save product as draft";updateLinkImportPrice()}
  }
  async function loadRate(){
   try{
@@ -389,7 +472,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    const data=await response.json();
    if(!response.ok)throw new Error(data.error||"Exchange rate unavailable.");
    savedRate=Number(data.exchange_rate_ngn_per_rmb)||null;
-   if(savedRate){$("importRate").value=savedRate;$("rate").value=savedRate;$("rateStatus").textContent="Saved admin rate: ₦"+savedRate+" per RMB.";price()}
+   if(savedRate){$("importRate").value=savedRate;$("rate").value=savedRate;$("rateStatus").textContent="Saved admin rate: ₦"+savedRate+" per RMB.";price();updateLinkImportPrice()}
    else $("rateStatus").textContent="No exchange rate saved. Enter the current approved rate before importing products.";
   }catch(error){$("rateStatus").textContent=error.message}
  }
@@ -401,7 +484,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    const response=await fetch("/api/marketplace/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({exchange_rate_ngn_per_rmb:rate})});
    const data=await response.json();
    if(!response.ok)throw new Error(data.error||"Could not save exchange rate.");
-   savedRate=Number(data.exchange_rate_ngn_per_rmb)||rate;$("rate").value=savedRate;price();
+   savedRate=Number(data.exchange_rate_ngn_per_rmb)||rate;$("rate").value=savedRate;price();updateLinkImportPrice();
    $("rateStatus").textContent="Exchange rate saved: ₦"+savedRate+" per RMB. New products use this rate.";
   }catch(error){$("rateStatus").textContent=error.message}
   finally{$("saveRate").disabled=false}
