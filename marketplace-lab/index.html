@@ -44,18 +44,6 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     <button class="primary" id="inspect1688Link" type="button">Read product details</button>
     <p class="hint">No third-party product-search subscription or search credits are needed. You choose the product on 1688, then paste its link here. Some 1688 pages block automatic reading or hide logistics data; anything not supplied will stay blank for you to enter.</p>
    </section>
-   <div id="legacyPaidSearch" hidden>
-    <input id="providerKey" type="password">
-    <input id="searchKeyword">
-    <button id="search1688" type="button"></button>
-    <div id="categorySearches">
-     <button type="button" data-keyword="手机配件" data-category="Phone accessories"></button>
-     <button type="button" data-keyword="蓝牙耳机" data-category="Gadgets & electronics"></button>
-     <button type="button" data-keyword="厨房用品" data-category="Kitchen & dining"></button>
-    </div>
-    <span id="searchCount"></span><div id="searchResults"></div>
-    <button id="loadMore1688" type="button"></button>
-   </div>
    <section class="panel">
     <h2>Admin RMB → NGN exchange rate</h2>
     <p class="hint">Enter the rate you have approved. The importer will not invent or estimate this value. A rate change applies to newly imported products; each saved product keeps its rate snapshot.</p>
@@ -204,44 +192,6 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
 
  let selected1688=null;
  let savedRate=null;
- let offerCache=new Map();
- let supplierRequestBusy=false;
- let lastSupplierRequestAt=0;
- let currentOffers=[];
- let currentPage=1;
- let currentKeyword="";
- function providerKey(){return $("providerKey").value.trim()}
- async function supplierApiRequest(path,key,payload){
-  if(supplierRequestBusy)throw new Error("An 1688 request is already running. Wait for it to finish before starting another.");
-  const wait=Math.max(0,1100-(Date.now()-lastSupplierRequestAt));
-  if(wait)await new Promise(resolve=>setTimeout(resolve,wait));
-  if(supplierRequestBusy)throw new Error("An 1688 request is already running. Wait for it to finish before starting another.");
-  supplierRequestBusy=true;
-  lastSupplierRequestAt=Date.now();
-  try{
-   return await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","x-nexscope-api-key":key},body:JSON.stringify(payload)});
-  }finally{supplierRequestBusy=false}
- }
- function setImportStatus(message,kind){const node=$("importerStatus");node.textContent=message;node.className="status"+(kind?" "+kind:"")}
- function findOfferArray(value,depth=0){
-  if(depth>7||value==null)return [];
-  if(Array.isArray(value)){
-   const parsed=value.map(offer=>offer&&typeof offer==="object"?normalizeOffer(offer):null).filter(Boolean);
-   if(parsed.length)return parsed;
-   for(const item of value){const nested=findOfferArray(item,depth+1);if(nested.length)return nested}
-   return [];
-  }
-  if(typeof value==="object"){
-   for(const key of Object.keys(value)){const nested=findOfferArray(value[key],depth+1);if(nested.length)return nested}
-  }
-  return [];
- }
- function recursiveValue(root,keys,depth=0){
-  if(!root||typeof root!=="object"||depth>7)return null;
-  for(const key of keys){if(root[key]!==undefined&&root[key]!==null&&root[key]!=="")return root[key]}
-  for(const value of Object.values(root)){if(value&&typeof value==="object"){const got=recursiveValue(value,keys,depth+1);if(got!==null&&got!==undefined&&got!=="")return got}}
-  return null;
- }
  function normalizeImageUrl(value){
   if(typeof value!=="string")return "";
   let raw=value.trim();
@@ -254,116 +204,6 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    if(u.protocol!=="https:"||!(host==="1688.com"||host.endsWith(".1688.com")||host==="alicdn.com"||host.endsWith(".alicdn.com")))return "";
    return u.href;
   }catch(_){return ""}
- }
- function findImageValue(root,depth=0){
-  if(depth>8||root==null)return "";
-  if(typeof root==="string")return normalizeImageUrl(root);
-  if(Array.isArray(root)){for(const item of root){const found=findImageValue(item,depth+1);if(found)return found}return ""}
-  if(typeof root==="object"){
-   const preferred=["offerPicUrl","offerPicURL","offerPic","imageUrl","imageURL","picUrl","picURL","mainImage","image","imgUrl","img"];
-   for(const key of preferred){if(root[key]!==undefined){const found=findImageValue(root[key],depth+1);if(found)return found}}
-   for(const value of Object.values(root)){const found=findImageValue(value,depth+1);if(found)return found}
-  }
-  return "";
- }
- function normalizeOffer(item){
-  const root=item.data&&typeof item.data==="object"?{...item,...item.data}:item;
-  const id=recursiveValue(root,["offerId","offer_id","productId","id"]);
-  const title=recursiveValue(root,["subject","title","productTitle","offerTitle","name"]);
-  if(!id||!title)return null;
-  const image=findImageValue(root);
-  const price=recursiveValue(root,["price","retailPrice"]);
-  const priceText=price&&typeof price==="object"?(price.price||price.value||""):price;
-  return {offerId:String(id),title:String(title),imageUrl:image,price:priceText==null?"":String(priceText),raw:root};
- }
- function displayOffers(items){
-  const root=$("searchResults"),unique=[...new Map(items.map(x=>[x.offerId,x])).values()];
-  offerCache=new Map(unique.map(item=>[item.offerId,item]));
-  $("searchCount").textContent=unique.length+" products";
-  if(!unique.length){root.innerHTML='<div class="empty">No product cards were found in the provider response. Try another Chinese keyword.</div>';return}
-  root.innerHTML=unique.slice(0,30).map(item=>'<div class="offer-card">'+(item.imageUrl?'<img src="'+esc(item.imageUrl)+'" alt="">':'<div class="empty">No photo</div>')+'<div><b>'+esc(item.title)+'</b><small>Offer ID: '+esc(item.offerId)+'</small><small>Supplier price shown by search: '+esc(item.price||"Not returned")+'</small><div class="actions"><button class="secondary" type="button" data-load-offer="'+esc(item.offerId)+'">Get full details</button><a class="secondary" href="https://detail.1688.com/offer/'+encodeURIComponent(item.offerId)+'.html" target="_blank" rel="noopener">Open on 1688</a></div></div></div>').join("");
-  root.querySelectorAll("[data-load-offer]").forEach(button=>button.addEventListener("click",()=>load1688Details(button.dataset.loadOffer,offerCache.get(button.dataset.loadOffer))));
- }
- async function search1688(keyword,category,append){
-  const key=providerKey(),query=String(append?currentKeyword:(keyword||$("searchKeyword").value)).trim();
-  if(category!==undefined)$("importCategory").value=category;
-  else if(!keyword&&!append)$("importCategory").value="";
-  if(!append){currentPage=1;currentOffers=[];currentKeyword=query;$("loadMore1688").hidden=true;}
-
-  if(!key){setImportStatus("Paste a Nexscope API key first. The free trial is optional; no request has been sent.","error");$("providerKey").focus();return}
-  if(!query){setImportStatus("Enter a Simplified Chinese search phrase.","error");return}
-  $("searchKeyword").value=query;
-  $("search1688").disabled=true; $("search1688").textContent="Searching…";
-  setImportStatus("Searching 1688. This search uses Nexscope credits; the recent documented range is 10–19 per call.","");
-  try{
-   const page=append?currentPage+1:1;
-   const response=await supplierApiRequest("/api/marketplace/1688-search",key,{keyword:query,pageIndex:page,pageSize:20});
-   const payload=await response.json();
-   if(!response.ok)throw new Error(payload.error||"1688 search failed.");
-   const items=findOfferArray(payload.data);
-   currentPage=page;
-   currentOffers=append?[...currentOffers,...items]:items;
-   displayOffers(currentOffers);
-   const total=Number(payload.data&&payload.data.total)||0;
-   $("loadMore1688").hidden=items.length<20||(total>0&&currentOffers.length>=total);
-   setImportStatus("Search completed. Each additional page sends another search request and uses additional credits. Select a listing to inspect its supplier details.","ok");
-  }catch(error){$("searchCount").textContent="Search failed";$("searchResults").innerHTML='<div class="empty">'+esc(error.message)+'</div>';setImportStatus(error.message,"error")}
-  finally{$("search1688").disabled=false;$("search1688").textContent="Search 1688 products"}
- }
- function isSupplierImage(value){return !!normalizeImageUrl(value)}
- function collectImages(root,depth=0,out=[]){
-  if(depth>8||root==null)return out;
-  if(typeof root==="string"){const url=normalizeImageUrl(root);if(url&&/(?:alicdn|1688)\.com/i.test(url))out.push(url);return out}
-  if(Array.isArray(root)){for(const item of root)collectImages(item,depth+1,out);return out}
-  if(typeof root==="object"){
-   const imageKeys=/image|img|pic|photo|picture/i;
-   for(const [key,value] of Object.entries(root)){
-    if(imageKeys.test(key))collectImages(value,depth+1,out);
-    else if(value&&typeof value==="object")collectImages(value,depth+1,out);
-   }
-  }
-  return out;
- }
- function parsePrice(value){
-  if(value==null)return null;
-  const raw=String(value).replace(/,/g,"").match(/\d+(?:\.\d+)?/);
-  if(!raw)return null;const amount=Number(raw[0]);return Number.isFinite(amount)&&amount>0?amount:null;
- }
- async function load1688Details(offerId,searchOffer){
-  const key=providerKey();
-  if(!key){setImportStatus("Paste your Nexscope API key to continue.","error");return}
-  $("importDetailPanel").hidden=false;
-  $("detailOfferId").textContent="Offer "+offerId;
-  $("importDetail").innerHTML='<div class="empty">Fetching supplier details…</div>';
-  $("save1688Draft").disabled=true;
-  try{
-   const response=await supplierApiRequest("/api/marketplace/1688-detail",key,{offerId});
-   const payload=await response.json();
-   if(!response.ok)throw new Error(payload.error||"Could not load product details.");
-   const d=payload.data||{};
-   const title=recursiveValue(d,["subject","title","productTitle","offerTitle"])||(searchOffer&&searchOffer.title);
-   const skuList=Array.isArray(d.skuList)?d.skuList:[];
-   const saleInfo=d.saleInfo||{};
-   let price=parsePrice(saleInfo.retailPrice)||parsePrice(recursiveValue(d,["retailPrice"]));
-   if(!price&&Array.isArray(saleInfo.priceRanges)&&saleInfo.priceRanges.length)price=parsePrice(saleInfo.priceRanges[0].price);
-   if(!price&&skuList.length)price=parsePrice(skuList.find(x=>parsePrice(x.retailPrice)||parsePrice(x.price))?.retailPrice||skuList.find(x=>parsePrice(x.price))?.price);
-   if(!price)price=parsePrice(recursiveValue(d,["price"]));
-   if(!price&&searchOffer)price=parsePrice(searchOffer.price);
-   const imageCandidates=collectImages(d);
-   if(searchOffer&&searchOffer.imageUrl&&isSupplierImage(searchOffer.imageUrl))imageCandidates.push(searchOffer.imageUrl);
-   const images=[...new Set(imageCandidates)].slice(0,12);
-   const variants=skuList.length?skuList.slice(0,100):(Array.isArray(d.productAttributes)?d.productAttributes.slice(0,100):[]);
-   const moq=recursiveValue(d,["minOrderQuantity","beginAmount","batchNumber","quantityBegin","startQuantity"])||(searchOffer&&searchOffer.raw&&searchOffer.raw.quantityBegin);
-   const desc=recursiveValue(d,["description","productDescription","detail"]);
-   selected1688={offerId:String(offerId),title:title?String(title):"",supplier_url:"https://detail.1688.com/offer/"+encodeURIComponent(offerId)+".html",supplier_price_rmb:price,image_url:images[0]||"",gallery_urls:images.slice(1),description:typeof desc==="string"?desc:"",variants,moq:moq==null?"":String(moq),raw:d};
-   if(!Array.from($("importCategory").options).some(option=>option.value===$("importCategory").value))$("importCategory").value="";
-   $("importTitle").value=selected1688.title;
-   $("importDescription").value=selected1688.description;
-   const rate=Number($("importRate").value)||0;
-   $("importDetail").innerHTML='<div><b>'+esc(selected1688.title||"1688 offer "+offerId)+'</b><div class="detailgrid"><div class="detailcell"><small>Supplier price</small><b>'+(price?"¥"+price:"Not returned — verify before saving")+'</b></div><div class="detailcell"><small>Minimum order</small><b>'+esc(selected1688.moq||"Not returned")+'</b></div><div class="detailcell"><small>Images found</small><b>'+images.length+'</b></div><div class="detailcell"><small>Variant records</small><b>'+variants.length+'</b></div></div>'+(images.length?'<div class="detailphotos">'+images.map(url=>'<img src="'+esc(url)+'" alt="">').join("")+'</div>':'<div class="status error">No supported 1688 image URLs were returned. This item cannot be imported with an empty photo set.</div>')+(rate&&price?'<div class="pricebox"><div class="hint">Indicative product price before shipping</div><strong>'+money(price*rate)+'</strong><div class="hint">¥'+price+' × ₦'+rate+' per RMB</div></div>':'<div class="status">Set the admin exchange rate before saving this product.</div>')+'</div>';
-   $("save1688Draft").disabled=!(selected1688.title&&price&&images.length&&rate>0&&$("importCategory").value);
-   setImportStatus("Product details loaded. Review photos, variants, MOQ and RMB price before saving.","ok");
-  }catch(error){selected1688=null;$("importDetail").innerHTML='<div class="empty">'+esc(error.message)+'</div>';setImportStatus(error.message,"error")}
  }
  function formatImportedVariant(value){
   if(typeof value==="string")return value;
@@ -515,10 +355,6 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    await loadAdminProducts();await loadCatalogue();
   }catch(error){alert(error.message)}
  }
- $("search1688").addEventListener("click",()=>search1688());
- $("loadMore1688").addEventListener("click",()=>search1688(currentKeyword,undefined,true));
- $("searchKeyword").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();search1688()}});
- $("categorySearches").querySelectorAll("[data-keyword]").forEach(button=>button.addEventListener("click",()=>search1688(button.dataset.keyword,button.dataset.category)));
  $("save1688Draft").addEventListener("click",save1688Draft);
  $("closeImportDetail").addEventListener("click",()=>{$("importDetailPanel").hidden=true;selected1688=null});
  $("saveRate").addEventListener("click",saveRate);
