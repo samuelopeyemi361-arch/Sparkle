@@ -405,6 +405,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    $("importMOQ").value=selected1688.moq??"";
    $("importMainImageUrl").value=selected1688.image_url;
    $("importVariants").value=selected1688.variants.map(formatImportedVariant).filter(Boolean).join("\n");
+   selected1688.originalVariantsText=$("importVariants").value;
    $("importWeight").value=selected1688.package_weight_kg??"";
    $("importLength").value=selected1688.package_length_cm??"";
    $("importWidth").value=selected1688.package_width_cm??"";
@@ -445,7 +446,10 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   try{
    const checkedAt=new Date().toISOString();
    const nullableNumber=id=>$(id).value.trim()===""?null:Number($(id).value);
-   const variants=$("importVariants").value.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+   const variantsText=$("importVariants").value;
+   const variants=variantsText===selected1688.originalVariantsText
+    ? selected1688.variants
+    : variantsText.split(/\n+/).map(x=>x.trim()).filter(Boolean);
    const body={
     ...selected1688,title,description:$("importDescription").value.trim(),supplier_url:selected1688.supplier_url,
     supplier_offer_id:selected1688.offerId,source:"1688",supplier_shop_name:$("importShopName").value.trim(),
@@ -454,7 +458,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     image_url:imageUrl,gallery_urls:selected1688.gallery_urls||[],
     package_weight_kg:nullableNumber("importWeight"),package_length_cm:nullableNumber("importLength"),
     package_width_cm:nullableNumber("importWidth"),package_height_cm:nullableNumber("importHeight"),
-    package_weight_source:nullableNumber("importWeight")===null?null:(selected1688.package_weight_source||"admin entered / supplier-confirmed"),
+    package_weight_source:nullableNumber("importWeight")===null?null:(selected1688.package_weight_source||"admin-entered; supplier confirmation pending"),
     source_checked_at:checkedAt,last_supplier_sync_at:checkedAt
    };
    const response=await fetch("/api/marketplace/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
