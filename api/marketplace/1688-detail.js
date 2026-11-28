@@ -1,11 +1,4 @@
 const https = require("https");
-const crypto = require("crypto");
-
-function safeEqual(a, b) {
-  const left = Buffer.from(String(a || ""));
-  const right = Buffer.from(String(b || ""));
-  return left.length === right.length && crypto.timingSafeEqual(left, right);
-}
 
 function postJson(url, key, body) {
   return new Promise((resolve, reject) => {
@@ -48,17 +41,21 @@ function postJson(url, key, body) {
 module.exports = async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("Referrer-Policy", "no-referrer");
   if (req.method !== "POST") return res.status(405).json({ error: "Method not allowed" });
-  const expected = process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN;
-  const authorization = String(req.headers.authorization || "");
-  const supplied = authorization.toLowerCase().startsWith("bearer ") ? authorization.slice(7).trim() : "";
-  if (!expected || !safeEqual(supplied, expected)) {
-    return res.status(401).json({ error: "Marketplace admin access required." });
+  if (process.env.VERCEL_ENV !== "preview") {
+    return res.status(404).json({ error: "The private 1688 importer is available only on the protected preview." });
   }
-  const apiKey = process.env.NEXSCOPE_API_KEY;
-  if (!apiKey) return res.status(503).json({ error: "No 1688 data provider is configured. No paid API request was sent." });
+
+  const apiKey = String(req.headers["x-nexscope-api-key"] || process.env.NEXSCOPE_API_KEY || "").trim();
+  if (!apiKey || apiKey.length > 300) {
+    return res.status(503).json({ error: "Paste your Nexscope API key in the private importer. No paid request was sent." });
+  }
   const offerId = String((req.body && req.body.offerId) || "").trim();
-  if (!/^\d{5,20}$/.test(offerId)) return res.status(400).json({ error: "A valid 1688 offer ID is required." });
+  if (!/^\d{5,100}$/.test(offerId)) {
+    return res.status(400).json({ error: "A valid 1688 offer ID is required." });
+  }
+
   try {
     const data = await postJson("https://api.nexscope.ai/alibaba1688/productDetail", apiKey, {
       offerId,
