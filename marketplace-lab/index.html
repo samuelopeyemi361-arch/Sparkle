@@ -80,9 +80,9 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    </section>
    <section class="panel" id="manualUploader" hidden>
     <div class="topline"><h2>Optional manual product drafts</h2><span class="count" id="draftCount">0 drafts</span></div>
-    <div id="draftList" class="draftlist"><div class="empty">No product drafts saved yet.</div></div>
+    <div id="draftList" class="draftlist"><div class="empty">No local manual draft backups saved yet.</div></div>
     <div class="actions" style="margin-top:12px"><button class="secondary" id="exportBtn">Export drafts (JSON)</button><button class="secondary" id="importBtn">Import drafts</button><input id="importFile" type="file" accept="application/json" hidden></div>
-    <p class="notice">Drafts currently stay in this browser on this device. Export a backup before clearing browser data. This is a temporary private preview workflow, not shared database storage.</p>
+    <p class="notice">Manual products are saved to the shared Marketplace catalogue as unpublished drafts. This browser keeps a local backup copy as well; export it before clearing browser data.</p>
    </section>
   </div>
   <div>
@@ -158,7 +158,25 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
  $("toggleManual").onclick=()=>{const a=$("manualUploader"),b=$("manualEditor"),show=a.hidden;a.hidden=!show;b.hidden=!show;$("toggleManual").textContent=show?"Close optional manual uploader":"Open optional manual uploader";};
  ["rmb","rate"].forEach(k=>$(k).addEventListener("input",price));
- $("draftForm").onsubmit=e=>{e.preventDefault();const d=values();if(!d.title||!(Number(d.rmb)>0)){alert("Enter a product title and a valid supplier RMB price.");return}if(d.rate&&Number(d.rate)<=0){alert("Exchange rate must be greater than zero.");return}const now=new Date().toISOString();if(editingId){const i=drafts.findIndex(x=>x.id===editingId);if(i>=0)drafts[i]={...drafts[i],...d,updatedAt:now}}else drafts.unshift({...d,id:"draft_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),createdAt:now,updatedAt:now});persist();clear();alert("Draft saved in this browser. Export a backup if you need to move it to another device.")};
+ $("draftForm").onsubmit=async e=>{
+  e.preventDefault();
+  const d=values(),rate=Number(d.rate)||Number($("importRate").value);
+  if(!d.title||!(Number(d.rmb)>0)){alert("Enter a product title and a valid supplier RMB price.");return}
+  if(!(rate>0)){alert("Save the current approved RMB-to-NGN exchange rate first.");return}
+  const description=[d.description,d.supplier?"Supplier: "+d.supplier:"",d.moq?"Minimum order quantity: "+d.moq:"",d.weight?"Verified packed weight (kg): "+d.weight:"",d.length||d.width||d.height?"Packed dimensions (cm): "+[d.length,d.width,d.height].join(" × "):"",d.notes?"Admin notes: "+d.notes:""].filter(Boolean).join("\\n\\n");
+  const body={source:"manual",supplier_url:d.supplierUrl||null,title:d.title,image_url:d.photo||null,description,category:d.category||"Other",variants:d.variants.split(/[,;\\n]+/).map(x=>x.trim()).filter(Boolean),supplier_price_rmb:Number(d.rmb),exchange_rate_ngn_per_rmb:rate,status:"draft",source_checked_at:d.verified?new Date().toISOString():null};
+  $("saveBtn").disabled=true;$("saveBtn").textContent="Saving Marketplace draft…";
+  try{
+   const response=await fetch("/api/marketplace/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+   const result=await response.json();
+   if(!response.ok)throw new Error(result.error||"Manual Marketplace draft could not be saved.");
+   const now=new Date().toISOString();
+   drafts.unshift({...d,id:"draft_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),remoteSlug:result.product&&result.product.slug,createdAt:now,updatedAt:now});
+   persist();clear();await loadAdminProducts();await loadCatalogue();
+   alert("Saved to the shared Marketplace catalogue as a draft. It is not visible to customers until published.");
+  }catch(error){alert(error.message)}
+  finally{$("saveBtn").disabled=false;$("saveBtn").textContent="Save product draft"}
+ };
  $("resetBtn").onclick=clear;
  $("exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify({format:"thesparkle-marketplace-drafts-v1",exportedAt:new Date().toISOString(),drafts},null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="thesparkle-marketplace-drafts.json";a.click();URL.revokeObjectURL(a.href)};
  $("importBtn").onclick=()=>$("importFile").click();
@@ -339,7 +357,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  $("save1688Draft").addEventListener("click",save1688Draft);
  $("closeImportDetail").addEventListener("click",()=>{$("importDetailPanel").hidden=true;selected1688=null});
  $("saveRate").addEventListener("click",saveRate);
- async function loadCatalogue(){const root=$("catalogueGrid"),count=$("catalogueCount");try{const response=await fetch("/api/marketplace/product");const data=await response.json();if(!response.ok)throw new Error(data.error||"Catalogue unavailable");const products=Array.isArray(data.products)?data.products:[];count.textContent=products.length+" products";if(!products.length){root.innerHTML='<div class="empty">No published products yet. Automatic importing is waiting for an authorised 1688 data source.</div>';return}root.innerHTML=products.map(p=>{const link="/marketplace-lab/product.html?slug="+encodeURIComponent(p.slug);return '<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"Product")+' · '+money(Number(p.product_price_ngn)||0)+'</small></div><div class="actions"><a class="secondary" href="'+link+'" target="_blank" rel="noopener">Open product</a><button class="secondary" data-share="'+esc(link)+'">Share link</button></div></div>'}).join("");root.querySelectorAll("[data-share]").forEach(b=>b.onclick=async()=>{const url=new URL(b.dataset.share,location.origin).href;try{if(navigator.share)await navigator.share({title:"TheSparkle Marketplace product",url});else{await navigator.clipboard.writeText(url);alert("Product link copied.")}}catch(e){if(e.name!=="AbortError")alert(url)}})}catch(error){count.textContent="Not connected";root.innerHTML='<div class="empty">'+esc(error.message)+"</div>"}}
+ async function loadCatalogue(){const root=$("catalogueGrid"),count=$("catalogueCount");try{const response=await fetch("/api/marketplace/product");const data=await response.json();if(!response.ok)throw new Error(data.error||"Catalogue unavailable");const products=Array.isArray(data.products)?data.products:[];count.textContent=products.length+" products";if(!products.length){root.innerHTML='<div class="empty">No published products yet. Import a real 1688 product or add a manual draft, then approve it here.</div>';return}root.innerHTML=products.map(p=>{const link="/marketplace-lab/product.html?slug="+encodeURIComponent(p.slug);return '<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"Product")+' · '+money(Number(p.product_price_ngn)||0)+'</small></div><div class="actions"><a class="secondary" href="'+link+'" target="_blank" rel="noopener">Open product</a><button class="secondary" data-share="'+esc(link)+'">Share link</button></div></div>'}).join("");root.querySelectorAll("[data-share]").forEach(b=>b.onclick=async()=>{const url=new URL(b.dataset.share,location.origin).href;try{if(navigator.share)await navigator.share({title:"TheSparkle Marketplace product",url});else{await navigator.clipboard.writeText(url);alert("Product link copied.")}}catch(e){if(e.name!=="AbortError")alert(url)}})}catch(error){count.textContent="Not connected";root.innerHTML='<div class="empty">'+esc(error.message)+"</div>"}}
  render();price();loadRate();loadCatalogue();loadAdminProducts();
 })();
 </script>
