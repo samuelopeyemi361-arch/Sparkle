@@ -7,7 +7,7 @@ alter table marketplace.products
     or (
       source = '1688'
       and supplier_url is not null
-      and supplier_url ~* '^https://([a-z0-9-]+\.)*1688\.com/offer/[0-9]+\.html?'
+      and supplier_url ~* '^https://([a-z0-9-]+[.])*1688[.]com/offer/[0-9]+[.]html?'
       and package_weight_kg is not null
       and package_weight_kg > 0
       and package_weight_confirmed = true
