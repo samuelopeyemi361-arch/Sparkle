@@ -37,34 +37,25 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  <div class="layout">
   <div>
    <section class="panel">
-    <div class="topline"><h2>Automatic 1688 product importer</h2><span class="count">Primary source</span></div>
-    <div class="status ok" id="importerStatus">Private admin preview is protected by Vercel team sign-in.</div>
-    <label for="providerKey">Nexscope API key (temporary)</label>
-    <input id="providerKey" type="password" autocomplete="off" placeholder="Paste your free-trial API key">
-    <p class="hint">The key stays in this page's memory only. It is sent securely with each supplier request and is not saved to this website, local storage or the database.</p>
-    <label for="searchKeyword">Search 1688 in Simplified Chinese</label>
-    <input id="searchKeyword" maxlength="50" placeholder="例如：蓝牙耳机">
-    <button class="primary" id="search1688" type="button">Search 1688 products</button>
-    <div class="hint" style="margin-top:9px">Credit notice: 1688 search recently costs 10–19 credits per call (average 19); product detail costs 10 credits per call. Trial limit: one request at a time, at least one second apart. Charges can change; check Nexscope usage. No request is made until you press Search.</div>
-    <div class="categories" id="categorySearches">
-     <button type="button" class="cat" data-keyword="手机配件" data-category="Phone accessories">Phone accessories</button>
-     <button type="button" class="cat" data-keyword="蓝牙耳机" data-category="Electronics">Electronics</button>
-     <button type="button" class="cat" data-keyword="厨房用品" data-category="Home & kitchen">Home & kitchen</button>
-     <button type="button" class="cat" data-keyword="女包" data-category="Fashion">Fashion</button>
-     <button type="button" class="cat" data-keyword="美妆工具" data-category="Beauty & personal care">Beauty</button>
-     <button type="button" class="cat" data-keyword="儿童用品" data-category="Baby & kids">Baby & kids</button>
-     <button type="button" class="cat" data-keyword="汽车用品" data-category="Automotive">Automotive</button>
-     <button type="button" class="cat" data-keyword="运动用品" data-category="Sports & outdoors">Sports</button>
-     <button type="button" class="cat" data-keyword="五金工具" data-category="Tools & hardware">Tools</button>
-     <button type="button" class="cat" data-keyword="家居日用品" data-category="Home & kitchen">Home essentials</button>
+    <div class="topline"><h2>Import from a 1688 product link</h2><span class="count">No API key</span></div>
+    <div class="status ok" id="importerStatus">Paste a product link copied from 1688. The reader will try to fill the details automatically.</div>
+    <label for="linkImportUrl">1688 product link</label>
+    <input id="linkImportUrl" type="url" inputmode="url" placeholder="https://detail.1688.com/offer/123456789.html">
+    <button class="primary" id="inspect1688Link" type="button">Read product details</button>
+    <p class="hint">No Nexscope account, API key or search credits are used. You choose the product on 1688, then paste its link here. Some 1688 pages block automatic reading or hide logistics data; anything not supplied will stay blank for you to enter.</p>
+   </section>
+   <div id="legacyPaidSearch" hidden>
+    <input id="providerKey" type="password">
+    <input id="searchKeyword">
+    <button id="search1688" type="button"></button>
+    <div id="categorySearches">
+     <button type="button" data-keyword="手机配件" data-category="Phone accessories"></button>
+     <button type="button" data-keyword="蓝牙耳机" data-category="Gadgets & electronics"></button>
+     <button type="button" data-keyword="厨房用品" data-category="Kitchen & dining"></button>
     </div>
-    <div class="notice">The Nexscope free trial currently advertises 1,000 credits for 3 days without a credit card. It is temporary, not an unlimited free API. <a href="https://www.nexscope.ai/pricing" target="_blank" rel="noopener">Free-trial and credit details</a> · <a href="https://www.nexscope.ai/api-docs/1688-product-search" target="_blank" rel="noopener">1688 search API documentation</a>.</div>
-   </section>
-   <section class="panel">
-    <div class="topline"><h2>1688 search results</h2><span class="count" id="searchCount">No search yet</span></div>
-    <div id="searchResults" class="draftlist"><div class="empty">Choose a product category or enter a Chinese keyword to search 1688.</div></div>
-    <button class="secondary" id="loadMore1688" type="button" hidden style="width:100%;margin-top:10px">Load more 1688 results · search credits apply</button>
-   </section>
+    <span id="searchCount"></span><div id="searchResults"></div>
+    <button id="loadMore1688" type="button"></button>
+   </div>
    <section class="panel">
     <h2>Admin RMB → NGN exchange rate</h2>
     <p class="hint">Enter the rate you have approved. The importer will not invent or estimate this value. A rate change applies to newly imported products; each saved product keeps its rate snapshot.</p>
@@ -88,19 +79,35 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   </div>
   <div>
    <section class="panel" id="importDetailPanel" hidden>
-    <div class="topline"><h2>Selected 1688 product</h2><span class="count" id="detailOfferId"></span></div>
-    <div id="importDetail" class="empty">Choose a search result to fetch full supplier details.</div>
-    <label for="importTitle">Customer-facing product title</label>
-    <input id="importTitle" maxlength="240" placeholder="Review and translate the supplier title if necessary">
-    <label for="importDescription">Product description and specifications</label>
-    <textarea id="importDescription" placeholder="Supplier details; remove or correct any unverified claims"></textarea>
-    <label for="importCategory">Marketplace category</label>
-    <select id="importCategory"><option value="">Choose the product category</option><option>Phone accessories</option><option>Electronics</option><option>Home & kitchen</option><option>Fashion</option><option>Beauty & personal care</option><option>Baby & kids</option><option>Automotive</option><option>Sports & outdoors</option><option>Tools & hardware</option><option>Office supplies</option><option>Other</option></select>
+    <div class="topline"><h2>Review product details</h2><span class="count" id="detailOfferId"></span></div>
+    <div id="importDetail" class="empty">Paste a 1688 link and read the product details.</div>
+    <label for="importTitle">Product name</label>
+    <input id="importTitle" maxlength="240" placeholder="Product title">
+    <label for="importDescription">Description and specifications</label>
+    <textarea id="importDescription" placeholder="Automatically collected details; you can edit them"></textarea>
+    <div class="formgrid">
+     <div class="full"><label for="importCategory">Suggested category (you can change it)</label>
+      <select id="importCategory">
+       <option value="">Choose category</option><option>Gadgets & electronics</option><option>Home appliances</option><option>Kitchen & dining</option><option>Toys & kids</option><option>Phone accessories</option><option>Fashion</option><option>Beauty & personal care</option><option>Baby & kids</option><option>Automotive</option><option>Sports & outdoors</option><option>Tools & hardware</option><option>Office supplies</option><option>Home essentials</option><option>Other</option>
+      </select>
+     </div>
+     <div class="full"><label for="importShopName">1688 shop / supplier</label><input id="importShopName" placeholder="Filled when available"></div>
+     <div><label for="importSupplierPrice">Supplier price (RMB ¥)</label><input id="importSupplierPrice" type="number" min="0" step="0.01" placeholder="Enter if not returned"></div>
+     <div><label for="importMOQ">Minimum order quantity</label><input id="importMOQ" type="number" min="1" step="1" placeholder="Not provided"></div>
+     <div class="full"><label for="importMainImageUrl">Main product photo URL</label><input id="importMainImageUrl" type="url" placeholder="Automatically filled from 1688 when available"></div>
+     <div class="full"><label for="importVariants">Available options / variants (one per line)</label><textarea id="importVariants" placeholder="Colours, sizes, models and other options"></textarea></div>
+     <div><label for="importWeight">Packed weight (kg)</label><input id="importWeight" type="number" min="0" step="0.001" placeholder="Not provided by supplier"></div>
+     <div><label for="importLength">Packed length (cm)</label><input id="importLength" type="number" min="0" step="0.1" placeholder="Not provided"></div>
+     <div><label for="importWidth">Packed width (cm)</label><input id="importWidth" type="number" min="0" step="0.1" placeholder="Not provided"></div>
+     <div><label for="importHeight">Packed height (cm)</label><input id="importHeight" type="number" min="0" step="0.1" placeholder="Not provided"></div>
+    </div>
+    <div class="status" id="importLogisticsStatus">Weight and packed dimensions will be filled only when the supplier listing provides them.</div>
+    <div class="pricebox"><div class="hint">Estimated product price only · freight not included</div><strong id="linkImportNairaPrice">₦ —</strong><div class="hint" id="linkImportRateNote">Admin exchange rate is used for the Naira calculation.</div></div>
     <div class="actions" style="margin-top:12px">
      <button class="primary" id="save1688Draft" type="button" disabled style="width:auto;flex:1">Save product as draft</button>
      <button class="secondary" id="closeImportDetail" type="button">Close</button>
     </div>
-    <p class="notice">Saving a draft copies the verified supplier photos into Marketplace storage. Products remain unpublished until you approve them.</p>
+    <p class="notice">Only verified product details should be published. This product will remain a draft until you approve it.</p>
    </section>
    <section class="panel" id="manualEditor" hidden>
     <h2 id="editorTitle">Optional product draft editor</h2>
@@ -128,7 +135,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
      <div class="actions" style="margin-top:14px"><button class="primary" type="submit" id="saveBtn" style="width:auto;flex:1">Save product draft</button><button class="secondary" type="button" id="resetBtn">Clear form</button></div>
     </form>
    </section>
-   <div class="notice">This is a private preview only. 1688 search and product-detail requests run through the protected preview using your temporary Nexscope API key. Product images are copied into Marketplace storage and imports remain drafts until approved. Optional manual drafts remain local to this browser. No customer checkout, Sparkle wallet, Paystack, refunds or live transaction logic is connected.</div>
+   <div class="notice">This is a private preview only. Product details are read from a 1688 product link without a third-party product-search API. Product images are copied into Marketplace storage and imports remain drafts until approved. No customer checkout, Sparkle wallet, Paystack, refunds or live transaction logic is connected.</div>
   </div>
  </div>
 
