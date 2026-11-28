@@ -146,7 +146,7 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: "A valid 1688 offer ID is required for supplier products." });
     }
     const slugBase = slugify(p.slug || title) || "1688-product";
-    const slugSuffix = source === "1688" ? offerId.slice(-8).toLowerCase() : crypto.randomBytes(3).toString("hex");
+    const slugSuffix = source === "1688" ? offerId.toLowerCase() : crypto.randomBytes(3).toString("hex");
     const slug = slugBase + "-" + slugSuffix;
     const row = {
       slug, source,
