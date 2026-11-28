@@ -19,7 +19,7 @@ function adminPreviewEnabled() {
 }
 function adminAuthorized(req) {
   const expected = process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN;
-  const supplied = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+  const supplied = String(req.headers.authorization || "").replace(/^Bearer\s+/i, "");
   return !!expected && (adminPreviewEnabled() || safeEqual(supplied, expected));
 }
 
@@ -142,7 +142,7 @@ module.exports = async function handler(req, res) {
     }
 
     const offerId = String(p.supplier_offer_id || "").trim();
-    if (source === "1688" && !/^\\d{5,20}$/.test(offerId)) {
+    if (source === "1688" && !/^\d{5,20}$/.test(offerId)) {
       return res.status(400).json({ error: "A valid 1688 offer ID is required for supplier products." });
     }
     const slugBase = slugify(p.slug || title) || "1688-product";
