@@ -12,6 +12,17 @@ function slugify(value) {
     .replace(/^-+|-+$/g, "").slice(0, 70);
 }
 
+function adminPreviewEnabled() {
+  // This build is kept on Vercel Preview, which is protected by the project's
+  // Vercel team SSO gate. Admin write routes are disabled outside Preview.
+  return process.env.VERCEL_ENV === "preview";
+}
+function adminAuthorized(req) {
+  const expected = process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN;
+  const supplied = String(req.headers.authorization || "").replace(/^Bearer\\s+/i, "");
+  return !!expected && (adminPreviewEnabled() || safeEqual(supplied, expected));
+}
+
 function config() {
   const url = process.env.MARKETPLACE_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = process.env.MARKETPLACE_SUPABASE_SERVICE_ROLE_KEY || process.env.MARKETPLACE_SUPABASE_ANON_KEY;
@@ -89,14 +100,19 @@ module.exports = async function handler(req, res) {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   if (req.method === "GET") {
     const slug = String(req.query && req.query.slug || "").trim();
+    const adminView = String(req.query && req.query.admin || "") === "1";
+    if (adminView && (!adminPreviewEnabled() || !process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN)) {
+      return res.status(404).json({ error: "Admin catalogue is available only on the protected preview." });
+    }
     try {
-      const fields = "select=slug,title,image_url,gallery_urls,description,category,variants,product_price_ngn,currency,updated_at&status=eq.published";
+      const fields = "select=slug,title,image_url,gallery_urls,description,category,variants,product_price_ngn,currency,status,updated_at";
+      const statusFilter = adminView ? "" : "&status=eq.published";
       if (!slug) {
-        const rows = await db("products?" + fields + "&order=updated_at.desc&limit=60", "GET");
+        const rows = await db("products?" + fields + statusFilter + "&order=updated_at.desc&limit=100", "GET", null, adminView ? process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN : null);
         return res.status(200).json({ products: rows || [] });
       }
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return res.status(400).json({ error: "A valid product link is required." });
-      const rows = await db("products?" + fields + "&slug=eq." + encodeURIComponent(slug) + "&limit=1", "GET");
+      const rows = await db("products?" + fields + statusFilter + "&slug=eq." + encodeURIComponent(slug) + "&limit=1", "GET", null, adminView ? process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN : null);
       if (!rows || !rows.length) return res.status(404).json({ error: "This product is unavailable or its link has changed." });
       return res.status(200).json({ product: rows[0] });
     } catch (error) { return res.status(503).json({ error: error.message }); }
@@ -158,6 +174,24 @@ module.exports = async function handler(req, res) {
       });
     } catch (error) { return res.status(503).json({ error: error.message }); }
   }
-  res.setHeader("Allow", "GET, POST");
+  if (req.method === "PATCH") {
+    const expected = process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN;
+    if (!adminAuthorized(req)) return res.status(401).json({ error: "Admin access required." });
+    if (!expected) return res.status(503).json({ error: "Marketplace admin storage credential is not configured." });
+    const p = req.body || {};
+    const slug = String(p.slug || "").trim();
+    const status = String(p.status || "");
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug) || !["draft", "published", "archived"].includes(status)) {
+      return res.status(400).json({ error: "A valid product slug and status are required." });
+    }
+    try {
+      const rows = await db("products?slug=eq." + encodeURIComponent(slug), "PATCH", { status, updated_at: new Date().toISOString() }, expected);
+      if (!rows || !rows.length) return res.status(404).json({ error: "Product not found." });
+      return res.status(200).json({ product: rows[0] });
+    } catch (error) {
+      return res.status(503).json({ error: error.message });
+    }
+  }
+  res.setHeader("Allow", "GET, POST, PATCH");
   return res.status(405).json({ error: "Method not allowed." });
 };
