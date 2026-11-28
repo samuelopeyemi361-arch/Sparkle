@@ -32,7 +32,7 @@
         '</div>'
       : '<div class="visual"><div class="muted">Product photo unavailable</div></div>';
     root.className="card";
-    root.innerHTML=visual+'<section class="details"><div class="muted">'+esc(p.category||"Marketplace product")+'</div><h1>'+esc(p.title)+'</h1><div class="price">'+new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(Number(p.product_price_ngn))+'</div><div class="muted">Product price only. Shipping and other charges are calculated separately.</div><div class="description">'+esc(p.description||"Product details will be updated after supplier verification.")+'</div><div class="variants">'+(Array.isArray(p.variants)?p.variants.map(v=>'<span>'+esc(typeof v==="string"?v:(v.label||v.name||JSON.stringify(v)))+'</span>').join(""):"")+'</div><button class="share" id="share">Share product</button><div class="shareurl">'+esc(location.href)+'</div></section>';
+    root.innerHTML=visual+'<section class="details"><div class="muted">'+esc(p.category||"Marketplace product")+'</div><h1>'+esc(p.title)+'</h1><div class="price">'+new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(Number(p.product_price_ngn))+'</div><div class="muted">Product price only. Shipping and other charges are calculated separately.</div><div class="description">'+esc(p.description||"Product details will be updated after supplier verification.")+'</div><div class="variants">'+(Array.isArray(p.variants)?p.variants.map(v=>'<span>'+esc(variantLabel(v))+'</span>').join(""):"")+'</div><button class="share" id="share">Share product</button><div class="shareurl">'+esc(location.href)+'</div></section>';
     const hero=document.getElementById("productHero");
     root.querySelectorAll("[data-image-index]").forEach(button=>{
       button.addEventListener("click",()=>{
@@ -54,5 +54,18 @@
     };
   }catch(e){root.className="state";root.textContent=e.message}
 })();
+function variantLabel(v){
+  if(typeof v==="string")return v;
+  if(!v||typeof v!=="object")return String(v??"");
+  const attrs=v.attributes||v.specAttributes||v.skuAttributes||v.properties;
+  if(Array.isArray(attrs)){
+    const labels=attrs.map(a=>typeof a==="string"?a:[a.name||a.attributeName||a.label||a.key,a.value||a.attributeValue||a.valueName].filter(Boolean).join(": ")).filter(Boolean);
+    if(labels.length)return labels.join(" · ");
+  }
+  const direct=v.label||v.name||v.skuName||v.specName;
+  if(direct)return String(direct);
+  const simple=Object.entries(v).filter(([k,value])=>!["skuId","specId","price","retailPrice","amountOnSale","cargoNumber"].includes(k)&&typeof value!=="object").map(([k,value])=>k+": "+value);
+  return simple.slice(0,3).join(" · ")||"Product option";
+}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 </script></body></html>
