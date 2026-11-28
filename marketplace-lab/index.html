@@ -45,7 +45,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     <label for="searchKeyword">Search 1688 in Simplified Chinese</label>
     <input id="searchKeyword" maxlength="50" placeholder="例如：蓝牙耳机">
     <button class="primary" id="search1688" type="button">Search 1688 products</button>
-    <div class="hint" style="margin-top:9px">Credit notice: 12 credits per search · 10 credits per product detail. No request is made until you press Search.</div>
+    <div class="hint" style="margin-top:9px">Credit notice: 1688 search recently costs 10–19 credits per call (average 19); product detail costs 10 credits per call. Provider charges can change, so check your Nexscope usage. No request is made until you press Search.</div>
     <div class="categories" id="categorySearches">
      <button type="button" class="cat" data-keyword="手机配件" data-category="Phone accessories">Phone accessories</button>
      <button type="button" class="cat" data-keyword="蓝牙耳机" data-category="Electronics">Electronics</button>
@@ -63,7 +63,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    <section class="panel">
     <div class="topline"><h2>1688 search results</h2><span class="count" id="searchCount">No search yet</span></div>
     <div id="searchResults" class="draftlist"><div class="empty">Choose a product category or enter a Chinese keyword to search 1688.</div></div>
-    <button class="secondary" id="loadMore1688" type="button" hidden style="width:100%;margin-top:10px">Load more 1688 results · 12 credits</button>
+    <button class="secondary" id="loadMore1688" type="button" hidden style="width:100%;margin-top:10px">Load more 1688 results · search credits apply</button>
    </section>
    <section class="panel">
     <h2>Admin RMB → NGN exchange rate</h2>
@@ -238,7 +238,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   if(!query){setImportStatus("Enter a Simplified Chinese search phrase.","error");return}
   $("searchKeyword").value=query;
   $("search1688").disabled=true; $("search1688").textContent="Searching…";
-  setImportStatus("Searching 1688. This request uses 12 Nexscope credits.","");
+  setImportStatus("Searching 1688. This search uses Nexscope credits; the recent documented range is 10–19 per call.","");
   try{
    const page=append?currentPage+1:1;
    const response=await fetch("/api/marketplace/1688-search",{method:"POST",headers:{"Content-Type":"application/json","x-nexscope-api-key":key},body:JSON.stringify({keyword:query,pageIndex:page,pageSize:20})});
@@ -250,7 +250,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    displayOffers(currentOffers);
    const total=Number(payload.data&&payload.data.total)||0;
    $("loadMore1688").hidden=items.length<20||(total>0&&currentOffers.length>=total);
-   setImportStatus("Search completed. Each additional page uses another 12 credits. Select a listing to inspect its supplier details.","ok");
+   setImportStatus("Search completed. Each additional page sends another search request and uses additional credits. Select a listing to inspect its supplier details.","ok");
   }catch(error){$("searchCount").textContent="Search failed";$("searchResults").innerHTML='<div class="empty">'+esc(error.message)+'</div>';setImportStatus(error.message,"error")}
   finally{$("search1688").disabled=false;$("search1688").textContent="Search 1688 products"}
  }
