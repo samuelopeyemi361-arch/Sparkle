@@ -18,7 +18,7 @@ function cleanText(value) {
 function normalizePageUrl(value) {
   let u;
   try { u = new URL(String(value || "").trim()); } catch (_) { throw new Error("Paste a valid 1688 product link."); }
-  if (u.protocol !== "https:" || !allowedHost(u.hostname) || !/\/offer\/\d+\.html?/i.test(u.pathname)) {
+  if (u.protocol !== "https:" || (u.port && u.port !== "443") || !allowedHost(u.hostname) || !/\/offer\/\d+\.html?/i.test(u.pathname)) {
     throw new Error("Use a 1688 product link in the format detail.1688.com/offer/PRODUCT_ID.html.");
   }
   const match = u.pathname.match(/\/offer\/(\d+)\.html?/i);
@@ -96,6 +96,11 @@ function firstPrice(roots, html) {
 }
 function measure(value, dimension) {
   if (value == null) return null;
+  if (typeof value === "object") {
+    const amount = value.value ?? value.amount ?? value.weight ?? value.size;
+    const unit = value.unit ?? value.measureUnit ?? value.unitName ?? "";
+    if (amount != null) value = String(amount) + " " + String(unit);
+  }
   const match = String(value).replace(/,/g, "").match(/(\d+(?:\.\d+)?)\s*(kg|公斤|千克|g|克|cm|厘米|mm|毫米|m|米)\b?/i);
   if (!match) return null;
   const n = Number(match[1]), unit = match[2].toLowerCase();
@@ -171,7 +176,7 @@ function collectImages(roots, html, meta) {
   };
   add(meta["og:image"]);
   for (const root of roots) {
-    for (const value of valuesForKeys([root], ["images", "image", "offerPicUrl", "offerPicURL", "picUrl", "imageUrl", "mainImage", "gallery"])) add(value);
+    for (const value of valuesForKeys([root], ["images", "image", "offerPicUrl", "offerPicURL", "offerPicUrlList", "offerPics", "imageList", "productImages", "picUrl", "imageUrl", "mainImage", "gallery"])) add(value);
   }
   const source = decodeHtml(html).replace(/\\\//g, "/").replace(/\\u0026/gi, "&");
   const matches = source.match(/https?:\/\/[a-z0-9.-]*(?:alicdn\.com|1688\.com)\/[^"'<>\\\s]+/gi) || [];
@@ -204,7 +209,9 @@ module.exports = async function handler(req, res) {
       }
     });
     const finalUrl = new URL(response.url || target.url);
-    if (!allowedHost(finalUrl.hostname)) return res.status(400).json({ error: "The 1688 link redirected outside 1688. Import stopped for safety." });
+    if (finalUrl.protocol !== "https:" || (finalUrl.port && finalUrl.port !== "443") || !allowedHost(finalUrl.hostname)) return res.status(400).json({ error: "The 1688 link redirected outside 1688. Import stopped for safety." });
+    const declaredLength = Number(response.headers.get("content-length") || 0);
+    if (declaredLength > 12000000) return res.status(413).json({ error: "The supplier page is too large for the automatic reader." });
     if (!response.ok) return res.status(502).json({ error: "1688 did not allow the product page to be read right now (HTTP " + response.status + "). You can still enter the supplier details manually." });
     const html = await response.text();
     if (!html || html.length > 12000000) return res.status(502).json({ error: "The 1688 page was empty or too large to inspect." });
