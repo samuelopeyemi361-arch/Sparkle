@@ -18,12 +18,11 @@ function cleanText(value) {
 function normalizePageUrl(value) {
   let u;
   try { u = new URL(String(value || "").trim()); } catch (_) { throw new Error("Paste a valid 1688 product link."); }
-  if (u.protocol !== "https:" || (u.port && u.port !== "443") || !allowedHost(u.hostname) || !/\/offer\/\d+\.html?/i.test(u.pathname)) {
-    throw new Error("Use a 1688 product link in the format detail.1688.com/offer/PRODUCT_ID.html.");
+  if (u.protocol !== "https:" || (u.port && u.port !== "443") || !allowedHost(u.hostname)) {
+    throw new Error("Paste a secure 1688 product or share link.");
   }
   const match = u.pathname.match(/\/offer\/(\d+)\.html?/i);
-  if (!match) throw new Error("The product ID could not be read from this link.");
-  return { url: u.href, offerId: match[1] };
+  return { url: u.href, offerId: match ? match[1] : "" };
 }
 function metaTags(html) {
   const out = {};
@@ -210,6 +209,9 @@ module.exports = async function handler(req, res) {
     });
     const finalUrl = new URL(response.url || target.url);
     if (finalUrl.protocol !== "https:" || (finalUrl.port && finalUrl.port !== "443") || !allowedHost(finalUrl.hostname)) return res.status(400).json({ error: "The 1688 link redirected outside 1688. Import stopped for safety." });
+    const finalOfferId = (finalUrl.pathname.match(/\/offer\/(\d+)\.html?/i) || [])[1];
+    const offerId = target.offerId || finalOfferId || "";
+    if (!offerId) return res.status(400).json({ error: "1688 did not redirect this share link to a product page. Copy the product's full 1688 link and try again." });
     const declaredLength = Number(response.headers.get("content-length") || 0);
     if (declaredLength > 12000000) return res.status(413).json({ error: "The supplier page is too large for the automatic reader." });
     if (!response.ok) return res.status(502).json({ error: "1688 did not allow the product page to be read right now (HTTP " + response.status + "). You can still enter the supplier details manually." });
@@ -224,10 +226,10 @@ module.exports = async function handler(req, res) {
     const imageUrls = collectImages(roots, html, meta);
     const supplierPrice = firstPrice(roots, html);
     const minQty = numericValue(firstText(valuesForKeys(roots, ["minOrderQuantity", "beginAmount", "batchNumber", "quantityBegin", "startQuantity"])));
-    const weight = firstMeasure(roots, ["packageWeight", "packedWeight", "grossWeight", "netWeight", "weight", "物流重量", "包装重量", "毛重", "净重"], "weight");
-    const length = firstMeasure(roots, ["packageLength", "package_length", "length", "包装长"], "length");
-    const width = firstMeasure(roots, ["packageWidth", "package_width", "width", "包装宽"], "length");
-    const height = firstMeasure(roots, ["packageHeight", "package_height", "height", "包装高"], "length");
+    const weight = firstMeasure(roots, ["packageWeight", "packedWeight", "grossWeight", "logisticsWeight", "物流重量", "包装重量", "毛重"], "weight");
+    const length = firstMeasure(roots, ["packageLength", "package_length", "packedLength", "包装长"], "length");
+    const width = firstMeasure(roots, ["packageWidth", "package_width", "packedWidth", "包装宽"], "length");
+    const height = firstMeasure(roots, ["packageHeight", "package_height", "packedHeight", "包装高"], "length");
     const shopName = firstText(valuesForKeys(roots, ["shopName", "sellerName", "companyName", "supplierName"]));
     const variants = variantsFrom(roots);
     const categoryText = [title, description, firstText(valuesForKeys(roots, ["categoryName", "category", "productCategory"]))].filter(Boolean).join(" ");
@@ -241,8 +243,8 @@ module.exports = async function handler(req, res) {
     }
     return res.status(200).json({
       product: {
-        offerId: target.offerId,
-        supplier_url: target.url,
+        offerId,
+        supplier_url: finalUrl.href,
         title: title || "",
         description: description || "",
         image_url: imageUrls[0] || "",
