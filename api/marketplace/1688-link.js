@@ -73,8 +73,8 @@ async function translateTextToEnglish(value) {
         if (!response.ok) continue;
         const data = await response.json();
         if (Array.isArray(data) && Array.isArray(data[0])) {
-          translated = data[0].map(part => Array.isArray(part) ? String(part[0] || "") : "").join("");
-          if (!translated && Array.isArray(data[0][0])) translated = data[0].map(part => String(part[0] || "")).join("");
+          if (typeof data[0][0] === "string") translated = String(data[0][0] || "");
+          else translated = data[0].map(part => Array.isArray(part) ? String(part[0] || "") : "").join("");
         } else if (data && Array.isArray(data.sentences)) {
           translated = data.sentences.map(part => String(part.trans || "")).join("");
         } else if (Array.isArray(data) && typeof data[0] === "string") {
