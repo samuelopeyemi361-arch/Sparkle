@@ -45,6 +45,126 @@ function safeImage(value) {
     return u.href;
   } catch (_) { return ""; }
 }
+
+function hasChinese(value) {
+  return /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(String(value || ""));
+}
+async function translateTextToEnglish(value) {
+  const input = String(value || "").trim();
+  if (!input || !hasChinese(input)) return input;
+  const chunks = [];
+  for (let i = 0; i < input.length; i += 700) chunks.push(input.slice(i, i + 700));
+  const output = [];
+  for (const chunk of chunks) {
+    const query = new URLSearchParams({ client: "dict-chrome-ex", sl: "auto", tl: "en", q: chunk });
+    const endpoints = [
+      "https://clients5.google.com/translate_a/t?" + query.toString(),
+      "https://translate.googleapis.com/translate_a/single?" + new URLSearchParams({ client: "dict-chrome-ex", sl: "auto", tl: "en", dt: "t", q: chunk }).toString()
+    ];
+    let translated = "";
+    for (const endpoint of endpoints) {
+      try {
+        const response = await fetch(endpoint, {
+          method: "GET",
+          redirect: "error",
+          signal: AbortSignal.timeout(7000),
+          headers: { "Accept": "application/json", "User-Agent": "Mozilla/5.0 TheSparkleMarketplace/1.0" }
+        });
+        if (!response.ok) continue;
+        const data = await response.json();
+        if (Array.isArray(data) && Array.isArray(data[0])) {
+          translated = data[0].map(part => Array.isArray(part) ? String(part[0] || "") : "").join("");
+          if (!translated && Array.isArray(data[0][0])) translated = data[0].map(part => String(part[0] || "")).join("");
+        } else if (data && Array.isArray(data.sentences)) {
+          translated = data.sentences.map(part => String(part.trans || "")).join("");
+        } else if (Array.isArray(data) && typeof data[0] === "string") {
+          translated = data[0];
+        }
+        if (translated.trim() && !hasChinese(translated)) break;
+        translated = "";
+      } catch (_) {}
+    }
+    if (!translated.trim() || hasChinese(translated)) {
+      throw new Error("English translation could not be confirmed. The product was not imported; try again or enter the product details in English.");
+    }
+    output.push(translated.trim());
+  }
+  return output.join(" ").replace(/\s+/g, " ").trim();
+}
+async function translateTreeToEnglish(value, depth = 0) {
+  if (depth > 10 || value == null) return value;
+  if (typeof value === "string") return translateTextToEnglish(value);
+  if (Array.isArray(value)) return Promise.all(value.slice(0, 150).map(item => translateTreeToEnglish(item, depth + 1)));
+  if (typeof value === "object") {
+    const entries = await Promise.all(Object.entries(value).slice(0, 150).map(async ([key, nested]) => [
+      hasChinese(key) ? await translateTextToEnglish(key) : key,
+      await translateTreeToEnglish(nested, depth + 1)
+    ]));
+    return Object.fromEntries(entries);
+  }
+  return value;
+}
+function firstArrayForKeys(roots, keys) {
+  for (const value of valuesForKeys(roots, keys)) {
+    if (Array.isArray(value) && value.length) return value;
+  }
+  return [];
+}
+function skuRowsFrom(roots) {
+  const rawRows = firstArrayForKeys(roots, ["skuMapOriginal", "skuList", "skuMap"]);
+  if (!rawRows.length) return variantsFrom(roots);
+  const properties = firstArrayForKeys(roots, ["skuProps", "skuPropertyList", "skuSpecList", "productSkuProps"]);
+  const propertyNames = properties.map((item, index) => {
+    if (typeof item === "string") return item;
+    if (!item || typeof item !== "object") return "Option " + (index + 1);
+    return String(item.prop || item.name || item.propertyName || item.attrName || item.attributeName || item.label || "Option " + (index + 1));
+  });
+  const skuImageMaps = valuesForKeys(roots, ["skuImageMap"]);
+  const imageMap = skuImageMaps.find(value => value && typeof value === "object" && !Array.isArray(value)) || {};
+  return rawRows.slice(0, 100).map(row => {
+    if (!row || typeof row !== "object") return null;
+    let rawAttributes = row.attributes || row.specAttributes || row.specAttrs || row.propsName || row.properties || [];
+    if (typeof rawAttributes === "string") rawAttributes = rawAttributes.replace(/&gt;/gi, ">").split(/[>|]/);
+    if (!Array.isArray(rawAttributes)) rawAttributes = [];
+    const attributes = rawAttributes.map((attribute, index) => {
+      if (attribute && typeof attribute === "object") {
+        return {
+          name: String(attribute.attributeName || attribute.attrName || attribute.name || attribute.label || propertyNames[index] || "Option " + (index + 1)),
+          value: String(attribute.value || attribute.attributeValue || attribute.valueName || attribute.nameValue || "")
+        };
+      }
+      return { name: propertyNames[index] || "Option " + (index + 1), value: String(attribute || "").trim() };
+    }).filter(attribute => attribute.value);
+    const skuId = String(row.skuId || row.sku_id || row.specId || row.id || "");
+    const rawImage = row.skuImageUrl || row.imageUrl || row.image || imageMap[row.specId] || imageMap[skuId] || "";
+    const imageUrl = safeImage(rawImage);
+    const price = numericValue(row.skuPrice || row.price || row.consignPrice || row.retailPrice || row.offerPrice);
+    const stock = numericValue(row.canBookCount ?? row.amountOnSale ?? row.stock ?? row.quantity);
+    if (!attributes.length) return null;
+    return {
+      sku_id: skuId || null,
+      attributes,
+      price_rmb: price,
+      stock,
+      image_url: imageUrl || null
+    };
+  }).filter(Boolean);
+}
+function qualityEvidenceFrom(roots) {
+  const keys = [
+    "shopScore", "serviceScore", "descriptionScore", "logisticsScore", "repeatPurchaseRate",
+    "repurchaseRate", "tradeCount", "transactionCount", "sellerLevel", "supplierLevel",
+    "companyYears", "factoryCertification", "qualification", "qualityReport", "qualityInfo",
+    "productAttributes", "attributeList", "isFactory", "isCertified"
+  ];
+  const found = {};
+  for (const key of keys) {
+    const values = valuesForKeys(roots, [key]);
+    if (values.length) found[key] = values.slice(0, 5);
+  }
+  return found;
+}
+
 function walk(root, visit, depth = 0) {
   if (root == null || depth > 12) return;
   visit(root);
@@ -149,7 +269,7 @@ function parseJsonRoots(html) {
   const roots = [];
   const scripts = html.match(/<script\b[^>]*>[\s\S]*?<\/script>/gi) || [];
   for (const script of scripts) {
-    if (!/(application\/ld\+json|__|offer|product|sku|detail)/i.test(script.slice(0, 600))) continue;
+    if (!/(application\/ld\+json|__|offer|product|sku|detail|context)/i.test(script.slice(0, 600))) continue;
     const body = script.replace(/^<script\b[^>]*>/i, "").replace(/<\/script>$/i, "").trim();
     try { roots.push(JSON.parse(body)); } catch (_) {
       const candidates = body.match(/\{[\s\S]{30,500000}\}/g) || [];
@@ -203,7 +323,7 @@ module.exports = async function handler(req, res) {
       headers: {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
-        "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.4",
         "Referer": "https://www.1688.com/"
       }
     });
@@ -219,9 +339,9 @@ module.exports = async function handler(req, res) {
     if (!html || html.length > 12000000) return res.status(502).json({ error: "The 1688 page was empty or too large to inspect." });
     const meta = metaTags(html);
     const roots = parseJsonRoots(html);
-    const title = firstText(valuesForKeys(roots, ["subject", "title", "productTitle", "offerTitle", "name"])) ||
+    const rawTitle = firstText(valuesForKeys(roots, ["subject", "title", "productTitle", "offerTitle", "name"])) ||
       cleanText(meta["og:title"] || meta["twitter:title"] || ((html.match(/<title[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || ""));
-    const description = firstText(valuesForKeys(roots, ["description", "productDescription", "detail"])) ||
+    const rawDescription = firstText(valuesForKeys(roots, ["description", "productDescription", "detail"])) ||
       cleanText(meta["og:description"] || meta["description"] || "");
     const imageUrls = collectImages(roots, html, meta);
     const supplierPrice = firstPrice(roots, html);
@@ -230,10 +350,21 @@ module.exports = async function handler(req, res) {
     const length = firstMeasure(roots, ["packageLength", "package_length", "packedLength", "包装长"], "length");
     const width = firstMeasure(roots, ["packageWidth", "package_width", "packedWidth", "包装宽"], "length");
     const height = firstMeasure(roots, ["packageHeight", "package_height", "packedHeight", "包装高"], "length");
-    const shopName = firstText(valuesForKeys(roots, ["shopName", "sellerName", "companyName", "supplierName"]));
-    const variants = variantsFrom(roots);
-    const categoryText = [title, description, firstText(valuesForKeys(roots, ["categoryName", "category", "productCategory"]))].filter(Boolean).join(" ");
+    const rawShopName = firstText(valuesForKeys(roots, ["shopName", "sellerName", "companyName", "supplierName"]));
+    const rawVariants = skuRowsFrom(roots);
+    const rawQualityEvidence = qualityEvidenceFrom(roots);
+    const [title, description, shopName, variants, supplierQualityData] = await Promise.all([
+      translateTextToEnglish(rawTitle),
+      translateTextToEnglish(rawDescription.slice(0, 5000)),
+      translateTextToEnglish(rawShopName),
+      translateTreeToEnglish(rawVariants),
+      translateTreeToEnglish(rawQualityEvidence)
+    ]);
+    const categoryText = [rawTitle, title, description, firstText(valuesForKeys(roots, ["categoryName", "category", "productCategory"]))].filter(Boolean).join(" ");
     const category = categoryGuess(categoryText);
+    if (hasChinese(title) || hasChinese(description) || hasChinese(shopName) || hasChinese(JSON.stringify(variants)) || hasChinese(JSON.stringify(supplierQualityData))) {
+      throw new Error("Some supplier details could not be translated into English. Nothing has been imported.");
+    }
     const challenge = /(验证码|访问验证|访问受限|安全验证|captcha|robot check|请登录)/i.test(html.slice(0, 150000));
     if (!title && imageUrls.length === 0 && challenge) {
       return res.status(422).json({ error: "1688 is showing a verification page instead of the product. Open the link yourself and try again later, or fill the product details manually." });
@@ -253,6 +384,7 @@ module.exports = async function handler(req, res) {
         minimum_order_quantity: minQty,
         variants,
         supplier_shop_name: shopName || "",
+        supplier_quality_data: supplierQualityData,
         package_weight_kg: weight,
         package_length_cm: length,
         package_width_cm: width,
@@ -262,6 +394,8 @@ module.exports = async function handler(req, res) {
       },
       extraction: {
         title: !!title,
+        english_translation: true,
+        quality_evidence_items: Object.keys(supplierQualityData || {}).length,
         photos: imageUrls.length,
         supplier_price: supplierPrice != null,
         variants: variants.length,
