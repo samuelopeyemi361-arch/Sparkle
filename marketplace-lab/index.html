@@ -47,16 +47,16 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     <button class="primary" id="search1688" type="button">Search 1688 products</button>
     <div class="hint" style="margin-top:9px">Credit notice: 12 credits per search · 10 credits per product detail. No request is made until you press Search.</div>
     <div class="categories" id="categorySearches">
-     <button type="button" class="cat" data-keyword="手机配件">Phone accessories</button>
-     <button type="button" class="cat" data-keyword="蓝牙耳机">Electronics</button>
-     <button type="button" class="cat" data-keyword="厨房用品">Home & kitchen</button>
-     <button type="button" class="cat" data-keyword="女包">Fashion</button>
-     <button type="button" class="cat" data-keyword="美妆工具">Beauty</button>
-     <button type="button" class="cat" data-keyword="儿童用品">Baby & kids</button>
-     <button type="button" class="cat" data-keyword="汽车用品">Automotive</button>
-     <button type="button" class="cat" data-keyword="运动用品">Sports</button>
-     <button type="button" class="cat" data-keyword="五金工具">Tools</button>
-     <button type="button" class="cat" data-keyword="家居日用品">Home essentials</button>
+     <button type="button" class="cat" data-keyword="手机配件" data-category="Phone accessories">Phone accessories</button>
+     <button type="button" class="cat" data-keyword="蓝牙耳机" data-category="Electronics">Electronics</button>
+     <button type="button" class="cat" data-keyword="厨房用品" data-category="Home & kitchen">Home & kitchen</button>
+     <button type="button" class="cat" data-keyword="女包" data-category="Fashion">Fashion</button>
+     <button type="button" class="cat" data-keyword="美妆工具" data-category="Beauty & personal care">Beauty</button>
+     <button type="button" class="cat" data-keyword="儿童用品" data-category="Baby & kids">Baby & kids</button>
+     <button type="button" class="cat" data-keyword="汽车用品" data-category="Automotive">Automotive</button>
+     <button type="button" class="cat" data-keyword="运动用品" data-category="Sports & outdoors">Sports</button>
+     <button type="button" class="cat" data-keyword="五金工具" data-category="Tools & hardware">Tools</button>
+     <button type="button" class="cat" data-keyword="家居日用品" data-category="Home & kitchen">Home essentials</button>
     </div>
     <div class="notice">The Nexscope free trial currently advertises 1,000 credits for 3 days without a credit card. It is temporary, not an unlimited free API. <a href="https://www.nexscope.ai/pricing" target="_blank" rel="noopener">Free-trial and credit details</a> · <a href="https://www.nexscope.ai/api-docs/1688-product-search" target="_blank" rel="noopener">1688 search API documentation</a>.</div>
    </section>
@@ -89,6 +89,8 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    <section class="panel" id="importDetailPanel" hidden>
     <div class="topline"><h2>Selected 1688 product</h2><span class="count" id="detailOfferId"></span></div>
     <div id="importDetail" class="empty">Choose a search result to fetch full supplier details.</div>
+    <label for="importCategory">Marketplace category</label>
+    <select id="importCategory"><option value="">Choose the product category</option><option>Phone accessories</option><option>Electronics</option><option>Home & kitchen</option><option>Fashion</option><option>Beauty & personal care</option><option>Baby & kids</option><option>Automotive</option><option>Sports & outdoors</option><option>Tools & hardware</option><option>Office supplies</option><option>Other</option></select>
     <div class="actions" style="margin-top:12px">
      <button class="primary" id="save1688Draft" type="button" disabled style="width:auto;flex:1">Save product as draft</button>
      <button class="secondary" id="closeImportDetail" type="button">Close</button>
@@ -198,8 +200,10 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   root.innerHTML=unique.slice(0,30).map(item=>'<div class="offer-card">'+(item.imageUrl?'<img src="'+esc(item.imageUrl)+'" alt="">':'<div class="empty">No photo</div>')+'<div><b>'+esc(item.title)+'</b><small>Offer ID: '+esc(item.offerId)+'</small><small>Supplier price shown by search: '+esc(item.price||"Not returned")+'</small><div class="actions"><button class="secondary" type="button" data-load-offer="'+esc(item.offerId)+'">Get full details</button><a class="secondary" href="https://detail.1688.com/offer/'+encodeURIComponent(item.offerId)+'.html" target="_blank" rel="noopener">Open on 1688</a></div></div></div>').join("");
   root.querySelectorAll("[data-load-offer]").forEach(button=>button.addEventListener("click",()=>load1688Details(button.dataset.loadOffer)));
  }
- async function search1688(keyword){
+ async function search1688(keyword,category){
   const key=providerKey(),query=String(keyword||$("searchKeyword").value).trim();
+  if(category!==undefined)$("importCategory").value=category;
+  else if(!keyword)$("importCategory").value="";
   if(!key){setImportStatus("Paste a Nexscope API key first. The free trial is optional; no request has been sent.","error");$("providerKey").focus();return}
   if(!query){setImportStatus("Enter a Simplified Chinese search phrase.","error");return}
   $("searchKeyword").value=query;
@@ -254,9 +258,10 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    const moq=recursiveValue(d,["minOrderQuantity","beginAmount","batchNumber"]);
    const desc=recursiveValue(d,["description","productDescription","detail"]);
    selected1688={offerId:String(offerId),title:title?String(title):"",supplier_url:"https://detail.1688.com/offer/"+encodeURIComponent(offerId)+".html",supplier_price_rmb:price,image_url:images[0]||"",gallery_urls:images.slice(1),description:typeof desc==="string"?desc:"",variants,moq:moq==null?"":String(moq),raw:d};
+   if(!Array.from($("importCategory").options).some(option=>option.value===$("importCategory").value))$("importCategory").value="";
    const rate=Number($("importRate").value)||0;
    $("importDetail").innerHTML='<div><b>'+esc(selected1688.title||"1688 offer "+offerId)+'</b><div class="detailgrid"><div class="detailcell"><small>Supplier price</small><b>'+(price?"¥"+price:"Not returned — verify before saving")+'</b></div><div class="detailcell"><small>Minimum order</small><b>'+esc(selected1688.moq||"Not returned")+'</b></div><div class="detailcell"><small>Images found</small><b>'+images.length+'</b></div><div class="detailcell"><small>Variant records</small><b>'+variants.length+'</b></div></div>'+(images.length?'<div class="detailphotos">'+images.map(url=>'<img src="'+esc(url)+'" alt="">').join("")+'</div>':'<div class="status error">No supported 1688 image URLs were returned. This item cannot be imported with an empty photo set.</div>')+(rate&&price?'<div class="pricebox"><div class="hint">Indicative product price before shipping</div><strong>'+money(price*rate)+'</strong><div class="hint">¥'+price+' × ₦'+rate+' per RMB</div></div>':'<div class="status">Set the admin exchange rate before saving this product.</div>')+'</div>';
-   $("save1688Draft").disabled=!(selected1688.title&&price&&images.length&&rate>0);
+   $("save1688Draft").disabled=!(selected1688.title&&price&&images.length&&rate>0&&$("importCategory").value);
    setImportStatus("Product details loaded. Review photos, variants, MOQ and RMB price before saving.","ok");
   }catch(error){selected1688=null;$("importDetail").innerHTML='<div class="empty">'+esc(error.message)+'</div>';setImportStatus(error.message,"error")}
  }
@@ -266,7 +271,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   if(!(rate>0)){setImportStatus("Set a valid exchange rate first.","error");return}
   const button=$("save1688Draft");button.disabled=true;button.textContent="Saving images and draft…";
   try{
-   const body={...selected1688,source:"1688",exchange_rate_ngn_per_rmb:rate,status:"draft",category:"Imported from 1688"};
+   const body={...selected1688,supplier_offer_id:selected1688.offerId,source:"1688",exchange_rate_ngn_per_rmb:rate,status:"draft",category:$("importCategory").value};
    const response=await fetch("/api/marketplace/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
    const payload=await response.json();
    if(!response.ok)throw new Error(payload.error||"Product draft could not be saved.");
@@ -323,7 +328,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  }
  $("search1688").addEventListener("click",()=>search1688());
  $("searchKeyword").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();search1688()}});
- $("categorySearches").querySelectorAll("[data-keyword]").forEach(button=>button.addEventListener("click",()=>search1688(button.dataset.keyword)));
+ $("categorySearches").querySelectorAll("[data-keyword]").forEach(button=>button.addEventListener("click",()=>search1688(button.dataset.keyword,button.dataset.category)));
  $("save1688Draft").addEventListener("click",save1688Draft);
  $("closeImportDetail").addEventListener("click",()=>{$("importDetailPanel").hidden=true;selected1688=null});
  $("saveRate").addEventListener("click",saveRate);
