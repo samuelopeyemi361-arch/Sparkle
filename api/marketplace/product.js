@@ -94,6 +94,16 @@ function isMarketplaceStoredImage(value, base) {
     return false;
   }
 }
+function isMarketplaceStoredVideo(value, base) {
+  try {
+    const candidate = new URL(value);
+    const origin = new URL(base).origin;
+    return candidate.origin === origin &&
+      candidate.pathname.startsWith("/storage/v1/object/public/marketplace-product-videos/");
+  } catch (_) {
+    return false;
+  }
+}
 function is1688ImageHost(value) {
   try {
     const url = new URL(value);
@@ -148,8 +158,8 @@ module.exports = async function handler(req, res) {
       return res.status(404).json({ error: "Admin catalogue is available only on the protected preview." });
     }
     try {
-      const publicFields = "select=slug,title,image_url,gallery_urls,description,category,variants,product_price_ngn,supplier_price_rmb,exchange_rate_ngn_per_rmb,currency,status,updated_at,product_quality_notes,quality_checked";
-      const adminFields = "select=slug,title,image_url,gallery_urls,description,category,variants,product_price_ngn,currency,status,updated_at,supplier_shop_name,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,supplier_quality_data,source,supplier_url";
+      const publicFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,supplier_price_rmb,exchange_rate_ngn_per_rmb,currency,status,updated_at,product_quality_notes,quality_checked";
+      const adminFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,currency,status,updated_at,supplier_shop_name,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,supplier_quality_data,source,supplier_url";
       const fields = adminView ? adminFields : publicFields;
       const statusFilter = adminView ? "" : "&status=eq.published";
       if (!slug) {
@@ -216,6 +226,10 @@ module.exports = async function handler(req, res) {
     const qualityChecked = p.quality_checked === true;
     const productQualityNotes = String(p.product_quality_notes || "").trim().slice(0, 5000);
     const supplierQualityData = p.supplier_quality_data && typeof p.supplier_quality_data === "object" && !Array.isArray(p.supplier_quality_data) ? p.supplier_quality_data : {};
+    const videoUrls = Array.isArray(p.video_urls) ? p.video_urls.slice(0, 3) : [];
+    if (videoUrls.some(url => !isMarketplaceStoredVideo(url, config().url))) {
+      return res.status(400).json({ error: "Product videos must be uploaded to the Marketplace video library first." });
+    }
     const offerId = String(p.supplier_offer_id || "").trim();
     if (source === "1688" && !/^\d{5,20}$/.test(offerId)) {
       return res.status(400).json({ error: "A valid 1688 offer ID is required for supplier products." });
@@ -230,6 +244,7 @@ module.exports = async function handler(req, res) {
       title,
       image_url: images.image_url,
       gallery_urls: images.gallery_urls,
+      video_urls: videoUrls,
       description: p.description || null,
       category: p.category || null,
       variants: Array.isArray(p.variants) ? p.variants.slice(0, 100) : [],
