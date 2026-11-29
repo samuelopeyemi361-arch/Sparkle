@@ -111,6 +111,9 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
       <div><label>Current admin exchange rate</label><input id="manualRateDisplay" type="text" readonly placeholder="Set the rate above"></div>
       <div><label for="manualMoq">Minimum order quantity</label><input id="manualMoq" type="number" min="1" step="1" placeholder="Supplier MOQ"></div>
       <div><label for="manualWeight">Packed weight (kg) *</label><input id="manualWeight" type="number" min="0.001" step="0.001" required placeholder="Supplier-confirmed weight"></div>
+      <div><label for="manualLength">Packed length (cm)</label><input id="manualLength" type="number" min="0.1" step="0.1" placeholder="Optional; needed for Sea"></div>
+      <div><label for="manualWidth">Packed width (cm)</label><input id="manualWidth" type="number" min="0.1" step="0.1" placeholder="Optional; needed for Sea"></div>
+      <div><label for="manualHeight">Packed height (cm)</label><input id="manualHeight" type="number" min="0.1" step="0.1" placeholder="Optional; needed for Sea"></div>
       <div class="full"><label class="checkline"><input id="manualWeightConfirmed" type="checkbox" required> I confirm this packed weight with the supplier.</label></div>
       <div class="full"><label class="checkline"><input id="manualQualityChecked" type="checkbox" required> I confirm I checked the product quality information with the supplier.</label></div>
       <div class="full"><label for="manualPhotos">Product photos * (up to 12)</label><input id="manualPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple required><p class="hint">JPEG, PNG or WebP. Maximum 5 MB per photo. Choose photos from your iPhone gallery or Files.</p></div>
@@ -480,6 +483,9 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     minimum_order_quantity:nullable("manualMoq"),
     image_url:imageUrls[0],gallery_urls:imageUrls.slice(1),video_urls:videoUrls,
     package_weight_kg:weight,
+    package_length_cm:nullable("manualLength"),
+    package_width_cm:nullable("manualWidth"),
+    package_height_cm:nullable("manualHeight"),
     package_weight_source:"manually confirmed with supplier",
     package_weight_confirmed:$("manualWeightConfirmed").checked,
     quality_checked:$("manualQualityChecked").checked,
