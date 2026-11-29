@@ -369,7 +369,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     supplier_quality_data:selected1688.supplier_quality_data||{},
     supplier_price_rmb:supplierPrice,exchange_rate_ngn_per_rmb:rate,status:"draft",
     category:$("importCategory").value,variants,minimum_order_quantity:nullableNumber("importMOQ"),
-    image_url:imageUrl,gallery_urls:[...(selected1688.gallery_urls||[]),...manualGalleryUrls.filter(url=>url!==imageUrl)].slice(0,11),
+    image_url:imageUrl,gallery_urls:[...new Set([...(selected1688.gallery_urls||[]),...manualGalleryUrls].filter(url=>url&&url!==imageUrl))].slice(0,11),
     package_weight_kg:weight,package_length_cm:nullableNumber("importLength"),
     package_width_cm:nullableNumber("importWidth"),package_height_cm:nullableNumber("importHeight"),
     package_weight_source:weight===null?null:(selected1688.package_weight_source||"1688 listing; supplier confirmation required"),
