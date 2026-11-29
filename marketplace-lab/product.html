@@ -62,10 +62,11 @@
     const variantMarkup=rows.length
       ? '<section class="variant-panel"><h2>Choose colours and sizes</h2><p class="variant-help">Add as many available combinations as you need. Each colour-and-size combination has its own quantity.</p><div class="variant-list">'+rows.map((sku,i)=>{
           const label=sku.attributes.map(a=>a.name+": "+a.value).join(" · ");
-          const ngn=sku.priceRmb>0&&Number(p.exchange_rate_ngn_per_rmb)>0?sku.priceRmb*Number(p.exchange_rate_ngn_per_rmb):null;
-          const price=ngn!==null?money(ngn):"Price confirmed on request";
+          const rate=Number(p.exchange_rate_ngn_per_rmb);
+          const ngn=sku.priceRmb>0&&rate>0?Math.round(sku.priceRmb*rate*100)/100:null;
+          const price=ngn!==null?money(ngn):"Variant price not confirmed";
           const stock=sku.stock!==null?"Stock: "+sku.stock:"Stock to be reconfirmed";
-          const unavailable=sku.stock===0;
+          const unavailable=sku.stock===0||ngn===null;
           return '<div class="sku-row"><div class="sku-info"><div class="sku-name">'+esc(label)+'</div><div class="sku-meta">'+esc(price)+' · '+esc(stock)+'</div></div><div class="sku-action"><input type="number" min="1" '+(sku.stock!==null?'max="'+sku.stock+'"':'')+' value="1" step="1" data-sku-quantity="'+i+'" aria-label="Quantity for '+esc(label)+'" '+(unavailable?'disabled':'')+'><button type="button" data-add-sku="'+i+'" '+(unavailable?'disabled aria-disabled="true"':'')+'>'+(unavailable?'Out of stock':'Add')+'</button></div></div>';
         }).join("")+'</div><div class="selected-panel"><h3>Your selected options</h3><div id="selectedSkuRows" class="empty-selection">No options selected yet.</div><div id="selectionTotal" class="selection-total"></div></div></section>'
       : '<section class="variant-panel"><h2>Product options</h2><p class="variant-help">The supplier has not provided confirmed colour-and-size combinations for this product yet. Contact us to confirm available options before ordering.</p></section>';
@@ -193,7 +194,7 @@ function normalizeSku(v){
     if(!a||typeof a!=="object")return null;
     return {name:String(a.name||a.attributeName||a.attrName||a.label||"Option "+(i+1)),value:String(a.value||a.attributeValue||a.valueName||"")};
   }).filter(a=>a&&a.value);
-  return {skuId:String(v.sku_id||v.skuId||""),attributes,priceRmb:Number(v.price_rmb||v.price||0),stock:v.stock==null?null:Number(v.stock)};
+  return {skuId:String(v.sku_id||v.skuId||""),attributes,priceRmb:Number(v.price_rmb??v.priceRmb??v.price??0),stock:v.stock==null?null:Number(v.stock)};
 }
 function money(value){
   return new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(Number(value)||0);
