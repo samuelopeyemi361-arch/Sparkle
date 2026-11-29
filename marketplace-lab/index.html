@@ -26,6 +26,12 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
 .draftlist{display:grid;gap:9px}.draftrow{border:1px solid var(--line);border-radius:11px;padding:11px;display:flex;align-items:center;justify-content:space-between;gap:10px}.draftrow b{font-size:12px}.draftrow small{display:block;color:var(--muted);font-size:11px}.actions{display:flex;gap:7px;flex-wrap:wrap}
 .notice{margin-top:18px;font-size:11px;color:#71809a;line-height:1.6}.checkline{display:flex;align-items:flex-start;gap:8px;font-size:11px;color:#52627c;margin-top:10px}.checkline input{width:auto;margin-top:2px}
 .offer-card{border:1px solid var(--line);border-radius:12px;padding:11px;display:grid;grid-template-columns:72px 1fr;gap:11px;align-items:start}.offer-card img{width:72px;height:72px;object-fit:contain;border-radius:8px;background:#f7f9fc}.offer-card b{font-size:12px;display:block}.offer-card small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.offer-card .actions{margin-top:8px}.offer-card .secondary{font-size:11px;padding:7px 9px}.detailgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.detailcell{background:#f7f9fd;padding:9px;border-radius:9px}.detailcell small{display:block;color:var(--muted);font-size:10px}.detailcell b{font-size:12px;overflow-wrap:anywhere}.detailphotos{display:flex;gap:7px;overflow:auto;padding:7px 0};.media-swipe{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding:8px 0 12px}.media-swipe-item{flex:0 0 100%;min-width:0;scroll-snap-align:center;border:1px solid var(--line);border-radius:12px;background:#f7f9fd;overflow:hidden}.media-swipe-item img,.media-swipe-item video{display:block;width:100%;height:260px;object-fit:contain;background:#101828}.media-swipe-label{padding:7px 10px;color:var(--muted);font-size:11px}.media-swipe-help{font-size:11px;color:var(--muted);text-align:center;margin:0 0 8px}.detailphotos img{width:112px;height:112px;flex:0 0 112px;object-fit:contain;background:#f8faff;border:1px solid var(--line);border-radius:8px}.product-summary{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:14px;align-items:start;border:1px solid #dce8ff;background:#f7faff;border-radius:13px;padding:12px;margin-bottom:12px}.product-summary img{width:100%;aspect-ratio:1/1;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:10px}.product-summary .summary-copy{min-width:0}.product-summary h3{font-size:15px;line-height:1.35;margin:0 0 8px}.product-summary p{font-size:12px;color:#52627c;margin:0 0 9px;white-space:pre-wrap;overflow-wrap:anywhere}.product-summary .summary-meta{display:grid;grid-template-columns:1fr 1fr;gap:7px}.product-summary .summary-meta div{background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px}.product-summary small{display:block;color:var(--muted);font-size:10px}.product-summary b{font-size:12px;overflow-wrap:anywhere}@media(max-width:430px){.product-summary{grid-template-columns:108px 1fr;gap:9px;padding:9px}.product-summary .summary-meta{grid-template-columns:1fr}}.status{overflow-wrap:anywhere}
+.catalogue-actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+.edit-product-button{background:#edf3ff;color:#1555c5;border-radius:9px;padding:9px 12px;font-size:12px;font-weight:800}
+.delete-product-button{background:#fff0ef;color:#a12d27;border-radius:9px;padding:9px 12px;font-size:12px;font-weight:800}
+#editProductPanel{scroll-margin-top:12px}
+#editProductForm .checkline input{width:auto}
+
 @media(max-width:760px){.layout{grid-template-columns:1fr}main{margin:19px auto}.intro h1{font-size:23px}}
 @media(max-width:430px){.formgrid{grid-template-columns:1fr}.full{grid-column:auto}.draftrow{align-items:flex-start;flex-direction:column}}
 </style>
@@ -120,6 +126,37 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  </div>
 
 
+  <section class="panel" id="editProductPanel" hidden>
+   <div class="topline"><h2>Edit published product</h2><button class="secondary" type="button" id="closeEditProduct">Close</button></div>
+   <div class="status" id="editProductStatus">Load a product to edit its saved details.</div>
+   <form id="editProductForm">
+    <input type="hidden" id="editProductSlug">
+    <div class="formgrid">
+     <div class="full"><label for="editProductTitle">Product title *</label><input id="editProductTitle" maxlength="240" required></div>
+     <div><label for="editProductCategory">Category</label><input id="editProductCategory" maxlength="120"></div>
+     <div><label for="editProductSource">Supplier source</label><input id="editProductSource" readonly></div>
+     <div class="full"><label for="editProductDescription">Description and specifications</label><textarea id="editProductDescription" maxlength="20000"></textarea></div>
+     <div class="full"><label for="editProductVariants">Colour / size / model combinations</label><textarea id="editProductVariants" placeholder="One exact supplier option per line: Colour: Black | Size: 42 | Price: 35 | Stock: 12"></textarea><p class="hint">Each combination needs its own confirmed supplier price in RMB. Do not combine different sizes into one price.</p></div>
+     <div><label for="editProductRmb">Base supplier price (RMB ¥) *</label><input id="editProductRmb" type="number" min="0.01" step="0.01" required></div>
+     <div><label for="editProductRate">Saved exchange rate (₦ per RMB) *</label><input id="editProductRate" type="number" min="0.0001" step="0.0001" required></div>
+     <div><label for="editProductMoq">Minimum order quantity</label><input id="editProductMoq" type="number" min="1" step="1"></div>
+     <div><label for="editProductWeight">Packed weight (kg) *</label><input id="editProductWeight" type="number" min="0.001" step="0.001" required></div>
+     <div><label for="editProductLength">Package length (cm)</label><input id="editProductLength" type="number" min="0" step="0.1"></div>
+     <div><label for="editProductWidth">Package width (cm)</label><input id="editProductWidth" type="number" min="0" step="0.1"></div>
+     <div><label for="editProductHeight">Package height (cm)</label><input id="editProductHeight" type="number" min="0" step="0.1"></div>
+     <div class="full"><label for="editProductWeightSource">Weight source</label><input id="editProductWeightSource" maxlength="100"></div>
+     <div class="full"><label for="editProductWeightNote">Supplier packed-weight confirmation note</label><textarea id="editProductWeightNote" maxlength="2000"></textarea></div>
+     <div class="full"><label class="checkline"><input id="editProductWeightConfirmed" type="checkbox"> Packed weight personally confirmed with supplier</label></div>
+     <div class="full"><label class="checkline"><input id="editProductQualityChecked" type="checkbox"> Product quality checked</label></div>
+     <div class="full"><label for="editProductQualityNotes">Verified quality information / notes</label><textarea id="editProductQualityNotes" maxlength="5000"></textarea></div>
+     <div class="full"><label for="editProductImage">Main photo URL (Marketplace storage) *</label><input id="editProductImage" type="url" required></div>
+     <div class="full"><label for="editProductGallery">Gallery photo URLs (one per line)</label><textarea id="editProductGallery"></textarea></div>
+     <div class="full"><label for="editProductVideos">Video URLs (one per line)</label><textarea id="editProductVideos"></textarea></div>
+     <div class="full" id="editSupplierCheckWrap" hidden><label class="checkline"><input id="editSupplierRechecked" type="checkbox"> I rechecked the product details, available options, and prices against the current 1688 supplier listing.</label></div>
+    </div>
+    <div class="actions" style="margin-top:14px"><button class="primary" type="submit" id="saveProductEdits" style="width:auto;flex:1">Save product changes</button><button class="secondary" type="button" id="cancelProductEdits">Cancel</button></div>
+   </form>
+  </section>
   <section class="panel" id="liveCatalogue">
    <div class="topline"><h2>Published customer catalogue</h2><span class="count" id="catalogueCount">Loading…</span></div>
    <div id="catalogueGrid" class="draftlist"><div class="empty">Checking published marketplace products…</div></div>
@@ -419,7 +456,120 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  $("save1688Draft").addEventListener("click",save1688Draft);
  $("closeImportDetail").addEventListener("click",()=>{$("importDetailPanel").hidden=true;selected1688=null});
  $("saveRate").addEventListener("click",saveRate);
- async function loadCatalogue(){const root=$("catalogueGrid"),count=$("catalogueCount");try{const response=await fetch("/api/marketplace/product");const data=await response.json();if(!response.ok)throw new Error(data.error||"Catalogue unavailable");const products=Array.isArray(data.products)?data.products:[];count.textContent=products.length+" products";if(!products.length){root.innerHTML='<div class="empty">No published products yet. Upload a verified product to publish it immediately.</div>';return}root.innerHTML=products.map(p=>{const link="/marketplace-lab/product.html?slug="+encodeURIComponent(p.slug);return '<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"Product")+' · '+money(Number(p.product_price_ngn)||0)+'</small></div><div class="actions"><a class="secondary" href="'+link+'" target="_blank" rel="noopener">Open product</a><button class="secondary" data-share="'+esc(link)+'">Share link</button></div></div>'}).join("");root.querySelectorAll("[data-share]").forEach(b=>b.onclick=async()=>{const url=new URL(b.dataset.share,location.origin).href;try{if(navigator.share)await navigator.share({title:"TheSparkle Marketplace product",url});else{await navigator.clipboard.writeText(url);alert("Product link copied.")}}catch(e){if(e.name!=="AbortError")alert(url)}})}catch(error){count.textContent="Not connected";root.innerHTML='<div class="empty">'+esc(error.message)+"</div>"}}
+ async function loadCatalogue(){
+  const root=$("catalogueGrid"),count=$("catalogueCount");
+  try{
+   const response=await fetch("/api/marketplace/product");
+   const data=await response.json();
+   if(!response.ok)throw new Error(data.error||"Catalogue unavailable");
+   const products=Array.isArray(data.products)?data.products:[];
+   count.textContent=products.length+" products";
+   if(!products.length){root.innerHTML='<div class="empty">No published products yet. Upload a verified product to publish it immediately.</div>';return}
+   root.innerHTML=products.map(p=>{
+    const link="/marketplace-lab/product.html?slug="+encodeURIComponent(p.slug);
+    return '<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"Product")+' · '+money(Number(p.product_price_ngn)||0)+'</small></div><div class="catalogue-actions"><a class="secondary" href="'+link+'" target="_blank" rel="noopener">Open product</a><button class="secondary" data-share="'+esc(link)+'">Share link</button><button class="edit-product-button" data-edit="'+esc(p.slug)+'">Edit</button><button class="delete-product-button" data-delete="'+esc(p.slug)+'">Delete</button></div></div>';
+   }).join("");
+   root.querySelectorAll("[data-share]").forEach(button=>button.onclick=async()=>{
+    const url=new URL(button.dataset.share,location.origin).href;
+    try{if(navigator.share)await navigator.share({title:"TheSparkle Marketplace product",url});else{await navigator.clipboard.writeText(url);alert("Product link copied.")}}
+    catch(error){if(error.name!=="AbortError")alert(url)}
+   });
+   root.querySelectorAll("[data-edit]").forEach(button=>button.onclick=()=>openProductEditor(button.dataset.edit));
+   root.querySelectorAll("[data-delete]").forEach(button=>button.onclick=()=>deletePublishedProduct(button.dataset.delete,button));
+  }catch(error){count.textContent="Not connected";root.innerHTML='<div class="empty">'+esc(error.message)+"</div>"}
+}
+function setEditStatus(message,type){
+ const node=$("editProductStatus");node.textContent=message;node.className="status"+(type?" "+type:"");
+}
+const editFields={
+ title:"editProductTitle",category:"editProductCategory",description:"editProductDescription",
+ supplier_price_rmb:"editProductRmb",exchange_rate_ngn_per_rmb:"editProductRate",
+ minimum_order_quantity:"editProductMoq",package_weight_kg:"editProductWeight",
+ package_length_cm:"editProductLength",package_width_cm:"editProductWidth",package_height_cm:"editProductHeight",
+ package_weight_source:"editProductWeightSource",package_weight_confirmation_note:"editProductWeightNote",
+ image_url:"editProductImage",product_quality_notes:"editProductQualityNotes"
+};
+async function openProductEditor(slug){
+ const panel=$("editProductPanel");panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"start"});
+ $("editProductSlug").value=slug;setEditStatus("Loading saved product details…");
+ $("saveProductEdits").disabled=true;
+ try{
+  const response=await fetch("/api/marketplace/product?slug="+encodeURIComponent(slug)+"&admin=1");
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not load product for editing.");
+  const product=data.product;
+  Object.entries(editFields).forEach(([field,id])=>$(id).value=product[field]??"");
+  $("editProductSource").value=product.source==="1688"?"1688 supplier product":"Manual product";
+  $("editProductVariants").value=(Array.isArray(product.variants)?product.variants:[]).map(formatImportedVariant).join("\n");
+  $("editProductGallery").value=(Array.isArray(product.gallery_urls)?product.gallery_urls:[]).join("\n");
+  $("editProductVideos").value=(Array.isArray(product.video_urls)?product.video_urls:[]).join("\n");
+  $("editProductWeightConfirmed").checked=product.package_weight_confirmed===true;
+  $("editProductQualityChecked").checked=product.quality_checked===true;
+  $("editSupplierCheckWrap").hidden=product.source!=="1688";
+  $("editSupplierRechecked").checked=false;
+  setEditStatus("Editing: "+product.title+". Changes will update the published product page.","ok");
+ }catch(error){setEditStatus(error.message,"error")}
+ finally{$("saveProductEdits").disabled=false}
+}
+async function saveProductEdits(event){
+ event.preventDefault();
+ const slug=$("editProductSlug").value;
+ const button=$("saveProductEdits");
+ const source=$("editProductSource").value;
+ if(source.startsWith("1688")&&!$("editSupplierRechecked").checked){
+  setEditStatus("Confirm that you rechecked the current 1688 listing before saving supplier-product changes.","error");return;
+ }
+ const nullable=id=>$(id).value.trim()===""?null:Number($(id).value);
+ const gallery=$("editProductGallery").value.split(/\n+/).map(value=>value.trim()).filter(Boolean);
+ const videos=$("editProductVideos").value.split(/\n+/).map(value=>value.trim()).filter(Boolean);
+ const updates={
+  title:$("editProductTitle").value.trim(),
+  description:$("editProductDescription").value,
+  category:$("editProductCategory").value.trim(),
+  variants:parseSkuEditor($("editProductVariants").value),
+  supplier_price_rmb:Number($("editProductRmb").value),
+  exchange_rate_ngn_per_rmb:Number($("editProductRate").value),
+  minimum_order_quantity:nullable("editProductMoq"),
+  package_weight_kg:Number($("editProductWeight").value),
+  package_length_cm:nullable("editProductLength"),
+  package_width_cm:nullable("editProductWidth"),
+  package_height_cm:nullable("editProductHeight"),
+  package_weight_source:$("editProductWeightSource").value.trim(),
+  package_weight_confirmed:$("editProductWeightConfirmed").checked,
+  package_weight_confirmation_note:$("editProductWeightNote").value,
+  quality_checked:$("editProductQualityChecked").checked,
+  product_quality_notes:$("editProductQualityNotes").value,
+  image_url:$("editProductImage").value.trim(),
+  gallery_urls:gallery,
+  video_urls:videos
+ };
+ if(!(updates.supplier_price_rmb>0)||!(updates.exchange_rate_ngn_per_rmb>0)||!(updates.package_weight_kg>0)){
+  setEditStatus("Enter a positive supplier price, exchange rate and packed weight.","error");return;
+ }
+ button.disabled=true;button.textContent="Saving changes…";setEditStatus("Saving your product updates…");
+ try{
+  const response=await fetch("/api/marketplace/product",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({slug,updates,supplier_rechecked:$("editSupplierRechecked").checked})});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||"Could not save product changes.");
+  setEditStatus("Product updated successfully. The published product page now uses the saved details.","ok");
+  await loadCatalogue();
+ }catch(error){setEditStatus(error.message,"error")}
+ finally{button.disabled=false;button.textContent="Save product changes"}
+}
+async function deletePublishedProduct(slug,button){
+ const confirmed=window.confirm("Permanently delete this published product from TheSparkle Marketplace? This removes the product listing and cannot be undone.");
+ if(!confirmed)return;
+ const original=button.textContent;button.disabled=true;button.textContent="Deleting…";
+ try{
+  const response=await fetch("/api/marketplace/product?slug="+encodeURIComponent(slug),{method:"DELETE"});
+  const result=await response.json();if(!response.ok)throw new Error(result.error||"Product could not be deleted.");
+  const panel=$("editProductPanel");
+  if(!$("editProductForm").hidden&&$("editProductSlug").value===slug)panel.hidden=true;
+  await loadCatalogue();
+  alert("The published product has been deleted.");
+ }catch(error){alert(error.message);button.disabled=false;button.textContent=original}
+}
+ $("editProductForm").addEventListener("submit",saveProductEdits);
+ $("closeEditProduct").addEventListener("click",()=>{$("editProductPanel").hidden=true});
+ $("cancelProductEdits").addEventListener("click",()=>{$("editProductPanel").hidden=true});
  $("manualRateDisplay").value=savedRate?"₦"+savedRate+" per RMB":"Not set";
  $("manualRmb").addEventListener("input",updateManualPrice);
  $("manualPublishForm").addEventListener("submit",publishManualProduct);
