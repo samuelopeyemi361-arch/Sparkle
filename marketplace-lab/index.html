@@ -239,6 +239,15 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   const serialize=()=>{source.value=rows.map(row=>[...row.attributes,...(row.skuId?["SKU: "+row.skuId]:[]),...(row.price?["Price: "+row.price]:[]),...(row.stock!==""?["Stock: "+row.stock]:[])].join(" | ")).filter(Boolean).join("\\n");};
   render();
  }
+ function validateVariantPrices(text){
+  const lines=String(text||"").split(/\\n+/).map(v=>v.trim()).filter(Boolean);
+  for(let i=0;i<lines.length;i++){
+   const price=lines[i].split("|").map(v=>v.trim()).find(v=>/^(price|rmb|supplier price|¥)\\s*[:：=]/i.test(v));
+   const amount=price?Number(price.replace(/^[^:：=]+[:：=]/,"").replace(/[¥,]/g,"")):0;
+   if(!(amount>0))return "Add a confirmed supplier price in RMB to variant "+(i+1)+".";
+  }
+  return "";
+ }
  function parseSkuEditor(text){
   return String(text||"").split(/\n+/).map(line=>line.trim()).filter(Boolean).slice(0,100).map(line=>{
    const attributes=[];let price=null,stock=null,skuId=null;
@@ -296,6 +305,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    renderImportPhotoPreview();
    $("importVariants").value=selected1688.variants.map(formatImportedVariant).filter(Boolean).join("\n");
    selected1688.originalVariantsText=$("importVariants").value;
+   syncVariantBuilder("importVariants","importVariantBuilder");
    $("importWeightConfirmed").checked=false;
    $("importWeightConfirmationNote").value="";
    $("importQualityChecked").checked=false;
@@ -382,6 +392,8 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    const variants=variantsText===selected1688.originalVariantsText
     ? selected1688.variants
     : parseSkuEditor(variantsText);
+   const variantError=validateVariantPrices(variantsText);
+   if(variantError){setImportStatus(variantError,"error");return}
    const weight=nullableNumber("importWeight");
    const weightConfirmed=$("importWeightConfirmed").checked;
    const qualityChecked=$("importQualityChecked").checked;
@@ -435,6 +447,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   if(!(rmb>0)||!(weight>0)||photos.length<1||photos.length>12||videos.length>3){status.textContent="Enter a valid supplier price and packed weight, add 1–12 photos, and no more than 3 videos.";status.className="status error";return}
   if(!$("manualWeightConfirmed").checked){status.textContent="Confirm the packed weight with the supplier before publishing.";status.className="status error";return}
   if(!$("manualQualityChecked").checked){status.textContent="Confirm that you checked the product quality information before publishing.";status.className="status error";return}
+  const variantError=validateVariantPrices($("manualVariants").value);if(variantError){status.textContent=variantError;status.className="status error";return}
   if(photos.some(f=>f.size>5*1024*1024)||photos.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type))){status.textContent="Each photo must be JPEG, PNG or WebP and no larger than 5 MB.";status.className="status error";return}
   if(videos.some(f=>f.size>25*1024*1024)||videos.some(f=>!["video/mp4","video/webm","video/quicktime"].includes(f.type))){status.textContent="Each video must be MP4, WebM or MOV and no larger than 25 MB.";status.className="status error";return}
   button.disabled=true;button.textContent="Uploading media…";status.className="status";status.textContent="Uploading your photos and videos securely. Keep this page open.";
@@ -566,6 +579,7 @@ async function saveProductEdits(event){
  const nullable=id=>$(id).value.trim()===""?null:Number($(id).value);
  const gallery=$("editProductGallery").value.split(/\n+/).map(value=>value.trim()).filter(Boolean);
  const videos=$("editProductVideos").value.split(/\n+/).map(value=>value.trim()).filter(Boolean);
+ const variantError=validateVariantPrices($("editProductVariants").value);if(variantError){setEditStatus(variantError,"error");return;}
  const updates={
   title:$("editProductTitle").value.trim(),
   description:$("editProductDescription").value,
