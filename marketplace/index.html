@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="index,follow">
+<meta name="description" content="Discover fashion, shoes, electronics, home essentials and more at TheSparkle Marketplace. Shop verified product listings in Nigeria.">
+<meta name="theme-color" content="#081b45">
+<title>TheSparkle Marketplace | Shop by Category</title>
+<style>
+:root{--navy:#081b45;--navy2:#102b62;--blue:#2868e8;--ink:#17243b;--muted:#73809a;--line:#e8edf5;--bg:#f6f8fc;--white:#fff;--gold:#f2c66d;--shadow:0 14px 40px rgba(14,38,82,.08)}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:inherit;text-decoration:none}button,input{font:inherit}
+.topbar{background:var(--navy);color:#dce7ff;font-size:11px;padding:8px 18px;text-align:center;letter-spacing:.15px}
+.site-header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}.header-inner{max-width:1180px;margin:auto;padding:15px 20px;display:flex;align-items:center;gap:24px}.brand{display:flex;align-items:center;gap:10px;min-width:190px}.brand-mark{width:39px;height:39px;border-radius:13px;background:linear-gradient(145deg,#397bf2,#0a2a68);display:grid;place-items:center;color:white;font-size:21px;font-weight:900;box-shadow:0 7px 16px #1d5bd333}.brand-name{font-size:17px;font-weight:950;letter-spacing:-.5px;color:var(--navy)}.brand-name small{display:block;color:#8995aa;font-size:9px;letter-spacing:2px;font-weight:800;margin-top:-2px}
+.search-wrap{flex:1;position:relative;max-width:610px}.search-wrap input{width:100%;height:44px;border:1px solid #dfe6f0;border-radius:12px;background:#f8faff;padding:0 46px 0 15px;outline:none;color:var(--ink)}.search-wrap input:focus{border-color:#7fa7f7;box-shadow:0 0 0 3px #2868e815}.search-icon{position:absolute;right:15px;top:11px;color:#66758e;font-size:19px}.header-link{font-size:12px;font-weight:800;color:#40516f;white-space:nowrap}.header-link:hover{color:var(--blue)}
+main{max-width:1180px;margin:0 auto;padding:24px 20px 60px}.hero{position:relative;overflow:hidden;border-radius:23px;min-height:265px;padding:40px 42px;background:radial-gradient(circle at 84% 22%,#2f66bc 0,transparent 28%),linear-gradient(115deg,#071a43 0%,#123875 58%,#1e56a2 100%);color:white;box-shadow:var(--shadow)}.hero:after{content:"";position:absolute;width:310px;height:310px;border:1px solid #ffffff25;border-radius:50%;right:7%;top:-90px;box-shadow:0 0 0 30px #ffffff08,0 0 0 65px #ffffff06}.hero-copy{position:relative;z-index:1;max-width:570px}.eyebrow{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#c9d9fb;font-weight:900}.hero h1{font-size:clamp(28px,4vw,43px);line-height:1.08;letter-spacing:-1.5px;margin:12px 0 10px;max-width:520px}.hero p{color:#d2e0fb;max-width:480px;margin:0 0 22px;font-size:14px}.hero-actions{display:flex;gap:10px;flex-wrap:wrap}.btn{display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:10px;padding:12px 17px;font-weight:850;font-size:12px;cursor:pointer}.btn-light{background:white;color:#102c62}.btn-ghost{border:1px solid #ffffff66;color:white;background:#ffffff12}.hero-note{position:absolute;right:8%;bottom:28px;z-index:1;color:#dbe8ff;font-size:11px;text-align:right}.hero-note strong{display:block;font-size:23px;color:white}
+.section{margin-top:30px}.section-head{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:15px}.section-head h2{font-size:20px;letter-spacing:-.45px;margin:0;color:#142747}.section-head p{margin:3px 0 0;color:var(--muted);font-size:12px}.section-action{font-size:11px;font-weight:850;color:var(--blue);white-space:nowrap}
+.category-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:12px}.category-card{background:white;border:1px solid var(--line);border-radius:15px;min-height:116px;padding:15px 10px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:9px;transition:transform .18s,border-color .18s,box-shadow .18s;cursor:pointer}.category-card:hover,.category-card.active{transform:translateY(-2px);border-color:#b8cdf7;box-shadow:0 9px 24px #1c4b9412}.category-icon{width:47px;height:47px;border-radius:15px;background:#f0f5ff;display:grid;place-items:center;font-size:24px}.category-card span:last-child{font-size:11px;font-weight:850;color:#344663;line-height:1.25}.category-card.active .category-icon{background:#e2edff}
+.filter-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}.filter-chip{border:1px solid #e1e8f2;background:white;color:#61708a;border-radius:999px;padding:8px 13px;font-size:11px;font-weight:800;cursor:pointer}.filter-chip.active{background:#102f69;color:white;border-color:#102f69}
+.product-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.product-card{background:white;border:1px solid var(--line);border-radius:15px;overflow:hidden;transition:transform .18s,box-shadow .18s}.product-card:hover{transform:translateY(-3px);box-shadow:var(--shadow)}.product-photo{display:block;aspect-ratio:1/1;background:#f2f5fa;overflow:hidden}.product-photo img{width:100%;height:100%;object-fit:cover;display:block;transition:transform .25s}.product-card:hover .product-photo img{transform:scale(1.035)}.product-info{padding:12px}.product-category{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:#8b96a9;font-weight:900}.product-title{font-size:12px;font-weight:800;line-height:1.4;margin:5px 0 10px;min-height:34px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.product-price{font-size:16px;font-weight:950;color:#102e69}.product-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px}.view-link{font-size:10px;font-weight:900;color:var(--blue)}.preorder-tag{font-size:9px;color:#64748b;background:#f2f5fa;padding:5px 7px;border-radius:7px}
+.state{padding:38px 18px;background:white;border:1px dashed #d9e2ef;border-radius:15px;text-align:center;color:var(--muted);font-size:13px;grid-column:1/-1}.state strong{display:block;color:#243653;margin-bottom:5px;font-size:14px}.state button{margin-top:12px;border:0;background:#edf3ff;color:#1c57bb;padding:9px 13px;border-radius:9px;font-weight:850;font-size:11px;cursor:pointer}
+.promise-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.promise{background:#fff;border:1px solid var(--line);border-radius:14px;padding:17px;display:flex;gap:12px;align-items:flex-start}.promise-icon{width:37px;height:37px;border-radius:11px;background:#eef4ff;display:grid;place-items:center;font-size:18px;flex:0 0 auto}.promise strong{display:block;font-size:12px;color:#263b5e;margin-bottom:3px}.promise p{margin:0;color:var(--muted);font-size:11px;line-height:1.5}
+.how{background:#fff;border:1px solid var(--line);border-radius:17px;padding:21px;margin-top:30px}.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.step{display:flex;gap:11px}.step-no{width:27px;height:27px;flex:0 0 auto;border-radius:9px;background:#eaf1ff;color:#2259b9;display:grid;place-items:center;font-size:11px;font-weight:950}.step strong{font-size:12px;display:block}.step p{font-size:11px;color:var(--muted);margin:3px 0 0}
+footer{background:#081b45;color:#d8e4fb;margin-top:20px}.footer-inner{max-width:1180px;margin:auto;padding:25px 20px;display:flex;align-items:center;justify-content:space-between;gap:16px}.footer-brand{font-weight:950}.footer-brand small{display:block;color:#9eb4dc;font-size:10px;font-weight:500;margin-top:3px}.footer-note{font-size:10px;color:#b4c4e2;text-align:right}
+@media(max-width:900px){.category-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.product-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.hero-note{right:5%}}
+@media(max-width:650px){.topbar{font-size:10px}.header-inner{padding:11px 14px;gap:12px;flex-wrap:wrap}.brand{min-width:0;flex:1}.brand-mark{width:35px;height:35px}.brand-name{font-size:15px}.header-link{font-size:11px}.search-wrap{order:3;flex-basis:100%;max-width:none}.search-wrap input{height:41px}.header-inner{row-gap:10px}main{padding:15px 13px 40px}.hero{min-height:245px;padding:28px 22px;border-radius:18px}.hero h1{font-size:30px}.hero p{font-size:12px;max-width:330px}.hero-note{position:relative;right:auto;bottom:auto;text-align:left;margin-top:18px}.hero-note strong{display:inline;font-size:14px;margin-right:5px}.category-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.category-card{min-height:104px;padding:11px 6px;gap:7px}.category-icon{width:41px;height:41px;font-size:21px}.category-card span:last-child{font-size:10px}.section{margin-top:24px}.section-head h2{font-size:18px}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.product-info{padding:10px}.product-title{font-size:11px}.product-price{font-size:14px}.promise-grid{grid-template-columns:1fr}.steps{grid-template-columns:1fr;gap:14px}.how{padding:16px}.footer-inner{align-items:flex-start;flex-direction:column}.footer-note{text-align:left}.hero:after{right:-35%;opacity:.6}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*:before,*:after{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="topbar">A curated marketplace for Nigerian shoppers · Product price shown in Naira</div>
+<header class="site-header">
+  <div class="header-inner">
+    <a class="brand" href="/marketplace/" aria-label="TheSparkle Marketplace home">
+      <span class="brand-mark">S</span><span class="brand-name">TheSparkle<small>MARKETPLACE</small></span>
+    </a>
+    <form class="search-wrap" id="searchForm" role="search">
+      <input id="searchInput" type="search" placeholder="Search shoes, fashion, electronics and more…" aria-label="Search products and categories">
+      <span class="search-icon" aria-hidden="true">⌕</span>
+    </form>
+    <a class="header-link" href="#categories">Categories</a>
+    <a class="header-link" href="#how-it-works">How it works</a>
+  </div>
+</header>
+<main>
+  <section class="hero">
+    <div class="hero-copy">
+      <div class="eyebrow">Discover more. Shop smarter.</div>
+      <h1>Find the things you love, all in one place.</h1>
+      <p>Explore carefully selected products across popular categories. Clear Naira pricing, product details and a simple preorder process.</p>
+      <div class="hero-actions">
+        <a class="btn btn-light" href="#products">Explore products</a>
+        <a class="btn btn-ghost" href="#categories">Browse categories</a>
+      </div>
+    </div>
+    <div class="hero-note"><strong>1688 sourcing</strong>Sea-freight preorder model</div>
+  </section>
+
+  <section class="section" id="categories">
+    <div class="section-head"><div><h2>Shop by category</h2><p>Explore every category available in the Marketplace.</p></div><a class="section-action" href="#products" id="clearCategory">View all products →</a></div>
+    <div class="category-grid" id="categoryGrid"><div class="state">Loading categories…</div></div>
+  </section>
+
+  <section class="section" id="products">
+    <div class="section-head"><div><h2 id="productHeading">Latest products</h2><p id="productSubheading">Browse products approved for the customer catalogue.</p></div><span class="section-action" id="productCount"></span></div>
+    <div class="filter-row" id="filterRow"><button class="filter-chip active" data-filter="all">All products</button></div>
+    <div class="product-grid" id="productGrid"><div class="state">Loading products…</div></div>
+  </section>
+
+  <section class="section">
+    <div class="section-head"><div><h2>A clearer way to shop</h2><p>Know what to expect before placing a preorder.</p></div></div>
+    <div class="promise-grid">
+      <div class="promise"><span class="promise-icon">₦</span><div><strong>Naira product pricing</strong><p>See product prices in Nigerian Naira before you decide.</p></div></div>
+      <div class="promise"><span class="promise-icon">✓</span><div><strong>Product details first</strong><p>Review available photos, descriptions and options on each listing.</p></div></div>
+      <div class="promise"><span class="promise-icon">🚢</span><div><strong>Sea freight preorder</strong><p>Shipping is confirmed separately after goods are received and packed at the China warehouse.</p></div></div>
+    </div>
+  </section>
+
+  <section class="how" id="how-it-works">
+    <div class="section-head"><div><h2>How the Marketplace works</h2><p>A simple preorder journey.</p></div></div>
+    <div class="steps">
+      <div class="step"><span class="step-no">1</span><div><strong>Choose your product</strong><p>Browse categories, check product details and select available options.</p></div></div>
+      <div class="step"><span class="step-no">2</span><div><strong>Place your product preorder</strong><p>The product order is arranged from the supplier after your order is confirmed.</p></div></div>
+      <div class="step"><span class="step-no">3</span><div><strong>Confirm shipping later</strong><p>Sea-freight cost is confirmed after packing. Local delivery is handled separately where applicable.</p></div></div>
+    </div>
+  </section>
+</main>
+<footer><div class="footer-inner"><div class="footer-brand">TheSparkle Marketplace<small>Discover. Choose. Preorder.</small></div><div class="footer-note">Product prices are displayed in NGN. Freight is quoted separately after packing.</div></div></footer>
+<script>
+(function(){
+  "use strict";
+  const $=id=>document.getElementById(id);
+  const fallbackCategories=[
+    {slug:"fashion-clothing",name:"Fashion & Clothing",icon:"👕"},
+    {slug:"shoes",name:"Shoes",icon:"👟"},
+    {slug:"bags-luggage",name:"Bags & Luggage",icon:"👜"},
+    {slug:"electronics",name:"Electronics",icon:"🎧"},
+    {slug:"home-living",name:"Home & Living",icon:"🏠"},
+    {slug:"beauty-personal-care",name:"Beauty & Personal Care",icon:"✨"},
+    {slug:"baby-kids",name:"Baby & Kids",icon:"🧸"},
+    {slug:"sports-outdoors",name:"Sports & Outdoors",icon:"⚽"},
+    {slug:"jewellery-accessories",name:"Jewellery & Accessories",icon:"💍"},
+    {slug:"automotive",name:"Automotive",icon:"🚗"},
+    {slug:"office-school",name:"Office & School",icon:"📚"},
+    {slug:"toys-games",name:"Toys & Games",icon:"🎮"}
+  ];
+  const iconFor=name=>{
+    const n=String(name||"").toLowerCase();
+    if(/shoe|sneaker|footwear/.test(n))return "👟";
+    if(/fashion|cloth|apparel|wear/.test(n))return "👕";
+    if(/bag|luggage/.test(n))return "👜";
+    if(/electronic|phone|computer|audio/.test(n))return "🎧";
+    if(/home|kitchen|living|furniture/.test(n))return "🏠";
+    if(/beauty|skin|cosmetic|personal/.test(n))return "✨";
+    if(/baby|kid|child/.test(n))return "🧸";
+    if(/sport|outdoor|fitness/.test(n))return "⚽";
+    if(/jewel|watch|accessor/.test(n))return "💍";
+    if(/auto|car|motor/.test(n))return "🚗";
+    if(/office|school|stationery/.test(n))return "📚";
+    if(/toy|game/.test(n))return "🎮";
+    return "✦";
+  };
+  const escapeHtml=value=>String(value==null?"":value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const money=value=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(Number(value)||0);
+  const safeImage=value=>{try{const u=new URL(value);return u.protocol==="https:"?u.href:""}catch(_){return ""}};
+  let products=[],categories=[],activeCategory="all",query="";
+  function categoryMatches(product,category){
+    const value=String(product.category||"").trim().toLowerCase();
+    return value===String(category.name||"").trim().toLowerCase()||value===String(category.slug||"").trim().toLowerCase();
+  }
+  function renderCategories(){
+    const root=$("categoryGrid");
+    if(!categories.length){root.innerHTML='<div class="state"><strong>Categories are not available yet.</strong>Marketplace categories will appear here when they are added.</div>';return}
+    root.innerHTML=categories.map(c=>'<button type="button" class="category-card'+(activeCategory===c.slug?' active':'')+'" data-category="'+escapeHtml(c.slug)+'" aria-pressed="'+(activeCategory===c.slug)+'"><span class="category-icon">'+escapeHtml(c.icon||iconFor(c.name))+'</span><span>'+escapeHtml(c.name)+'</span></button>').join("");
+    root.querySelectorAll("[data-category]").forEach(button=>button.addEventListener("click",()=>selectCategory(button.dataset.category)));
+  }
+  function visibleProducts(){
+    return products.filter(p=>{
+      const category=activeCategory==="all"||categories.some(c=>c.slug===activeCategory&&categoryMatches(p,c));
+      const haystack=[p.title,p.category,p.description].join(" ").toLowerCase();
+      return category&&(!query||haystack.includes(query));
+    });
+  }
+  function renderProducts(){
+    const root=$("productGrid"),list=visibleProducts();
+    $("productHeading").textContent=activeCategory==="all"?"Latest products":(categories.find(c=>c.slug===activeCategory)?.name||"Products");
+    $("productSubheading").textContent=query?'Search results for "'+query+'"':"Browse products approved for the customer catalogue.";
+    $("productCount").textContent=list.length+" "+(list.length===1?"product":"products");
+    if(!list.length){
+      const hasAny=products.length>0;
+      root.innerHTML='<div class="state"><strong>'+(hasAny?"No matching products found.":"The Marketplace is getting ready.")+'</strong>'+(hasAny?"Try another search or category.":"New products will appear here as soon as they are reviewed and published.")+(activeCategory!=="all"||query?'<br><button type="button" id="resetView">Show all products</button>':"")+'</div>';
+      const reset=$("resetView");if(reset)reset.addEventListener("click",()=>{activeCategory="all";query="";$("searchInput").value="";renderCategories();renderFilters();renderProducts()});
+      return;
+    }
+    root.innerHTML=list.map(p=>{
+      const image=safeImage(p.image_url);
+      const link="/marketplace-lab/product.html?slug="+encodeURIComponent(p.slug||"");
+      return '<article class="product-card"><a class="product-photo" href="'+link+'" aria-label="View '+escapeHtml(p.title)+'">'+(image?'<img loading="lazy" src="'+escapeHtml(image)+'" alt="'+escapeHtml(p.title)+'">':'<div class="state">Photo unavailable</div>')+'</a><div class="product-info"><div class="product-category">'+escapeHtml(p.category||"Marketplace product")+'</div><div class="product-title">'+escapeHtml(p.title)+'</div><div class="product-price">'+money(p.product_price_ngn)+'</div><div class="product-foot"><span class="preorder-tag">Preorder</span><a class="view-link" href="'+link+'">View details →</a></div></div></article>';
+    }).join("");
+  }
+  function renderFilters(){
+    const root=$("filterRow");
+    root.innerHTML='<button type="button" class="filter-chip'+(activeCategory==="all"?' active':'')+'" data-filter="all">All products</button>'+categories.map(c=>'<button type="button" class="filter-chip'+(activeCategory===c.slug?' active':'')+'" data-filter="'+escapeHtml(c.slug)+'">'+escapeHtml(c.name)+'</button>').join("");
+    root.querySelectorAll("[data-filter]").forEach(button=>button.addEventListener("click",()=>selectCategory(button.dataset.filter)));
+  }
+  function selectCategory(slug){activeCategory=slug;renderCategories();renderFilters();renderProducts();if(slug!=="all")$("products").scrollIntoView({behavior:"smooth",block:"start"})}
+  $("searchForm").addEventListener("submit",event=>{event.preventDefault();query=$("searchInput").value.trim().toLowerCase();renderProducts();$("products").scrollIntoView({behavior:"smooth",block:"start"})});
+  $("searchInput").addEventListener("input",()=>{query=$("searchInput").value.trim().toLowerCase();renderProducts()});
+  $("clearCategory").addEventListener("click",()=>selectCategory("all"));
+  async function load(){
+    try{
+      const results=await Promise.all([
+        fetch("/api/marketplace/categories").then(r=>r.ok?r.json():Promise.reject(new Error("Categories unavailable"))),
+        fetch("/api/marketplace/product").then(r=>r.ok?r.json():Promise.reject(new Error("Products unavailable")))
+      ]);
+      const remote=Array.isArray(results[0].categories)?results[0].categories:[];
+      categories=(remote.length?remote:fallbackCategories).map(c=>({...c,icon:iconFor(c.name)}));
+      products=Array.isArray(results[1].products)?results[1].products:[];
+      const productCats=[...new Set(products.map(p=>String(p.category||"").trim()).filter(Boolean))];
+      for(const name of productCats){
+        if(!categories.some(c=>String(c.name).toLowerCase()===name.toLowerCase()||String(c.slug).toLowerCase()===name.toLowerCase())){
+          categories.push({slug:name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,""),name,icon:iconFor(name)});
+        }
+      }
+      renderCategories();renderFilters();renderProducts();
+    }catch(error){
+      $("categoryGrid").innerHTML='<div class="state"><strong>Marketplace could not load.</strong>Please refresh to try again.</div>';
+      $("productGrid").innerHTML='<div class="state"><strong>Products are temporarily unavailable.</strong>Try refreshing the page in a moment.</div>';
+      $("productCount").textContent="Unavailable";
+    }
+  }
+  load();
+})();
+</script>
+</body>
+</html>
