@@ -15,7 +15,7 @@
 .detail-sections{background:#f5f6f8;gap:12px;padding:12px 0}
 .detail-section{margin:0 12px;background:#fff;border:0;border-radius:12px;padding:16px;box-shadow:0 1px 4px rgba(0,0,0,.04);scroll-margin-top:62px}
 .detail-section h2{font-size:16px;font-weight:600;color:#111;margin:0 0 12px}
-.spec-list{display:block}
+.spec-list{display:block}.spec-extra[hidden]{display:none}.spec-view-more{display:block;margin:12px auto 0;padding:8px 18px;border:1px solid #dce4ef;border-radius:9px;background:#fff;color:#1555c5;font-size:13px;font-weight:800;cursor:pointer}.spec-view-more:active{background:#f3f7ff}
 .spec-row{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;padding:14px 0;border-bottom:1px solid #f0f0f0}
 .spec-row:last-child{border-bottom:0}
 .spec-label{flex:0 0 42%;min-width:0;text-align:left;font-size:14px;font-weight:400;line-height:1.4;color:#6b7280;overflow-wrap:anywhere}
@@ -87,7 +87,10 @@
         i++;
       }
     }
-    const specs='<div class="spec-list">'+(specRows.length?specRows.map(row=>'<div class="spec-row"><div class="spec-label">'+esc(row.label)+'</div><div class="spec-value">'+esc(row.value||"-")+'</div></div>').join(""):'<div class="spec-row"><div class="spec-label">Description</div><div class="spec-value">'+esc(descriptionText||"No product description available yet.")+'</div></div>')+'</div>';
+    const renderSpecRows=list=>list.map(row=>'<div class="spec-row"><div class="spec-label">'+esc(row.label)+'</div><div class="spec-value">'+esc(row.value||"-")+'</div></div>').join("");
+    const visibleSpecRows=specRows.slice(0,10);
+    const extraSpecRows=specRows.slice(10);
+    const specs='<div class="spec-list">'+(specRows.length?renderSpecRows(visibleSpecRows):'<div class="spec-row"><div class="spec-label">Description</div><div class="spec-value">'+esc(descriptionText||"No product description available yet.")+'</div></div>')+'</div>'+(extraSpecRows.length?'<div class="spec-list spec-extra" id="extraSpecifications" hidden>'+renderSpecRows(extraSpecRows)+'</div><button type="button" class="spec-view-more" id="specViewMore" aria-expanded="false">View more</button>':'');
     const visualCount="";
     root.innerHTML=visual+'<section class="details" id="productSection"><div class="product-topline"><span class="product-tag">'+esc(p.category||"Marketplace product")+'</span>'+visualCount+'</div><h1>'+esc(p.title)+'</h1><div class="price">'+money(Number(p.product_price_ngn))+'</div><div class="muted">Product price · shipping and delivery are calculated separately</div>'+quality+'<div class="variant-panel" id="variationsSection" style="margin-top:20px">'+variantMarkup+'</div><button class="share" id="share">Share product</button><div class="shareurl">'+esc(location.href)+'</div></section><div class="detail-sections"><section class="detail-section" id="shippingSection"><h2>Shipping to Nigeria</h2><div class="delivery-card"><div class="delivery-icon">⌖</div><div><b>Delivery across Nigeria</b><p>Shipping cost and estimated arrival will be confirmed using the packed product details and current freight quote before checkout. No unverified delivery fee or arrival date is displayed.</p></div></div></section><section class="detail-section" id="specificationSection"><h2>Specifications:</h2>'+specs+'</section><section class="detail-section"><h2>Customer reviews</h2><div class="review-empty">Reviews will appear here when verified customer-review data is available. No ratings or reviews are fabricated.</div></section><section class="detail-section" id="relatedSection"><h2>Similar products</h2><div id="relatedProducts" class="related-grid"><div class="muted">Loading related products…</div></div></section></div><div class="sticky-select"><div><strong id="stickyPrice">'+money(Number(p.product_price_ngn))+'</strong><small id="stickySelection">Select options to continue</small></div><button type="button" id="stickyChoose">Choose options</button></div>';
     const sectionTabs=[...document.querySelectorAll("[data-tab-target]")];
@@ -96,6 +99,16 @@
       if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
       sectionTabs.forEach(item=>{const active=item===tab;item.classList.toggle("active",active);if(active)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current")});
     }));
+    const viewMore=document.getElementById("specViewMore");
+    if(viewMore){
+      viewMore.addEventListener("click",()=>{
+        const extra=document.getElementById("extraSpecifications");
+        const expanded=viewMore.getAttribute("aria-expanded")==="true";
+        if(extra)extra.hidden=expanded;
+        viewMore.setAttribute("aria-expanded",String(!expanded));
+        viewMore.textContent=expanded?"View more":"View less";
+      });
+    }
     const imageTrack=document.getElementById("imageTrack");
     const galleryCounter=document.getElementById("galleryCount");
     let galleryFrame=0;
