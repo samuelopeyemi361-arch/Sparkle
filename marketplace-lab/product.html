@@ -182,8 +182,8 @@
       target.querySelectorAll("[data-remove-sku]").forEach(button=>button.addEventListener("click",()=>{selections.delete(button.dataset.removeSku);renderSelections(product)}));
       const total=entries.reduce((sum,[,item])=>{
         const unit=item.sku.priceRmb>0&&Number(product.exchange_rate_ngn_per_rmb)>0
-          ? item.sku.priceRmb*Number(product.exchange_rate_ngn_per_rmb)
-          : Number(product.product_price_ngn)||0;
+          ? Math.round(item.sku.priceRmb*Number(product.exchange_rate_ngn_per_rmb)*100)/100
+          : 0;
         return sum+unit*item.quantity;
       },0);
       totalNode.textContent="Estimated selected product total: "+money(total);
