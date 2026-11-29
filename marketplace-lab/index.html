@@ -373,7 +373,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   let offerId="";
   try{
    const u=new URL(supplierUrl);
-   const match=u.hostname.toLowerCase().match(/(^|\\.)1688\\.com$/)&&u.pathname.match(/\\/offer\\/(\\d+)\\.html?$/i);
+   const match=u.hostname.toLowerCase().match(/(^|\.)1688\.com$/)&&u.pathname.match(/\/offer\/(\d+)\.html?$/i);
    if(match)offerId=match[1];
   }catch(_){}
   if(!offerId){status.textContent="Use the direct 1688 product-detail link (detail.1688.com/offer/…).";status.className="status error";return}
