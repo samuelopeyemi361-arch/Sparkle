@@ -40,7 +40,7 @@ module.exports = async function handler(req, res) {
     }
     if (!upstream.ok) return res.status(502).end("1688 image could not be fetched");
     const type = String(upstream.headers.get("content-type") || "").split(";")[0].toLowerCase();
-    if (!["image/jpeg", "image/png", "image/webp", "image/gif", "image/avif"].includes(type)) {
+    if (!["image/jpeg", "image/png", "image/webp"].includes(type)) {
       return res.status(415).end("Supplier URL did not return a supported image");
     }
     const bytes = Buffer.from(await upstream.arrayBuffer());
