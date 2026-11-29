@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#14233d">
+<title>Checkout | TheSparkle Marketplace</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#18243a;font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:linear-gradient(110deg,#091d49,#205bc1);color:#fff;padding:15px max(18px,calc((100% - 860px)/2));font-weight:850}header small{display:block;color:#cbdcff;font-size:9px;letter-spacing:1.6px}
+main{max-width:860px;margin:24px auto;padding:0 16px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px}.top h1{font-size:21px;letter-spacing:-.6px;margin:0}.link{color:#245bb7;text-decoration:none;font-weight:750;font-size:12px}
+.layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(240px,.7fr);gap:14px}.panel{background:#fff;border:1px solid #e6ebf3;border-radius:14px;padding:17px}.panel h2{font-size:15px;margin:0 0 13px;color:#1c2d4a}.field{display:grid;gap:5px;margin-bottom:12px}.field label{font-size:11px;font-weight:750;color:#58677f}.field input,.field textarea,.field select{width:100%;border:1px solid #dfe6f0;border-radius:9px;padding:11px 12px;font:13px inherit;color:#1c2d4a;background:#fff;outline:none}.field input:focus,.field textarea:focus,.field select:focus{border-color:#3974d5;box-shadow:0 0 0 3px #3974d51a}.field textarea{min-height:84px;resize:vertical}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.muted{font-size:11px;color:#7e8ba0;line-height:1.55}.summary-list{display:grid;gap:10px}.summary-line{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#66748b}.summary-total{display:flex;justify-content:space-between;font-size:17px;font-weight:900;color:#142d59;border-top:1px solid #edf0f5;padding-top:11px;margin-top:3px}.submit{display:block;width:100%;min-height:45px;margin-top:15px;border:0;border-radius:10px;background:linear-gradient(110deg,#123c88,#2868d4);color:#fff;font-size:13px;font-weight:850;cursor:pointer}.notice{margin-top:12px;padding:10px 11px;border-radius:9px;background:#f4f7fc;color:#75839a;font-size:10px;line-height:1.5}.status{display:none;margin-top:12px;padding:11px;border-radius:9px;background:#edf7f1;color:#246343;font-size:12px}
+@media(max-width:650px){main{margin:17px auto}.layout{grid-template-columns:1fr}.top h1{font-size:20px}.panel{padding:14px}}
+</style>
+</head>
+<body>
+<header>TheSparkle <small>MARKETPLACE</small></header>
+<main>
+ <div class="top"><h1>Checkout</h1><a class="link" href="/marketplace/cart.html">← Back to cart</a></div>
+ <div class="layout">
+  <section class="panel">
+   <h2>Delivery details</h2>
+   <form id="deliveryForm">
+    <div class="field"><label for="fullName">Full name</label><input id="fullName" name="fullName" autocomplete="name" required placeholder="Name of recipient"></div>
+    <div class="two">
+     <div class="field"><label for="phone">Phone number</label><input id="phone" name="phone" type="tel" autocomplete="tel" required placeholder="e.g. 08012345678"></div>
+     <div class="field"><label for="email">Email (optional)</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com"></div>
+    </div>
+    <div class="two">
+     <div class="field"><label for="state">State</label><input id="state" name="state" autocomplete="address-level1" required placeholder="State"></div>
+     <div class="field"><label for="city">City / LGA</label><input id="city" name="city" autocomplete="address-level2" required placeholder="City or LGA"></div>
+    </div>
+    <div class="field"><label for="address">Full delivery address</label><textarea id="address" name="address" autocomplete="street-address" required placeholder="House number, street, area and nearby landmark"></textarea></div>
+    <div class="field"><label for="instructions">Delivery note (optional)</label><input id="instructions" name="instructions" placeholder="Any helpful directions"></div>
+    <button class="submit" type="submit">Save delivery details</button>
+    <div class="status" id="status" role="status"></div>
+   </form>
+  </section>
+  <aside class="panel">
+   <h2>Order summary</h2>
+   <div id="orderSummary" class="summary-list"></div>
+   <div class="notice">Delivery and freight charges will be confirmed separately. This step saves your delivery details on this device only. Secure order submission and payment are not connected yet, so no payment will be taken here.</div>
+  </aside>
+ </div>
+</main>
+<script>
+(function(){
+ const CART_KEY="thesparkle_marketplace_cart_v1",DETAILS_KEY="thesparkle_marketplace_delivery_draft_v1";
+ const money=v=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(Number(v)||0);
+ const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ let items=[];try{const parsed=JSON.parse(localStorage.getItem(CART_KEY)||"[]");items=Array.isArray(parsed)?parsed.filter(x=>x&&x.cart_key&&x.product_slug):[]}catch(_){}
+ const summary=document.getElementById("orderSummary");
+ if(!items.length){summary.innerHTML='<p class="muted">Your cart is empty. <a href="/marketplace/">Return to the Marketplace</a> to add products.</p>';document.querySelector("#deliveryForm button").disabled=true;document.querySelector("#deliveryForm button").style.opacity=".5";return}
+ const count=items.reduce((n,x)=>n+(Number(x.quantity)||0),0),total=items.reduce((n,x)=>n+(Number(x.unit_price_ngn)||0)*(Number(x.quantity)||1),0);
+ summary.innerHTML=items.map(x=>'<div class="summary-line"><span>'+esc(x.product_title||"Product")+' × '+(Number(x.quantity)||1)+'</span><b>'+money((Number(x.unit_price_ngn)||0)*(Number(x.quantity)||1))+'</b></div>').join("")+'<div class="summary-total"><span>Subtotal</span><span>'+money(total)+'</span></div><p class="muted">'+count+' item(s) · Delivery not included</p>';
+ try{const saved=JSON.parse(localStorage.getItem(DETAILS_KEY)||"null");if(saved&&typeof saved==="object")Object.keys(saved).forEach(k=>{const el=document.getElementById(k);if(el)el.value=saved[k]})}catch(_){}
+ document.getElementById("deliveryForm").addEventListener("submit",e=>{
+  e.preventDefault();const data={};new FormData(e.currentTarget).forEach((v,k)=>data[k]=String(v).trim());
+  try{localStorage.setItem(DETAILS_KEY,JSON.stringify(data));const status=document.getElementById("status");status.style.display="block";status.textContent="Delivery details saved on this device. Your order has not been placed and no payment has been made.";status.scrollIntoView({behavior:"smooth",block:"nearest"})}
+  catch(_){alert("Could not save these details in this browser. Please check device storage and try again.")}
+ });
+})();
+</script>
+</body>
+</html>
