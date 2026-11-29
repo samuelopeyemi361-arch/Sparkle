@@ -223,7 +223,7 @@ module.exports = async function handler(req, res) {
     }
     try {
       const publicFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,supplier_price_rmb,exchange_rate_ngn_per_rmb,currency,status,updated_at,product_quality_notes,quality_checked";
-      const adminFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,supplier_price_rmb,exchange_rate_ngn_per_rmb,currency,status,updated_at,supplier_shop_name,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,supplier_quality_data,source,supplier_url";
+      const adminFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,supplier_price_rmb,exchange_rate_ngn_per_rmb,currency,status,updated_at,supplier_shop_name,supplier_offer_id,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,supplier_quality_data,source,supplier_url";
       const fields = adminView ? adminFields : publicFields;
       const statusFilter = adminView ? "" : "&status=eq.published";
       if (!slug) {
@@ -364,6 +364,10 @@ module.exports = async function handler(req, res) {
       if (!existing || !existing.length) return res.status(404).json({ error: "Product not found." });
 
       const update = { updated_at: new Date().toISOString() };
+      if (existing[0].source === "1688" && p.updates !== undefined && p.supplier_rechecked === true) {
+        update.source_checked_at = update.updated_at;
+        update.last_supplier_sync_at = update.updated_at;
+      }
       if (p.status !== undefined) {
         const status = String(p.status);
         if (!["draft", "published", "archived"].includes(status)) {
