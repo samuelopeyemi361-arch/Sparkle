@@ -44,6 +44,8 @@ function safeImage(value) {
     if (u.protocol !== "https:" || !trustedImageHost) return "";
     if (!/(?:alicdn|1688)\.com$/i.test(host)) return "";
     if (!/(?:\/img\/|\/ibank\/|\/image\/|\/pic\/|\.(?:jpe?g|png|webp)(?:$|\?))/i.test(u.pathname + u.search)) return "";
+    const fullSizePath = u.pathname.replace(/(\.(?:jpe?g|png|gif|webp))(?:[_~].*)?$/i, "$1");
+    u.pathname = fullSizePath;
     return u.href;
   } catch (_) { return ""; }
 }
@@ -349,20 +351,50 @@ function collectImages(roots, html, meta) {
   const add = value => {
     if (Array.isArray(value)) { value.forEach(add); return; }
     if (typeof value === "string") {
-      const url = safeImage(value);
+      let candidate = decodeHtml(value).trim()
+        .replace(/\\u002f/gi, "/")
+        .replace(/\\u003a/gi, ":")
+        .replace(/\\\//g, "/")
+        .replace(/^\\s*["']|["']\\s*$/g, "");
+      if (/^(?:img\\/ibank\\/|\\/img\\/ibank\\/)/i.test(candidate)) {
+        candidate = "https://cbu01.alicdn.com/" + candidate.replace(/^\\//, "");
+      }
+      const url = safeImage(candidate);
       if (url) images.push(url);
     } else if (value && typeof value === "object") {
       for (const [key, nested] of Object.entries(value)) {
-        if (/image|img|pic|photo|picture|url/i.test(key)) add(nested);
+        if (/image|img|pic|photo|picture|url|src/i.test(key)) add(nested);
       }
     }
   };
+
   add(meta["og:image"]);
+  add(meta["twitter:image"]);
+  add(meta["image"]);
   for (const root of roots) {
-    for (const value of valuesForKeys([root], ["images", "image", "offerPicUrl", "offerPicURL", "offerPicUrlList", "offerPics", "imageList", "productImages", "picUrl", "imageUrl", "mainImage", "gallery"])) add(value);
+    for (const value of valuesForKeys([root], [
+      "images", "image", "offerPicUrl", "offerPicURL", "offerPicUrlList",
+      "offerPics", "imageList", "productImages", "picUrl", "imageUrl",
+      "mainImage", "gallery", "skuImageMap", "skuImageUrl", "pic"
+    ])) add(value);
   }
-  const source = decodeHtml(html).replace(/\\\//g, "/").replace(/\\u0026/gi, "&");
-  const matches = source.match(/https?:\/\/[a-z0-9.-]*(?:alicdn\.com|1688\.com)\/[^"'<>\\\s]+/gi) || [];
+
+  const decoded = decodeHtml(html)
+    .replace(/\\u002f/gi, "/")
+    .replace(/\\u003a/gi, ":")
+    .replace(/\\\//g, "/")
+    .replace(/\\u0026/gi, "&");
+  const imageTags = decoded.match(/<img\\b[^>]*>/gi) || [];
+  for (const tag of imageTags) {
+    const attrs = tag.matchAll(/(?:src|srcset|data-src|data-lazy-src|data-original|data-ks-lazyload|data-zoom-image|data-img|data-img-src|data-big|data-url)\\s*=\\s*(["'])(.*?)\\1/gi);
+    for (const match of attrs) {
+      if (match[0].toLowerCase().includes("srcset")) {
+        match[2].split(",").forEach(part => add(part.trim().split(/\\s+/)[0]));
+      } else add(match[2]);
+    }
+  }
+
+  const matches = decoded.match(/(?:https?:)?\\/\\/[a-z0-9.-]*alicdn\\.com\\/[^"'<>\\s\\\\]+/gi) || [];
   matches.forEach(add);
   return [...new Set(images)].slice(0, 12);
 }
