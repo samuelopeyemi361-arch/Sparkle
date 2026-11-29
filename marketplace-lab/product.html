@@ -22,6 +22,46 @@
 .spec-value{flex:1;min-width:0;text-align:right;font-size:14px;font-weight:700;line-height:1.4;color:#111;word-break:break-word}
 #productSection,#variationsSection,#shippingSection,#specificationSection{scroll-margin-top:64px}
 @media(max-width:680px){.detail-sections{padding:12px 0 82px}.detail-section{margin:0 12px;padding:16px}.spec-row{gap:16px;padding:14px 0}.spec-label,.spec-value{font-size:14px}}
+
+/* Mobile-first freight estimator */
+.ship-estimator{background:#fff;border:1px solid #eef0f3;border-radius:16px;padding:18px 16px;margin:0;color:#1a202c}
+.ship-estimator h2{font-size:18px;font-weight:600;color:#1a202c;margin:0 0 18px}
+.freight-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 0 14px;padding-top:8px}
+.freight-option{position:relative;min-width:0;text-align:left;display:flex;flex-direction:column;gap:5px;border:1.5px solid #e2e8f0;border-radius:12px;padding:14px 12px;background:#fff;color:#141c2b;cursor:pointer}
+.freight-option.active{border:2px solid #141c2b;padding:13.5px 11.5px;background:#fff}
+.freight-option:focus-visible{outline:3px solid #93c5fd;outline-offset:2px}
+.freight-badge{position:absolute;top:-11px;right:10px;background:#141c2b;color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:999px;white-space:nowrap}
+.freight-mode{font-size:14px;font-weight:700;color:#4a5568}
+.freight-price{font-size:18px;font-weight:800;color:#141c2b;white-space:nowrap}
+.freight-price small{font-size:14px;font-weight:400;color:#718096}
+.freight-duration{font-size:13px;color:#64748b}
+.volume-meta{font-size:13px;color:#64748b;line-height:1.5;margin-bottom:18px}
+.transit-timeline{position:relative;display:grid;gap:0}
+.transit-leg{position:relative;display:grid;grid-template-columns:22px minmax(0,1fr);column-gap:10px;min-height:82px}
+.transit-leg:first-child:after{content:"";position:absolute;left:7px;top:17px;bottom:0;border-left:1.5px dashed #cbd5e1}
+.timeline-mark{z-index:1;width:16px;height:16px;border:3.5px solid #141c2b;border-radius:50%;background:#fff;margin-top:2px}
+.local-mark{border-color:#e07a2e}
+.transit-copy{min-width:0;padding-bottom:18px}
+.route-title{font-size:15px;font-weight:700;line-height:1.4;color:#141c2b;overflow-wrap:anywhere}
+.route-sub{font-size:13px;color:#64748b;margin-top:3px}
+.route-local{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.jumia-pill{display:inline-flex;background:#fdf0e6;color:#d97724;font-size:12px;font-weight:700;padding:2px 8px;border-radius:6px;white-space:nowrap}
+.pickup-fee-row{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-top:6px}
+.pickup-info{min-width:0;flex:1}
+.pickup-address{font-size:13px;color:#4a5568;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.pickup-actions{display:flex;align-items:center;gap:14px;margin-top:5px}
+.pickup-actions button,.pickup-actions a{padding:0;border:0;background:none;font-size:13px;font-weight:700;text-decoration:none;white-space:nowrap;cursor:pointer}
+.pickup-actions button{color:#e07a2e}.pickup-actions a{color:#2563eb}
+.local-fee{flex:0 0 auto;text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.local-fee strong{font-size:16px;font-weight:800;color:#141c2b}
+.local-fee b{font-size:12px;font-weight:700;color:#16a34a}
+.local-fee span{font-size:13px;color:#64748b}
+.arrival-banner{display:flex;align-items:center;gap:12px;margin-top:16px;padding:12px 14px;background:#f8fafc;border:1px solid #eef2f6;border-radius:12px}
+.arrival-icon{font-size:24px;line-height:1;color:#334155}
+.arrival-banner small{display:block;font-size:13px;color:#64748b;line-height:1.4}
+.arrival-banner strong{display:block;font-size:16px;font-weight:800;color:#141c2b;margin-top:2px}
+.shipping-disclaimer{font-size:10px;line-height:1.45;color:#94a3b8;margin:9px 1px 0}
+@media(max-width:390px){.ship-estimator{padding:16px 12px}.freight-option{padding:13px 9px}.freight-option.active{padding:12.5px 8.5px}.freight-price{font-size:16px}.pickup-fee-row{gap:7px}.local-fee strong{font-size:15px}.pickup-actions{gap:10px}}
 </style></head><body><header>TheSparkle <small>MARKETPLACE</small></header><nav class="spec-tabs" aria-label="Product sections"><button type="button" class="spec-tab" data-tab-target="productSection">Product</button><button type="button" class="spec-tab" data-tab-target="variationsSection">Variations</button><button type="button" class="spec-tab" data-tab-target="shippingSection">Shipping</button><button type="button" class="spec-tab active" data-tab-target="specificationSection" aria-current="page">Specification</button></nav><main><div class="crumb">Marketplace / Product</div><div id="app" class="state">Loading product…</div></main>
 <script>
 (async function(){
@@ -93,13 +133,70 @@
     const extraSpecRows=specRows.slice(10);
     const specs='<div class="spec-list">'+(specRows.length?renderSpecRows(visibleSpecRows):'<div class="spec-row"><div class="spec-label">Description</div><div class="spec-value">'+esc(descriptionText||"No product description available yet.")+'</div></div>')+'</div>'+(extraSpecRows.length?'<div class="spec-list spec-extra" id="extraSpecifications" hidden>'+renderSpecRows(extraSpecRows)+'</div><button type="button" class="spec-view-more" id="specViewMore" aria-expanded="false">View more</button>':'');
     const visualCount="";
-    root.innerHTML=visual+'<section class="details" id="productSection"><div class="product-topline"><span class="product-tag">'+esc(p.category||"Marketplace product")+'</span>'+visualCount+'</div><h1>'+esc(p.title)+'</h1><div class="price">'+money(Number(p.product_price_ngn))+'</div><div class="muted">Product price · shipping and delivery are calculated separately</div>'+quality+'<div class="variant-panel" id="variationsSection" style="margin-top:20px">'+variantMarkup+'</div><button class="share" id="share">Share product</button><div class="shareurl">'+esc(location.href)+'</div></section><div class="detail-sections"><section class="detail-section" id="shippingSection"><h2>Shipping to Nigeria</h2><div class="delivery-card"><div class="delivery-icon">⌖</div><div><b>Delivery across Nigeria</b><p>Shipping cost and estimated arrival will be confirmed using the packed product details and current freight quote before checkout. No unverified delivery fee or arrival date is displayed.</p></div></div></section><section class="detail-section" id="specificationSection"><h2>Specifications:</h2>'+specs+'</section><section class="detail-section"><h2>Customer reviews</h2><div class="review-empty">Reviews will appear here when verified customer-review data is available. No ratings or reviews are fabricated.</div></section><section class="detail-section" id="relatedSection"><h2>Similar products</h2><div id="relatedProducts" class="related-grid"><div class="muted">Loading related products…</div></div></section></div><div class="sticky-select"><div><strong id="stickyPrice">'+money(Number(p.product_price_ngn))+'</strong><small id="stickySelection">Select options to continue</small></div><button type="button" id="stickyChoose">Choose options</button></div>';
+    root.innerHTML=visual+'<section class="details" id="productSection"><div class="product-topline"><span class="product-tag">'+esc(p.category||"Marketplace product")+'</span>'+visualCount+'</div><h1>'+esc(p.title)+'</h1><div class="price">'+money(Number(p.product_price_ngn))+'</div><div class="muted">Product price · shipping and delivery are calculated separately</div>'+quality+'<div class="variant-panel" id="variationsSection" style="margin-top:20px">'+variantMarkup+'</div><button class="share" id="share">Share product</button><div class="shareurl">'+esc(location.href)+'</div></section><div class="detail-sections"><section class="detail-section" id="shippingSection"><div class="ship-estimator">
+  <h2>Shipping to Nigeria</h2>
+  <div class="freight-grid" role="group" aria-label="Choose freight method">
+    <button type="button" class="freight-option active" data-freight="sea" aria-pressed="true">
+      <span class="freight-badge">Cheapest</span><span class="freight-mode">🚢 <b>Sea</b></span>
+      <span class="freight-price"><small>from</small> ₦3,431</span><span class="freight-duration">70–90 days</span>
+    </button>
+    <button type="button" class="freight-option" data-freight="air" aria-pressed="false">
+      <span class="freight-badge">Fastest</span><span class="freight-mode">✈️ <b>Air</b></span>
+      <span class="freight-price"><small>from</small> ₦16,101</span><span class="freight-duration">15–25 days</span>
+    </button>
+  </div>
+  <div class="volume-meta">Volume 0.0059–0.0064 m³ · ₦585,750/m³ · For 1 pc</div>
+  <div class="transit-timeline">
+    <div class="transit-leg">
+      <div class="timeline-mark sea-mark"></div>
+      <div class="transit-copy"><div class="route-title">China → Gsubz warehouse, Lagos</div><div class="route-sub" id="internationalTransit">By sea · 70–90 days</div></div>
+    </div>
+    <div class="transit-leg local-leg">
+      <div class="timeline-mark local-mark"></div>
+      <div class="transit-copy">
+        <div class="route-title route-local">Lagos → Adofure, Ondo <span class="jumia-pill">via Jumia</span></div>
+        <div class="pickup-fee-row">
+          <div class="pickup-info"><div class="pickup-address" id="pickupAddress">Aonl Akinduko oil Filling Station, Oke-Ar...</div><div class="pickup-actions"><button type="button" id="changeStation">Change station</button><a id="stationDirections" href="https://www.google.com/maps/search/?api=1&query=Aonl%20Akinduko%20oil%20Filling%20Station%2C%20Adofure%2C%20Ondo%2C%20Nigeria" target="_blank" rel="noopener">Directions</a></div></div>
+          <div class="local-fee"><strong>₦2,300</strong><b>For up to 4 pcs</b><span>4–9 days</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="arrival-banner"><span class="arrival-icon" aria-hidden="true">▦</span><div><small>Estimated arrival at your pickup station</small><strong id="arrivalRange">11 Feb – 8 Mar</strong></div></div>
+  <p class="shipping-disclaimer">Illustrative rates and transit estimates. Final shipping cost and dates depend on confirmed packed weight/volume, freight quote and destination.</p>
+</div></section><section class="detail-section" id="specificationSection"><h2>Specifications:</h2>'+specs+'</section><section class="detail-section"><h2>Customer reviews</h2><div class="review-empty">Reviews will appear here when verified customer-review data is available. No ratings or reviews are fabricated.</div></section><section class="detail-section" id="relatedSection"><h2>Similar products</h2><div id="relatedProducts" class="related-grid"><div class="muted">Loading related products…</div></div></section></div><div class="sticky-select"><div><strong id="stickyPrice">'+money(Number(p.product_price_ngn))+'</strong><small id="stickySelection">Select options to continue</small></div><button type="button" id="stickyChoose">Choose options</button></div>';
     const sectionTabs=[...document.querySelectorAll("[data-tab-target]")];
     sectionTabs.forEach(tab=>tab.addEventListener("click",()=>{
       const target=document.getElementById(tab.dataset.tabTarget);
       if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
       sectionTabs.forEach(item=>{const active=item===tab;item.classList.toggle("active",active);if(active)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current")});
     }));
+    const freightButtons=[...document.querySelectorAll("[data-freight]")];
+    const transitNode=document.getElementById("internationalTransit");
+    const arrivalNode=document.getElementById("arrivalRange");
+    function addDays(date,days){const d=new Date(date);d.setDate(d.getDate()+days);return d}
+    function shortDate(date){return date.toLocaleDateString("en-GB",{day:"numeric",month:"short"})}
+    function updateFreight(mode){
+      const air=mode==="air";
+      freightButtons.forEach(button=>{const active=button.dataset.freight===mode;button.classList.toggle("active",active);button.setAttribute("aria-pressed",String(active))});
+      const low=air?15:70,high=air?25:90;
+      transitNode.textContent=(air?"By air":"By sea")+" · "+low+"–"+high+" days";
+      const today=new Date();today.setHours(0,0,0,0);
+      const first=addDays(today,low+4),last=addDays(today,high+9);
+      arrivalNode.textContent=shortDate(first)+" – "+shortDate(last);
+    }
+    freightButtons.forEach(button=>button.addEventListener("click",()=>updateFreight(button.dataset.freight)));
+    updateFreight("sea");
+    const changeStation=document.getElementById("changeStation");
+    if(changeStation)changeStation.addEventListener("click",()=>{
+      const current=document.getElementById("pickupAddress").textContent;
+      const next=prompt("Enter your preferred Jumia pickup station in Ondo:",current);
+      if(next&&next.trim()){
+        const address=next.trim();
+        document.getElementById("pickupAddress").textContent=address.length>38?address.slice(0,35)+"...":address;
+        document.getElementById("stationDirections").href="https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(address+", Ondo, Nigeria");
+      }
+    });
     const viewMore=document.getElementById("specViewMore");
     if(viewMore){
       viewMore.addEventListener("click",()=>{
