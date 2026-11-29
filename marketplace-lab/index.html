@@ -91,7 +91,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     <div class="status" id="importLogisticsStatus">A weight shown on a 1688 page is not treated as confirmed. The supplier must confirm the packed weight before publication.</div>
     <div class="pricebox"><div class="hint">Estimated product price only · freight not included</div><strong id="linkImportNairaPrice">₦ —</strong><div class="hint" id="linkImportRateNote">Admin exchange rate is used for the Naira calculation.</div></div>
     <div class="actions" style="margin-top:12px">
-     <button class="primary" id="save1688Draft" type="button" disabled style="width:auto;flex:1">Save product as draft</button>
+     <button class="primary" id="save1688Draft" type="button" disabled style="width:auto;flex:1">Publish product now</button>
      <button class="secondary" id="closeImportDetail" type="button">Close</button>
     </div>
     <p class="notice">Only verified product details should be published. This product will remain a draft until you approve it.</p>
@@ -130,11 +130,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   </div>
  </div>
 
-  <section class="panel" id="adminProducts" style="margin-top:18px">
-   <div class="topline"><h2>Imported products & approval</h2><span class="count" id="adminProductCount">Loading…</span></div>
-   <div id="adminProductGrid" class="draftlist"><div class="empty">Loading Marketplace drafts…</div></div>
-   <p class="notice">New 1688 imports are saved as drafts. Publish only after checking the supplier listing, price, variants and shipping restrictions.</p>
-  </section>
+
   <section class="panel" id="liveCatalogue">
    <div class="topline"><h2>Published customer catalogue</h2><span class="count" id="catalogueCount">Loading…</span></div>
    <div id="catalogueGrid" class="draftlist"><div class="empty">Checking published marketplace products…</div></div>
@@ -332,7 +328,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     ...selected1688,title,description:$("importDescription").value.trim(),supplier_url:selected1688.supplier_url,
     supplier_offer_id:selected1688.offerId,source:"1688",supplier_shop_name:$("importShopName").value.trim(),
     supplier_quality_data:selected1688.supplier_quality_data||{},
-    supplier_price_rmb:supplierPrice,exchange_rate_ngn_per_rmb:rate,status:"draft",
+    supplier_price_rmb:supplierPrice,exchange_rate_ngn_per_rmb:rate,status:"published",
     category:$("importCategory").value,variants,minimum_order_quantity:nullableNumber("importMOQ"),
     image_url:imageUrl,gallery_urls:[...new Set([...(selected1688.gallery_urls||[]),...manualGalleryUrls].filter(url=>url&&url!==imageUrl))].slice(0,11),
     package_weight_kg:weight,package_length_cm:nullableNumber("importLength"),
@@ -344,12 +340,12 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    };
    const response=await fetch("/api/marketplace/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
    const payload=await response.json();
-   if(!response.ok)throw new Error(payload.error||"Product draft could not be saved.");
-   $("importDetail").insertAdjacentHTML("beforeend",'<div class="status ok">Saved as draft. '+Number(payload.images_saved_to_storage||0)+' product photo(s) copied into Marketplace storage. It is not published yet.</div>');
-   setImportStatus("Product saved as a draft. It will not appear to customers until you publish it.","ok");
-   await loadAdminProducts();await loadCatalogue();
+   if(!response.ok)throw new Error(payload.error||"Product could not be published.");
+   $("importDetail").insertAdjacentHTML("beforeend",'<div class="status ok">Published successfully. '+Number(payload.images_saved_to_storage||0)+' product photo(s) copied into Marketplace storage.</div>');
+   setImportStatus("Product published and visible in the Marketplace catalogue.","ok");
+   await loadCatalogue();
   }catch(error){setImportStatus(error.message,"error");alert(error.message)}
-  finally{button.textContent="Save product as draft";updateLinkImportPrice()}
+  finally{button.textContent="Publish product now";updateLinkImportPrice()}
  }
 
  function updateManualPrice(){
@@ -412,7 +408,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    if(!response.ok)throw new Error(result.error||"Product could not be published.");
    status.className="status ok";
    status.innerHTML='Published successfully. <a href="'+esc(result.share_path)+'" target="_blank" rel="noopener">Open product page</a>';
-   form.reset();updateManualPrice();await loadAdminProducts();await loadCatalogue();
+   form.reset();updateManualPrice();await loadCatalogue();
   }catch(error){status.className="status error";status.textContent=error.message;alert(error.message)}
   finally{button.disabled=false;button.textContent="Upload & publish product";}
  }
@@ -439,28 +435,6 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   }catch(error){$("rateStatus").textContent=error.message}
   finally{$("saveRate").disabled=false}
  }
- async function loadAdminProducts(){
-  const root=$("adminProductGrid"),count=$("adminProductCount");
-  try{
-   const response=await fetch("/api/marketplace/product?admin=1");
-   const data=await response.json();
-   if(!response.ok)throw new Error(data.error||"Admin catalogue unavailable.");
-   const products=Array.isArray(data.products)?data.products:[];
-   count.textContent=products.length+" products";
-   if(!products.length){root.innerHTML='<div class="empty">No products have been uploaded yet. Use Manual 1688 product upload to publish a verified product.</div>';return}
-   root.innerHTML=products.map(p=>'<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"1688 product")+' · '+money(Number(p.product_price_ngn)||0)+' · '+esc(p.status||"draft")+' · '+(p.package_weight_confirmed?"Weight confirmed":"Weight pending")+' · '+(p.quality_checked?"Quality checked":"Quality pending")+'</small></div><div class="actions"><a class="secondary" href="/marketplace-lab/product.html?slug='+encodeURIComponent(p.slug)+'&preview=1" target="_blank" rel="noopener">Preview product</a>'+(p.status==="published"?'<button class="secondary danger" data-status-slug="'+esc(p.slug)+'" data-status="draft">Unpublish</button>':'<button class="secondary" data-status-slug="'+esc(p.slug)+'" data-status="published">Publish</button>')+'</div></div>').join("");
-   root.querySelectorAll("[data-status-slug]").forEach(button=>button.addEventListener("click",()=>setProductStatus(button.dataset.statusSlug,button.dataset.status)));
-  }catch(error){count.textContent="Unavailable";root.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
- }
- async function setProductStatus(slug,status){
-  if(status==="published"&&!confirm("Publish this 1688 product? The system will reject publication unless the packed weight has been confirmed directly with the supplier and the product quality check has been recorded in English."))return;
-  if(status==="draft"&&!confirm("Remove this product from the published customer catalogue?"))return;
-  try{
-   const response=await fetch("/api/marketplace/product",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({slug,status})});
-   const payload=await response.json();if(!response.ok)throw new Error(payload.error||"Product status could not be changed.");
-   await loadAdminProducts();await loadCatalogue();
-  }catch(error){alert(error.message)}
- }
  $("save1688Draft").addEventListener("click",save1688Draft);
  $("closeImportDetail").addEventListener("click",()=>{$("importDetailPanel").hidden=true;selected1688=null});
  $("saveRate").addEventListener("click",saveRate);
@@ -468,7 +442,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  $("manualRateDisplay").value=savedRate?"₦"+savedRate+" per RMB":"Not set";
  $("manualRmb").addEventListener("input",updateManualPrice);
  $("manualPublishForm").addEventListener("submit",publishManualProduct);
- loadRate();loadCatalogue();loadAdminProducts();
+ loadRate();loadCatalogue();
 })();
 </script>
 </body>
