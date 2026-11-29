@@ -117,7 +117,7 @@ main{max-width:1200px;margin:auto}.search-area{display:flex;gap:8px;padding:23px
 <div class="floating"><button class="float-btn" id="topBtn" aria-label="Back to top">⌃</button><button class="float-btn" id="chatBtn" aria-label="Customer support">●</button></div>
 <nav class="bottom-nav" aria-label="Main navigation">
 <button class="nav-item active" data-nav="Home"><span class="nav-icon">⌂</span><span>Home</span></button>
-<button class="nav-item" data-nav="Cart"><span class="nav-icon">🛒</span><span class="cart-count">1</span><span>Cart</span></button>
+<button class="nav-item" data-nav="Cart"><span class="nav-icon">🛒</span><span class="cart-count" id="marketplaceHomeCartCount">0</span><span>Cart</span></button>
 <button class="nav-item" data-nav="Orders"><span class="nav-icon">▣</span><span>Orders</span></button>
 <button class="nav-item" data-nav="Wishlist"><span class="nav-icon">♥</span><span>Wishlist</span></button>
 <button class="nav-item" data-nav="Profile"><span class="nav-icon">◉</span><span>Profile</span></button>
@@ -218,7 +218,21 @@ $("chatBtn").addEventListener("click",()=>toast("Customer support contact will b
 $("menuBtn").addEventListener("click",()=>toast("Marketplace menu"));
 $("imageSearch").addEventListener("click",()=>$("imageFile").click());
 $("imageFile").addEventListener("change",e=>{if(e.target.files&&e.target.files[0])toast("Image selected. Image-based product search is not connected yet.")});
-document.querySelectorAll("[data-nav]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-nav]").forEach(n=>n.classList.toggle("active",n===b));if(b.dataset.nav!=="Home")toast(b.dataset.nav+" will be connected to the customer account flow.");else window.scrollTo({top:0,behavior:"smooth"})}));
+function updateHomeCartCount(){
+try{
+const saved=JSON.parse(localStorage.getItem("thesparkle_marketplace_cart_v1")||"[]");
+const count=Array.isArray(saved)?saved.reduce((sum,item)=>sum+(Number(item&&item.quantity)||0),0):0;
+const badge=$("marketplaceHomeCartCount");if(badge)badge.textContent=String(count);
+}catch(_){const badge=$("marketplaceHomeCartCount");if(badge)badge.textContent="0"}
+}
+document.querySelectorAll("[data-nav]").forEach(b=>b.addEventListener("click",()=>{
+if(b.dataset.nav==="Cart"){window.location.href="/marketplace/cart.html";return}
+document.querySelectorAll("[data-nav]").forEach(n=>n.classList.toggle("active",n===b));
+if(b.dataset.nav!=="Home")toast(b.dataset.nav+" will be connected to the customer account flow.");
+else window.scrollTo({top:0,behavior:"smooth"});
+}));
+updateHomeCartCount();
+window.addEventListener("storage",updateHomeCartCount);
 async function load(){
 try{
 const [catRes,prodRes]=await Promise.all([fetch("/api/marketplace/categories"),fetch("/api/marketplace/product")]);
