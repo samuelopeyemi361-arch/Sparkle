@@ -33,10 +33,11 @@ function publicationBlockers(product) {
     }
   }
   if (!(Number(product.package_weight_kg) > 0) || product.package_weight_confirmed !== true ||
-      String(product.package_weight_confirmation_note || "").trim().length < 8) {
+      (product.source !== "manual" && String(product.package_weight_confirmation_note || "").trim().length < 8)) {
     errors.push("Packed weight must be entered and personally confirmed with the 1688 supplier, with a confirmation note.");
   }
-  if (product.quality_checked !== true || String(product.product_quality_notes || "").trim().length < 12) {
+  if (product.quality_checked !== true ||
+      (product.source !== "manual" && String(product.product_quality_notes || "").trim().length < 12)) {
     errors.push("Product quality must be checked and recorded in English before publishing.");
   }
   if (hasChinese(product.title) || hasChinese(product.description) ||
