@@ -303,7 +303,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    if(selected1688.package_length_cm==null&&selected1688.package_width_cm==null&&selected1688.package_height_cm==null)$("importLogisticsStatus").textContent+=" Packed dimensions were not provided either.";
    updateLinkImportPrice();
    $("importDetailPanel").scrollIntoView({behavior:"smooth",block:"start"});
-   setImportStatus("Product information read directly from the 1688 link. Check the photos and correct any missing details before saving.","ok");
+   setImportStatus(ex.english_fields_missing?.length ? "1688 product data and photos were extracted. Some Chinese text could not be translated, so those fields were left blank: "+ex.english_fields_missing.join(", ")+". Enter those details in English before saving." : "Product information read from the 1688 link. Check the photos and correct any missing details before saving.","ok");
   }catch(error){
    const offerMatch=url.match(/(?:offer|product)\/(\d+)(?:\.html)?/i);
    selected1688={offerId:offerMatch?offerMatch[1]:"",title:"",supplier_url:url,supplier_price_rmb:null,image_url:"",gallery_urls:[],description:"",variants:[],moq:"",supplier_shop_name:"",supplier_quality_data:{},package_weight_kg:null,package_length_cm:null,package_width_cm:null,package_height_cm:null,package_weight_source:"manual"};
