@@ -77,7 +77,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
       </select>
      </div>
      <div class="full"><label for="importShopName">1688 shop / supplier</label><input id="importShopName" placeholder="Filled when available"></div>
-     <div><label for="importSupplierPrice">Supplier price (RMB ¥)</label><input id="importSupplierPrice" type="number" min="0" step="0.01" placeholder="Enter if not returned"></div>
+     <div><label for="importSupplierPrice">Reference supplier price (RMB ¥) *</label><p class="hint">Each colour/size row below controls its own customer price. This reference price is only a fallback.</p><input id="importSupplierPrice" type="number" min="0" step="0.01" placeholder="Enter if not returned"></div>
      <div><label for="importMOQ">Minimum order quantity</label><input id="importMOQ" type="number" min="1" step="1" placeholder="Not provided"></div>
      <div class="full"><label for="importMainImageUrl">Main product photo URL</label><input id="importMainImageUrl" type="url" placeholder="Automatically filled from 1688 when available"><div id="importPhotoPreview" class="detailphotos" aria-live="polite"></div></div><div class="full"><label for="importGalleryImageUrls">Additional product photo URLs (one per line)</label><textarea id="importGalleryImageUrls" placeholder="Paste extra 1688 photo links here, one URL per line"></textarea><p class="hint">Photos are loaded through the Marketplace preview to avoid broken thumbnails from 1688 image hotlink protection.</p></div>
      <div class="full"><label>Colour / size / model combinations (English)</label><div id="importVariantBuilder" class="variant-builder"></div><textarea id="importVariants" hidden></textarea><p class="hint">Add each exact supplier option separately. Enter its own confirmed RMB price. Only add combinations the supplier actually sells.</p></div>
@@ -91,7 +91,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
      <div class="full"><label class="checkline"><input id="importQualityChecked" type="checkbox"> I checked the product quality and the supplier's claims against the 1688 listing / supplier conversation.</label></div>
     </div>
     <div class="status" id="importLogisticsStatus">A weight shown on a 1688 page is not treated as confirmed. The supplier must confirm the packed weight before publication.</div>
-    <div class="pricebox"><div class="hint">Estimated product price only · freight not included</div><strong id="linkImportNairaPrice">₦ —</strong><div class="hint" id="linkImportRateNote">Admin exchange rate is used for the Naira calculation.</div></div>
+    <div class="pricebox"><div class="hint">Reference price estimate only · variant prices control customer pricing · freight not included</div><strong id="linkImportNairaPrice">₦ —</strong><div class="hint" id="linkImportRateNote">Admin exchange rate is used for the Naira calculation.</div></div>
     <div class="actions" style="margin-top:12px">
      <button class="primary" id="save1688Draft" type="button" disabled style="width:auto;flex:1">Publish product now</button>
      <button class="secondary" id="closeImportDetail" type="button">Close</button>
@@ -107,7 +107,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
       <div class="full"><label for="manualDescription">Product description and specifications</label><textarea id="manualDescription" placeholder="Only include details verified from the supplier"></textarea></div>
       <div><label for="manualCategory">Category *</label><select id="manualCategory" required><option value="">Choose category</option><option>Gadgets & electronics</option><option>Home appliances</option><option>Kitchen & dining</option><option>Toys & kids</option><option>Phone accessories</option><option>Fashion</option><option>Beauty & personal care</option><option>Baby & kids</option><option>Automotive</option><option>Sports & outdoors</option><option>Tools & hardware</option><option>Office supplies</option><option>Home essentials</option><option>Other</option></select></div>
       <div class="full"><label>Available colour / size / model combinations</label><div id="manualVariantBuilder" class="variant-builder"></div><textarea id="manualVariants" hidden></textarea><p class="hint">Add every supplier-confirmed combination. Each row has its own RMB price and stock.</p></div>
-      <div><label for="manualRmb">Supplier price (RMB ¥) *</label><input id="manualRmb" type="number" min="0.01" step="0.01" required placeholder="0.00"></div>
+      <div><label for="manualRmb">Reference supplier price (RMB ¥) *</label><p class="hint">Customer prices come from each exact colour/size row above, not this reference amount.</p><input id="manualRmb" type="number" min="0.01" step="0.01" required placeholder="0.00"></div>
       <div><label>Current admin exchange rate</label><input id="manualRateDisplay" type="text" readonly placeholder="Set the rate above"></div>
       <div><label for="manualMoq">Minimum order quantity</label><input id="manualMoq" type="number" min="1" step="1" placeholder="Supplier MOQ"></div>
       <div><label for="manualWeight">Packed weight (kg) *</label><input id="manualWeight" type="number" min="0.001" step="0.001" required placeholder="Supplier-confirmed weight"></div>
@@ -116,7 +116,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
       <div class="full"><label for="manualPhotos">Product photos * (up to 12)</label><input id="manualPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple required><p class="hint">JPEG, PNG or WebP. Maximum 5 MB per photo. Choose photos from your iPhone gallery or Files.</p></div>
       <div class="full"><label for="manualVideos">Product videos (up to 3)</label><input id="manualVideos" type="file" accept="video/mp4,video/webm,video/quicktime" multiple><p class="hint">MP4, WebM or MOV. Maximum 25 MB per video.</p></div>
      </div>
-     <div class="pricebox"><div class="hint">Product price estimate · freight not included</div><strong id="manualNairaPrice">₦ —</strong><div class="hint" id="manualRateNote">The saved admin exchange rate will be applied.</div></div>
+     <div class="pricebox"><div class="hint">Reference estimate only · customer price follows each variant · freight not included</div><strong id="manualNairaPrice">₦ —</strong><div class="hint" id="manualRateNote">The saved admin exchange rate will be applied.</div></div>
      <div class="status" id="manualUploadStatus">Complete the supplier details and upload your media. Submitting publishes the product immediately if all checks pass.</div>
      <div class="actions" style="margin-top:14px"><button class="primary" type="submit" id="manualPublishButton" style="width:auto;flex:1">Upload & publish product</button><button class="secondary" type="reset">Clear form</button></div>
     </form>
@@ -138,7 +138,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
      <div class="full" id="editSupplierUrlWrap" hidden><label>Original 1688 supplier listing</label><a id="editSupplierUrl" class="secondary" href="#" target="_blank" rel="noopener">Open supplier listing</a></div>
      <div class="full"><label for="editProductDescription">Description and specifications</label><textarea id="editProductDescription" maxlength="20000"></textarea></div>
      <div class="full"><label>Colour / size / model combinations</label><div id="editVariantBuilder" class="variant-builder"></div><textarea id="editProductVariants" hidden></textarea><p class="hint">Each combination needs its own confirmed supplier price in RMB. Do not combine different sizes into one price.</p></div>
-     <div><label for="editProductRmb">Base supplier price (RMB ¥) *</label><input id="editProductRmb" type="number" min="0.01" step="0.01" required></div>
+     <div><label for="editProductRmb">Reference supplier price (RMB ¥) *</label><p class="hint">Each saved colour/size row has its own customer price. This reference is used only when no priced variants exist.</p><input id="editProductRmb" type="number" min="0.01" step="0.01" required></div>
      <div><label for="editProductRate">Saved exchange rate (₦ per RMB) *</label><input id="editProductRate" type="number" min="0.0001" step="0.0001" required></div>
      <div><label for="editProductMoq">Minimum order quantity</label><input id="editProductMoq" type="number" min="1" step="1"></div>
      <div><label for="editProductWeight">Packed weight (kg) *</label><input id="editProductWeight" type="number" min="0.001" step="0.001" required></div>
@@ -168,6 +168,19 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
 (function(){
  const $=id=>document.getElementById(id);
  const money=n=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(n);
+
+ function productPriceLabel(product){
+  const rate=Number(product&&product.exchange_rate_ngn_per_rmb);
+  const prices=(Array.isArray(product&&product.variants)?product.variants:[])
+   .filter(variant=>variant&&(variant.stock==null||Number(variant.stock)>0))
+   .map(variant=>Number(variant.price_rmb??variant.priceRmb??variant.price??0))
+   .filter(price=>Number.isFinite(price)&&price>0&&rate>0)
+   .map(price=>Math.round(price*rate*100)/100);
+  if(!prices.length)return money(Number(product&&product.product_price_ngn)||0);
+  const min=Math.min(...prices),max=Math.max(...prices);
+  return min===max?money(min):money(min)+" – "+money(max);
+ }
+
  function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
  let selected1688=null;
  let savedRate=null;
@@ -278,7 +291,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  function updateLinkImportPrice(){
   const r=Number($("importSupplierPrice").value),rate=Number($("importRate").value);
   $("linkImportNairaPrice").textContent=r>0&&rate>0?money(r*rate):"₦ —";
-  $("linkImportRateNote").textContent=r>0&&rate>0?"¥"+r+" × ₦"+rate+" per RMB. Freight and delivery are separate.":"Supplier price or approved exchange rate is still missing.";
+  $("linkImportRateNote").textContent=r>0&&rate>0?"Reference only: ¥"+r+" × ₦"+rate+". Customer price uses each variant's own RMB price.":"Reference price or approved exchange rate is still missing.";
   const ready=!!selected1688&&!!$("importTitle").value.trim()&&r>0&&!!$("importMainImageUrl").value.trim()&&rate>0&&!!$("importCategory").value;
   $("save1688Draft").disabled=!ready;
  }
@@ -428,7 +441,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  function updateManualPrice(){
   const r=Number($("manualRmb").value);
   $("manualNairaPrice").textContent=r>0&&savedRate?money(r*savedRate):"₦ —";
-  $("manualRateNote").textContent=savedRate?"¥"+(r>0?r:"—")+" × ₦"+savedRate+" per RMB. Freight and delivery are separate.":"Set and save the admin RMB-to-NGN exchange rate above first.";
+  $("manualRateNote").textContent=savedRate?"Reference only: ¥"+(r>0?r:"—")+" × ₦"+savedRate+". Customer price comes from each variant's own RMB price.":"Set and save the admin RMB-to-NGN exchange rate above first.";
  }
  async function uploadManualMedia(file,kind){
   const signResponse=await fetch("/api/marketplace/media-sign",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,type:file.type,size:file.size})});
@@ -519,7 +532,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    if(!products.length){root.innerHTML='<div class="empty">No published products yet. Upload a verified product to publish it immediately.</div>';return}
    root.innerHTML=products.map(p=>{
     const link="/marketplace-lab/product.html?slug="+encodeURIComponent(p.slug);
-    return '<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"Product")+' · '+money(Number(p.product_price_ngn)||0)+'</small></div><div class="catalogue-actions"><a class="secondary" href="'+link+'" target="_blank" rel="noopener">Open product</a><button class="secondary" data-share="'+esc(link)+'">Share link</button><button class="edit-product-button" data-edit="'+esc(p.slug)+'">Edit</button><button class="delete-product-button" data-delete="'+esc(p.slug)+'">Delete</button></div></div>';
+    return '<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"Product")+' · '+productPriceLabel(p)+'</small></div><div class="catalogue-actions"><a class="secondary" href="'+link+'" target="_blank" rel="noopener">Open product</a><button class="secondary" data-share="'+esc(link)+'">Share link</button><button class="edit-product-button" data-edit="'+esc(p.slug)+'">Edit</button><button class="delete-product-button" data-delete="'+esc(p.slug)+'">Delete</button></div></div>';
    }).join("");
    root.querySelectorAll("[data-share]").forEach(button=>button.onclick=async()=>{
     const url=new URL(button.dataset.share,location.origin).href;
