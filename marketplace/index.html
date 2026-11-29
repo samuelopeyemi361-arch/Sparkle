@@ -219,7 +219,7 @@ productCats.forEach(name=>{if(!categories.some(c=>String(c.name).toLowerCase()==
 renderCategories();renderProducts();
 }catch(e){categories=fallback.map(([name,slug,image])=>({name,slug,image_url:image}));products=[];renderCategories();renderProducts();toast("Showing Marketplace categories. Product catalogue is temporarily unavailable.");}
 }
-setSlide(0);setInterval(()=>setSlide((slide+1)%slides.length),6500);load();
+setSlide(0);setInterval(()=>setSlide((slide+1)%slides.length),6500);load();setInterval(load,15000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)load()});
 })();
 </script>
 </body></html>
