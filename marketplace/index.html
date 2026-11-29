@@ -18,6 +18,70 @@ main{max-width:1200px;margin:auto}.search-area{display:flex;gap:8px;padding:23px
 .toast{position:fixed;z-index:40;bottom:110px;left:50%;transform:translateX(-50%);background:#17243c;color:#fff;padding:11px 17px;border-radius:30px;font-size:12px;display:none;max-width:90%;text-align:center}
 @media(min-width:900px){.section{border-radius:18px;margin-top:18px}.benefits{border-radius:18px;margin-top:18px}.banner{height:250px}.category{flex-basis:160px}.category-photo{width:130px;height:130px}}
 @media(max-width:650px){body{padding-bottom:100px}.top{height:78px;padding:0 22px}.brand{font-size:28px}.search-area{padding:23px 22px 17px;gap:7px}.search-box{height:84px;border-radius:14px;padding:0 15px}.search-box input{font-size:16px}.search-symbol{font-size:28px;margin-right:14px}.search-btn,.image-btn{height:84px;border-radius:13px}.search-btn{width:112px}.image-btn{width:102px}.banner-wrap{padding:0 21px 17px}.banner{height:100px;border-radius:0 0 18px 18px;padding:13px 24px}.banner h1{font-size:17px;margin:4px 0}.banner p{font-size:9px;max-width:250px}.banner-kicker{font-size:7px}.banner-dots{bottom:9px;gap:8px}.dot{width:8px;height:8px}.section{padding:27px 22px 27px;margin-top:15px}.section-head{margin-bottom:20px}.section-head h2{font-size:25px}.view-all{font-size:13px;padding:10px 19px}.category-rail{gap:21px;margin-right:-22px;padding-right:22px}.category{flex-basis:150px}.category-photo{width:124px;height:124px;margin-bottom:10px}.category-name{font-size:16px}.rail-progress{margin-top:18px}.benefits{padding:24px 0 24px 0;margin-top:15px;gap:15px}.benefit{flex-basis:400px;min-width:0;padding:14px 17px;border-radius:23px}.benefit-icon{width:60px;height:60px}.benefit strong{font-size:18px}.benefit small{font-size:14px}.products{padding:27px 22px}.product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.product-card{border-radius:17px}.product-info{padding:11px}.product-info h3{font-size:12px}.price{font-size:15px}.floating{right:31px;bottom:125px}.float-btn{width:72px;height:72px;font-size:28px}.bottom-nav{left:3.5%;right:3.5%;bottom:14px;min-height:85px;padding:7px 8px}.nav-item{font-size:12px}.nav-item .nav-icon{font-size:27px}.nav-item.active{min-height:70px}.nav-item.active .nav-icon{font-size:31px}}
+
+/* Compact, balanced sizing pass */
+@media(max-width:650px){
+  body{padding-bottom:84px}
+  .top{height:60px;padding:0 15px}
+  .menu,.refresh{font-size:23px;padding:3px}
+  .brand{font-size:21px;gap:7px}
+  .brand-mark{width:31px;height:31px;font-size:17px;border-width:2px}
+  .brand small{font-size:8px;letter-spacing:1.5px}
+  .search-area{padding:13px 14px 12px;gap:6px}
+  .search-box{height:52px;padding:0 11px;border-radius:11px}
+  .search-box input{font-size:13px}
+  .search-symbol{font-size:22px;margin-right:8px}
+  .search-btn,.image-btn{height:52px;border-radius:10px}
+  .search-btn{width:68px;font-size:12px}
+  .image-btn{width:58px;font-size:17px}
+  .image-btn small{font-size:9px}
+  .banner-wrap{padding:0 14px 12px}
+  .banner{height:116px;border-radius:13px;padding:13px 17px}
+  .banner h1{font-size:18px;margin:5px 0}
+  .banner p{font-size:10px;line-height:1.35;max-width:225px}
+  .banner-kicker{font-size:7px;letter-spacing:1.3px}
+  .banner-dots{bottom:8px;gap:6px}
+  .dot{width:7px;height:7px}
+  .section{padding:18px 14px 19px;margin-top:11px}
+  .section-head{margin-bottom:13px}
+  .section-head h2{font-size:19px;letter-spacing:-.35px}
+  .view-all{font-size:11px;padding:7px 12px}
+  .category-rail{gap:12px;margin-right:-14px;padding-right:14px}
+  .category{flex-basis:104px}
+  .category-photo{width:78px;height:78px;margin-bottom:7px;border-width:1.5px}
+  .category-name{font-size:12px;line-height:1.25}
+  .rail-progress{height:4px;width:68px;margin-top:12px}
+  .benefits{padding:13px 0;margin-top:11px;gap:9px}
+  .benefit{flex-basis:245px;padding:9px 11px;border-width:1px;border-radius:15px;gap:10px}
+  .benefit-icon{width:42px;height:42px;border-radius:12px;font-size:19px}
+  .benefit strong{font-size:13px;line-height:1.2}
+  .benefit small{font-size:10px;margin-top:3px}
+  .products{padding:18px 14px}
+  .product-grid{gap:9px}
+  .product-card{border-radius:12px}
+  .product-image{aspect-ratio:1/1}
+  .product-info{padding:9px}
+  .product-info small{font-size:9px}
+  .product-info h3{font-size:11px;min-height:29px;margin:4px 0 6px}
+  .price{font-size:14px}
+  .product-bottom{margin-top:7px}
+  .preorder{font-size:9px;padding:4px 6px}
+  .details{font-size:10px}
+  .floating{right:15px;bottom:103px;gap:9px}
+  .float-btn{width:47px;height:47px;font-size:22px}
+  .bottom-nav{left:4%;right:4%;bottom:8px;min-height:66px;padding:5px 6px;border-width:1px}
+  .nav-item{font-size:10px;gap:1px}
+  .nav-item .nav-icon{font-size:21px}
+  .nav-item.active{min-height:54px}
+  .nav-item.active .nav-icon{font-size:23px}
+  .cart-count{min-width:16px;height:16px;font-size:9px;left:calc(50% + 8px)}
+}
+@media(min-width:651px) and (max-width:900px){
+  .category{flex-basis:125px}
+  .category-photo{width:96px;height:96px}
+  .benefit{flex-basis:275px}
+}
+
 </style>
 </head>
 <body>
