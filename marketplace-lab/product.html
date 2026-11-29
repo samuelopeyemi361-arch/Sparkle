@@ -99,6 +99,22 @@
       ? '<div class="quality"><strong>Quality checked by TheSparkle</strong>'+(p.product_quality_notes?'<div>'+esc(p.product_quality_notes)+'</div>':'')+'</div>'
       : '';
     const rows=Array.isArray(p.variants)?p.variants.map(normalizeSku).filter(v=>v&&v.attributes.length):[];
+
+    const pricedVariantAmounts=rows
+      .filter(sku=>sku.stock===null||sku.stock>0)
+      .map(sku=>sku.priceRmb>0&&Number(p.exchange_rate_ngn_per_rmb)>0?Math.round(sku.priceRmb*Number(p.exchange_rate_ngn_per_rmb)*100)/100:null)
+      .filter(value=>value!==null&&Number.isFinite(value)&&value>0);
+    const minimumVariantPrice=pricedVariantAmounts.length?Math.min(...pricedVariantAmounts):null;
+    const maximumVariantPrice=pricedVariantAmounts.length?Math.max(...pricedVariantAmounts):null;
+    const initialProductPriceText=minimumVariantPrice===null
+      ? money(Number(p.product_price_ngn)||0)
+      : minimumVariantPrice===maximumVariantPrice?money(minimumVariantPrice):money(minimumVariantPrice)+" – "+money(maximumVariantPrice);
+    const initialProductPriceNote=minimumVariantPrice===null
+      ? "Product price · shipping and delivery are calculated separately"
+      : minimumVariantPrice===maximumVariantPrice
+        ? "Price per available option · shipping and delivery are separate"
+        : "Price varies by colour/size. Choose an exact option below · shipping is separate";
+
     const variantMarkup=rows.length
       ? '<section class="variant-panel"><div class="variant-heading"><h2>Choose colours and sizes</h2><a class="cart-link" href="/marketplace/cart.html">Cart (<span id="marketplaceCartCount">0</span>)</a></div><p class="variant-help">Each combination uses its own confirmed supplier price. Add multiple sizes and colours to your cart.</p><div class="variant-list">'+rows.map((sku,i)=>{
           const label=sku.attributes.map(a=>a.name+": "+a.value).join(" · ");
@@ -133,7 +149,7 @@
     const extraSpecRows=specRows.slice(10);
     const specs='<div class="spec-list">'+(specRows.length?renderSpecRows(visibleSpecRows):'<div class="spec-row"><div class="spec-label">Description</div><div class="spec-value">'+esc(descriptionText||"No product description available yet.")+'</div></div>')+'</div>'+(extraSpecRows.length?'<div class="spec-list spec-extra" id="extraSpecifications" hidden>'+renderSpecRows(extraSpecRows)+'</div><button type="button" class="spec-view-more" id="specViewMore" aria-expanded="false">View more</button>':'');
     const visualCount="";
-    root.innerHTML=visual+'<section class="details" id="productSection"><div class="product-topline"><span class="product-tag">'+esc(p.category||"Marketplace product")+'</span>'+visualCount+'</div><h1>'+esc(p.title)+'</h1><div class="price">'+money(Number(p.product_price_ngn))+'</div><div class="muted">Product price · shipping and delivery are calculated separately</div>'+quality+'<div class="variant-panel" id="variationsSection" style="margin-top:20px">'+variantMarkup+'</div><button class="share" id="share">Share product</button><div class="shareurl">'+esc(location.href)+'</div></section><div class="detail-sections"><section class="detail-section" id="shippingSection"><div class="ship-estimator">'+`
+    root.innerHTML=visual+'<section class="details" id="productSection"><div class="product-topline"><span class="product-tag">'+esc(p.category||"Marketplace product")+'</span>'+visualCount+'</div><h1>'+esc(p.title)+'</h1><div class="price" id="productPriceDisplay">'+esc(initialProductPriceText)+'</div><div class="muted" id="productPriceNote">'+esc(initialProductPriceNote)+'</div>'+quality+'<div class="variant-panel" id="variationsSection" style="margin-top:20px">'+variantMarkup+'</div><button class="share" id="share">Share product</button><div class="shareurl">'+esc(location.href)+'</div></section><div class="detail-sections"><section class="detail-section" id="shippingSection"><div class="ship-estimator">'+`
   <h2>Shipping to Nigeria</h2>
   <div class="freight-grid" role="group" aria-label="Choose freight method">
     <button type="button" class="freight-option active" data-freight="sea" aria-pressed="true">
@@ -164,7 +180,7 @@
   </div>
   <div class="arrival-banner"><span class="arrival-icon" aria-hidden="true">▦</span><div><small>Estimated arrival at your pickup station</small><strong id="arrivalRange">11 Feb – 8 Mar</strong></div></div>
   <p class="shipping-disclaimer">Illustrative rates and transit estimates. Final shipping cost and dates depend on confirmed packed weight/volume, freight quote and destination.</p>
-</div></section>`+'<section class="detail-section" id="specificationSection"><h2>Specifications:</h2>'+specs+'</section><section class="detail-section"><h2>Customer reviews</h2><div class="review-empty">Reviews will appear here when verified customer-review data is available. No ratings or reviews are fabricated.</div></section><section class="detail-section" id="relatedSection"><h2>Similar products</h2><div id="relatedProducts" class="related-grid"><div class="muted">Loading related products…</div></div></section></div><div class="sticky-select"><div><strong id="stickyPrice">'+money(Number(p.product_price_ngn))+'</strong><small id="stickySelection">Select options to continue</small></div><button type="button" id="stickyChoose">Choose options</button></div>';
+</div></section>`+'<section class="detail-section" id="specificationSection"><h2>Specifications:</h2>'+specs+'</section><section class="detail-section"><h2>Customer reviews</h2><div class="review-empty">Reviews will appear here when verified customer-review data is available. No ratings or reviews are fabricated.</div></section><section class="detail-section" id="relatedSection"><h2>Similar products</h2><div id="relatedProducts" class="related-grid"><div class="muted">Loading related products…</div></div></section></div><div class="sticky-select"><div><strong id="stickyPrice">'+esc(initialProductPriceText)+'</strong><small id="stickySelection">Choose a size/colour for the exact price</small></div><button type="button" id="stickyChoose">Choose options</button></div>';
     const sectionTabs=[...document.querySelectorAll("[data-tab-target]")];
     sectionTabs.forEach(tab=>tab.addEventListener("click",()=>{
       const target=document.getElementById(tab.dataset.tabTarget);
@@ -270,13 +286,31 @@
       const target=document.getElementById("selectedSkuRows");
       const totalNode=document.getElementById("selectionTotal");
       const entries=[...selections.entries()];
-      if(!entries.length){target.className="empty-selection";target.textContent="No options selected yet.";totalNode.textContent="";return}
+      if(!entries.length){
+        target.className="empty-selection";target.textContent="No options selected yet.";totalNode.textContent="";
+        const priceNode=document.getElementById("productPriceDisplay"),priceNote=document.getElementById("productPriceNote");
+        const stickyPrice=document.getElementById("stickyPrice"),stickySelection=document.getElementById("stickySelection");
+        if(priceNode)priceNode.textContent=initialProductPriceText;
+        if(priceNote)priceNote.textContent=initialProductPriceNote;
+        if(stickyPrice)stickyPrice.textContent=initialProductPriceText;
+        if(stickySelection)stickySelection.textContent="Choose a size/colour for the exact price";
+        return;
+      }
       target.className="";
       target.innerHTML=entries.map(([key,item])=>{
         const label=item.sku.attributes.map(a=>a.name+": "+a.value).join(" · ");
-        return '<div class="selected-line"><span>'+esc(label)+' × '+item.quantity+'</span><button type="button" class="remove-line" data-remove-sku="'+esc(key)+'">Remove</button></div>';
+        const unitPrice=item.sku.priceRmb>0&&Number(product.exchange_rate_ngn_per_rmb)>0
+          ? Math.round(item.sku.priceRmb*Number(product.exchange_rate_ngn_per_rmb)*100)/100 : 0;
+        return '<div class="selected-line"><span>'+esc(label)+' × '+item.quantity+'<small style="display:block;color:#718096;font-weight:600">'+money(unitPrice)+' each · '+money(unitPrice*item.quantity)+' total</small></span><button type="button" class="remove-line" data-remove-sku="'+esc(key)+'">Remove</button></div>';
       }).join("");
-      target.querySelectorAll("[data-remove-sku]").forEach(button=>button.addEventListener("click",()=>{selections.delete(button.dataset.removeSku);renderSelections(product)}));
+      target.querySelectorAll("[data-remove-sku]").forEach(button=>button.addEventListener("click",()=>{
+        const key=button.dataset.removeSku;
+        selections.delete(key);
+        const cartKey=product.slug+"::"+key;
+        saveMarketplaceCart(readMarketplaceCart().filter(item=>item.cart_key!==cartKey));
+        updateMarketplaceCartCount();
+        renderSelections(product);
+      }));
       const total=entries.reduce((sum,[,item])=>{
         const unit=item.sku.priceRmb>0&&Number(product.exchange_rate_ngn_per_rmb)>0
           ? Math.round(item.sku.priceRmb*Number(product.exchange_rate_ngn_per_rmb)*100)/100
@@ -284,16 +318,20 @@
         return sum+unit*item.quantity;
       },0);
       totalNode.textContent="Estimated selected product total: "+money(total);
+      const selectedCount=entries.reduce((n,[,item])=>n+item.quantity,0);
+      const priceNode=document.getElementById("productPriceDisplay"),priceNote=document.getElementById("productPriceNote");
       const stickyPrice=document.getElementById("stickyPrice"),stickySelection=document.getElementById("stickySelection");
+      if(priceNode)priceNode.textContent=money(total);
+      if(priceNote)priceNote.textContent="Selected options total · "+selectedCount+" item(s) · shipping and delivery are separate";
       if(stickyPrice)stickyPrice.textContent=money(total);
-      if(stickySelection)stickySelection.textContent=entries.reduce((n,[,item])=>n+item.quantity,0)+" item(s) selected";
+      if(stickySelection)stickySelection.textContent=selectedCount+" item(s) selected";
     }
     const relatedRoot=document.getElementById("relatedProducts");
     if(relatedRoot){
       fetch("/api/marketplace/product").then(response=>response.json()).then(data=>{
         const list=(Array.isArray(data.products)?data.products:[]).filter(item=>item.slug!==p.slug&&(!p.category||item.category===p.category)).slice(0,4);
         if(!list.length){relatedRoot.innerHTML='<div class="muted">More products will appear here as the catalogue grows.</div>';return}
-        relatedRoot.innerHTML=list.map(item=>'<a class="related-card" href="/marketplace-lab/product.html?slug='+encodeURIComponent(item.slug)+'"><img src="'+esc(item.image_url||"")+'" alt="'+esc(item.title)+'" loading="lazy"><div><b>'+esc(item.title)+'</b><small>'+money(Number(item.product_price_ngn)||0)+'</small></div></a>').join("");
+        relatedRoot.innerHTML=list.map(item=>'<a class="related-card" href="/marketplace-lab/product.html?slug='+encodeURIComponent(item.slug)+'"><img src="'+esc(item.image_url||"")+'" alt="'+esc(item.title)+'" loading="lazy"><div><b>'+esc(item.title)+'</b><small>'+productPriceLabel(item)+'</small></div></a>').join("");
       }).catch(()=>{relatedRoot.innerHTML='<div class="muted">Related products are temporarily unavailable.</div>'});
     }
     updateMarketplaceCartCount();
@@ -326,6 +364,17 @@ function normalizeSku(v){
     return {name:String(a.name||a.attributeName||a.attrName||a.label||"Option "+(i+1)),value:String(a.value||a.attributeValue||a.valueName||"")};
   }).filter(a=>a&&a.value);
   return {skuId:String(v.sku_id||v.skuId||""),attributes,priceRmb:Number(v.price_rmb??v.priceRmb??v.price??0),stock:v.stock==null?null:Number(v.stock)};
+}
+function productPriceLabel(product){
+  const rate=Number(product&&product.exchange_rate_ngn_per_rmb);
+  const prices=(Array.isArray(product&&product.variants)?product.variants:[])
+    .filter(variant=>variant&&(variant.stock==null||Number(variant.stock)>0))
+    .map(variant=>Number(variant.price_rmb??variant.priceRmb??variant.price??0))
+    .filter(price=>Number.isFinite(price)&&price>0&&rate>0)
+    .map(price=>Math.round(price*rate*100)/100);
+  if(!prices.length)return money(Number(product&&product.product_price_ngn)||0);
+  const min=Math.min(...prices),max=Math.max(...prices);
+  return min===max?money(min):money(min)+" – "+money(max);
 }
 function money(value){
   return new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(Number(value)||0);
