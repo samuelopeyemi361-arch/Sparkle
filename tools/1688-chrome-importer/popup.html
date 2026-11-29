@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TheSparkle 1688 Capture</title>
+<style>
+body{font:13px Arial,sans-serif;width:330px;margin:0;padding:16px;color:#1d2a43}
+h1{font-size:16px;margin:0 0 8px}.muted{color:#6d7889;line-height:1.45}
+button{border:0;border-radius:8px;padding:9px 12px;background:#17243c;color:white;font-weight:700;cursor:pointer;margin:8px 6px 0 0}
+button.secondary{background:#e9edf4;color:#24334d}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:260px;overflow:auto;background:#f4f6fa;padding:10px;border-radius:8px;font-size:10px}
+#status{margin-top:10px;color:#18794e;font-weight:700}
+</style>
+</head>
+<body>
+<h1>TheSparkle 1688 Capture</h1>
+<div class="muted">Open a 1688 product detail page and click “Capture for TheSparkle”. This first test stores data locally in this browser only.</div>
+<div id="status">No capture found yet.</div>
+<div id="summary" class="muted"></div>
+<pre id="preview">Waiting for a product capture…</pre>
+<button id="copy">Copy JSON</button><button class="secondary" id="download">Download JSON</button>
+<script src="popup.js"></script>
+</body>
+</html>
