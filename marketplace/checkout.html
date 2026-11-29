@@ -84,7 +84,7 @@ main{max-width:980px;margin:23px auto;padding:0 16px}.top{display:flex;align-ite
  </div>
 </main>
 <script>
-(function(){
+(async function(){
  const CART_KEY="thesparkle_marketplace_cart_v1",DETAILS_KEY="thesparkle_marketplace_delivery_draft_v1",CHECKOUT_KEY="thesparkle_marketplace_checkout_choice_v1";
  const SEA_RATE_PER_CBM=462700,AIR_RATE_PER_KG=15300;
  const money=v=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(Number(v)||0);
@@ -95,6 +95,23 @@ main{max-width:980px;margin:23px auto;padding:0 16px}.top{display:flex;align-ite
  try{const choice=JSON.parse(localStorage.getItem(CHECKOUT_KEY)||"null");if(choice&&["sea","air"].includes(choice.shipping))shipping=choice.shipping}catch(_){}
  const layout=document.getElementById("checkoutLayout"),empty=document.getElementById("emptyCart");
  if(!items.length){layout.hidden=true;empty.hidden=false;return}
+ // Refresh shipping measurements for items already saved in the shopper's cart.
+ const productSlugs=[...new Set(items.map(item=>String(item.product_slug||"")).filter(Boolean))];
+ await Promise.all(productSlugs.map(async slug=>{
+  try{
+   const response=await fetch("/api/marketplace/product?slug="+encodeURIComponent(slug));
+   if(!response.ok)return;
+   const data=await response.json(),product=data.product;
+   if(!product)return;
+   items.filter(item=>item.product_slug===slug).forEach(item=>{
+    item.package_weight_kg=Number(product.package_weight_kg)||null;
+    item.package_length_cm=Number(product.package_length_cm)||null;
+    item.package_width_cm=Number(product.package_width_cm)||null;
+    item.package_height_cm=Number(product.package_height_cm)||null;
+   });
+  }catch(_){}
+ }));
+ try{localStorage.setItem(CART_KEY,JSON.stringify(items))}catch(_){}
  const quantity=x=>Math.max(1,Number(x.quantity)||1);
  const count=items.reduce((n,x)=>n+quantity(x),0);
  const goods=items.reduce((n,x)=>n+(Number(x.unit_price_ngn)||0)*quantity(x),0);
@@ -117,7 +134,7 @@ main{max-width:980px;margin:23px auto;padding:0 16px}.top{display:flex;align-ite
   return {mode,lines,missing,complete:missing.length===0,total:missing.length?null:Math.round(lines.reduce((sum,line)=>sum+line.amount,0)*100)/100};
  }
  const seaQuote=quoteFor("sea"),airQuote=quoteFor("air");
- if(shipping==="sea"&&!seaQuote.complete&&airQuote.complete)shipping="air";
+ if(shipping==="sea"&&!seaQuote.complete&&airQuote.complete){shipping="air";saveChoice();}
  function saveChoice(){try{localStorage.setItem(CHECKOUT_KEY,JSON.stringify({shipping}));}catch(_){}}
  function renderItems(){
   document.getElementById("reviewItems").innerHTML=items.map(x=>{
