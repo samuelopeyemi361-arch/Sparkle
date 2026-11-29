@@ -207,10 +207,10 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   return labels.join(" | ")||"Product option";
  }
  function parseVariantRows(text){
-  return String(text||"").split(/\\n+/).map(line=>line.trim()).filter(Boolean).map(line=>{
+  return String(text||"").split(/\n+/).map(line=>line.trim()).filter(Boolean).map(line=>{
    const row={attributes:[],skuId:"",price:"",stock:""};
    line.split("|").map(part=>part.trim()).filter(Boolean).forEach(part=>{
-    const m=part.match(/^([^:：=]+)\\s*[:：=]\\s*(.*)$/);if(!m)return;
+    const m=part.match(/^([^:：=]+)\s*[:：=]\s*(.*)$/);if(!m)return;
     const k=m[1].trim(),v=m[2].trim(),n=k.toLowerCase();
     if(/^(sku|sku id|sku_id|spec id)$/.test(n))row.skuId=v;
     else if(/^(price|rmb|supplier price|¥)$/.test(n))row.price=v;
@@ -236,13 +236,22 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    host.querySelectorAll("[data-remove-variant]").forEach(button=>button.addEventListener("click",()=>{rows.splice(Number(button.dataset.removeVariant),1);if(!rows.length)rows.push({attributes:[],skuId:"",price:"",stock:""});render();serialize()}));
    $(hostId+"Add").addEventListener("click",()=>{rows.push({attributes:[],skuId:"",price:"",stock:""});render()});
   };
-  const serialize=()=>{source.value=rows.map(row=>[...row.attributes,...(row.skuId?["SKU: "+row.skuId]:[]),...(row.price?["Price: "+row.price]:[]),...(row.stock!==""?["Stock: "+row.stock]:[])].join(" | ")).filter(Boolean).join("\\n");};
+  const serialize=()=>{source.value=rows.map(row=>[...row.attributes,...(row.skuId?["SKU: "+row.skuId]:[]),...(row.price?["Price: "+row.price]:[]),...(row.stock!==""?["Stock: "+row.stock]:[])].join(" | ")).filter(Boolean).join("\n");};
   render();
  }
  function validateVariantPrices(text){
-  const lines=String(text||"").split(/\\n+/).map(v=>v.trim()).filter(Boolean);
+  const lines=String(text||"").split(/\n+/).map(v=>v.trim()).filter(Boolean);
   for(let i=0;i<lines.length;i++){
-   const price=lines[i].split("|").map(v=>v.trim()).find(v=>/^(price|rmb|supplier price|¥)\\s*[:：=]/i.test(v));
+   const price=lines[i].split("|").map(v=>v.trim()).find(v=>/^(price|rmb|supplier price|¥)\s*[:：=]/i.test(v));
+   const amount=price?Number(price.replace(/^[^:：=]+[:：=]/,"").replace(/[¥,]/g,"")):0;
+   if(!(amount>0))return "Add a confirmed supplier price in RMB to variant "+(i+1)+".";
+  }
+  return "";
+ }
+ function validateVariantPrices(text){
+  const lines=String(text||"").split(/\n+/).map(v=>v.trim()).filter(Boolean);
+  for(let i=0;i<lines.length;i++){
+   const price=lines[i].split("|").map(v=>v.trim()).find(v=>/^(price|rmb|supplier price|¥)\s*[:：=]/i.test(v));
    const amount=price?Number(price.replace(/^[^:：=]+[:：=]/,"").replace(/[¥,]/g,"")):0;
    if(!(amount>0))return "Add a confirmed supplier price in RMB to variant "+(i+1)+".";
   }
