@@ -100,19 +100,13 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
       <div class="full"><label for="manualTitle">Product name in English *</label><input id="manualTitle" maxlength="240" required placeholder="Enter product name"></div>
       <div class="full"><label for="manualDescription">Product description and specifications</label><textarea id="manualDescription" placeholder="Only include details verified from the supplier"></textarea></div>
       <div><label for="manualCategory">Category *</label><select id="manualCategory" required><option value="">Choose category</option><option>Gadgets & electronics</option><option>Home appliances</option><option>Kitchen & dining</option><option>Toys & kids</option><option>Phone accessories</option><option>Fashion</option><option>Beauty & personal care</option><option>Baby & kids</option><option>Automotive</option><option>Sports & outdoors</option><option>Tools & hardware</option><option>Office supplies</option><option>Home essentials</option><option>Other</option></select></div>
-      <div><label for="manualSupplier">1688 supplier / shop</label><input id="manualSupplier" placeholder="Supplier shop name"></div>
       <div class="full"><label for="manualVariants">Available colour / size / model combinations</label><textarea id="manualVariants" placeholder="One option per line: Colour: Black | Size: 42 | Price: 35 | Stock: 12"></textarea><p class="hint">Add every supplier-confirmed combination. Each option can have its own price and stock.</p></div>
       <div><label for="manualRmb">Supplier price (RMB ¥) *</label><input id="manualRmb" type="number" min="0.01" step="0.01" required placeholder="0.00"></div>
       <div><label>Current admin exchange rate</label><input id="manualRateDisplay" type="text" readonly placeholder="Set the rate above"></div>
       <div><label for="manualMoq">Minimum order quantity</label><input id="manualMoq" type="number" min="1" step="1" placeholder="Supplier MOQ"></div>
       <div><label for="manualWeight">Packed weight (kg) *</label><input id="manualWeight" type="number" min="0.001" step="0.001" required placeholder="Supplier-confirmed weight"></div>
-      <div><label for="manualLength">Packed length (cm)</label><input id="manualLength" type="number" min="0" step="0.1"></div>
-      <div><label for="manualWidth">Packed width (cm)</label><input id="manualWidth" type="number" min="0" step="0.1"></div>
-      <div><label for="manualHeight">Packed height (cm)</label><input id="manualHeight" type="number" min="0" step="0.1"></div>
-      <div class="full"><label for="manualWeightNote">Supplier weight confirmation record *</label><textarea id="manualWeightNote" required placeholder="Record when/how the 1688 supplier confirmed the gross packed weight."></textarea></div>
-      <div class="full"><label class="checkline"><input id="manualWeightConfirmed" type="checkbox" required> I personally confirmed this packed weight with the 1688 supplier.</label></div>
-      <div class="full"><label for="manualQualityNotes">Verified quality, material and supplier evidence *</label><textarea id="manualQualityNotes" required placeholder="Record the actual material, quality grade and supplier claims you checked. Do not invent certificates or quality grades."></textarea></div>
-      <div class="full"><label class="checkline"><input id="manualQualityChecked" type="checkbox" required> I checked the product quality information against the 1688 listing or supplier conversation.</label></div>
+      <div class="full"><label class="checkline"><input id="manualWeightConfirmed" type="checkbox" required> I confirm this packed weight with the supplier.</label></div>
+      <div class="full"><label class="checkline"><input id="manualQualityChecked" type="checkbox" required> I confirm I checked the product quality information with the supplier.</label></div>
       <div class="full"><label for="manualPhotos">Product photos * (up to 12)</label><input id="manualPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple required><p class="hint">JPEG, PNG or WebP. Maximum 5 MB per photo. Choose photos from your iPhone gallery or Files.</p></div>
       <div class="full"><label for="manualVideos">Product videos (up to 3)</label><input id="manualVideos" type="file" accept="video/mp4,video/webm,video/quicktime" multiple><p class="hint">MP4, WebM or MOV. Maximum 25 MB per video.</p></div>
      </div>
@@ -363,8 +357,8 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   const photos=[...$("manualPhotos").files],videos=[...$("manualVideos").files];
   if(!savedRate){status.textContent="Set and save the admin RMB-to-NGN exchange rate first.";status.className="status error";return}
   if(!(rmb>0)||!(weight>0)||photos.length<1||photos.length>12||videos.length>3){status.textContent="Enter a valid supplier price and packed weight, add 1–12 photos, and no more than 3 videos.";status.className="status error";return}
-  if(!$("manualWeightConfirmed").checked||$("manualWeightNote").value.trim().length<8){status.textContent="Supplier-confirmed packed weight and its confirmation record are required.";status.className="status error";return}
-  if(!$("manualQualityChecked").checked||$("manualQualityNotes").value.trim().length<12){status.textContent="Verify and record the product quality information before publishing.";status.className="status error";return}
+  if(!$("manualWeightConfirmed").checked){status.textContent="Confirm the packed weight with the supplier before publishing.";status.className="status error";return}
+  if(!$("manualQualityChecked").checked){status.textContent="Confirm that you checked the product quality information before publishing.";status.className="status error";return}
   if(photos.some(f=>f.size>5*1024*1024)||photos.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type))){status.textContent="Each photo must be JPEG, PNG or WebP and no larger than 5 MB.";status.className="status error";return}
   if(videos.some(f=>f.size>25*1024*1024)||videos.some(f=>!["video/mp4","video/webm","video/quicktime"].includes(f.type))){status.textContent="Each video must be MP4, WebM or MOV and no larger than 25 MB.";status.className="status error";return}
   button.disabled=true;button.textContent="Uploading media…";status.className="status";status.textContent="Uploading your photos and videos securely. Keep this page open.";
@@ -379,15 +373,14 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    const body={
     source:"manual",status:"published",
     title:$("manualTitle").value.trim(),description:$("manualDescription").value.trim(),
-    category:$("manualCategory").value,supplier_shop_name:$("manualSupplier").value.trim(),
+    category:$("manualCategory").value,
     variants,supplier_price_rmb:rmb,exchange_rate_ngn_per_rmb:savedRate,
     minimum_order_quantity:nullable("manualMoq"),
     image_url:imageUrls[0],gallery_urls:imageUrls.slice(1),video_urls:videoUrls,
-    package_weight_kg:weight,package_length_cm:nullable("manualLength"),
-    package_width_cm:nullable("manualWidth"),package_height_cm:nullable("manualHeight"),
+    package_weight_kg:weight,
     package_weight_source:"manually confirmed with supplier",
-    package_weight_confirmed:true,package_weight_confirmation_note:$("manualWeightNote").value.trim(),
-    quality_checked:true,product_quality_notes:$("manualQualityNotes").value.trim(),
+    package_weight_confirmed:$("manualWeightConfirmed").checked,
+    quality_checked:$("manualQualityChecked").checked,
     source_checked_at:checkedAt
    };
    status.textContent="Publishing your manually entered product…";
