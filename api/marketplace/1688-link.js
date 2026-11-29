@@ -18,11 +18,27 @@ function cleanText(value) {
 function normalizePageUrl(value) {
   let u;
   try { u = new URL(String(value || "").trim()); } catch (_) { throw new Error("Paste a valid 1688 product link."); }
-  if (u.protocol !== "https:" || (u.port && u.port !== "443") || !allowedHost(u.hostname)) {
-    throw new Error("Paste a secure 1688 product or share link.");
+  if (!["http:", "https:"].includes(u.protocol) || (u.port && u.port !== "80" && u.port !== "443") || !allowedHost(u.hostname)) {
+    throw new Error("Paste a valid 1688 product or share link.");
   }
-  const match = u.pathname.match(/\/offer\/(\d+)\.html?/i);
-  return { url: u.href, offerId: match ? match[1] : "" };
+  // Mobile 1688 share links commonly use ?offerId=... instead of /offer/ID.html.
+  // The user-provided link may also be plain HTTP; upgrade it to HTTPS.
+  const pathMatch = u.pathname.match(/\/offer\/(\d+)\.html?/i);
+  const offerId = (pathMatch && pathMatch[1]) ||
+    u.searchParams.get("offerId") ||
+    u.searchParams.get("offerid") ||
+    u.searchParams.get("id") || "";
+  if (!/^\d{8,20}$/.test(String(offerId))) {
+    throw new Error("This 1688 link does not contain a valid product offer ID.");
+  }
+  u.protocol = "https:";
+  u.port = "";
+  u.hash = "";
+  // Fetch the stable desktop product URL so mobile share pages do not lose the offer ID.
+  u.hostname = "detail.1688.com";
+  u.pathname = "/offer/" + offerId + ".html";
+  u.search = "";
+  return { url: u.href, offerId: String(offerId) };
 }
 function metaTags(html) {
   const out = {};
