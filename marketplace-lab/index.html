@@ -58,12 +58,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     <p class="hint">Use this only when you want to add a product yourself or the automatic feed does not contain a particular item.</p>
     <button class="secondary" id="toggleManual" type="button">Open optional manual uploader</button>
    </section>
-   <section class="panel" id="manualUploader" hidden>
-    <div class="topline"><h2>Optional manual product drafts</h2><span class="count" id="draftCount">0 drafts</span></div>
-    <div id="draftList" class="draftlist"><div class="empty">No local manual draft backups saved yet.</div></div>
-    <div class="actions" style="margin-top:12px"><button class="secondary" id="exportBtn">Export drafts (JSON)</button><button class="secondary" id="importBtn">Import drafts</button><input id="importFile" type="file" accept="application/json" hidden></div>
-    <p class="notice">Manual products are saved to the shared Marketplace catalogue as unpublished drafts. This browser keeps a local backup copy as well; export it before clearing browser data.</p>
-   </section>
+
   </div>
   <div>
    <section class="panel" id="importDetailPanel" hidden>
@@ -102,32 +97,36 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     <p class="notice">Only verified product details should be published. This product will remain a draft until you approve it.</p>
    </section>
    <section class="panel" id="manualEditor" hidden>
-    <h2 id="editorTitle">Optional product draft editor</h2>
-    <p class="hint">Copy details from the supplier listing. Leave unknown fields blank; never guess weight, dimensions or supplier price.</p>
-    <form id="draftForm">
+    <h2>Manual 1688 product upload</h2>
+    <p class="hint">Upload the supplier photos and video from your phone, enter the verified listing details, then publish immediately. This form does not save drafts.</p>
+    <form id="manualPublishForm">
      <div class="formgrid">
-      <div class="full"><label for="supplierUrl">1688 product URL / offer link</label><input id="supplierUrl" type="url" placeholder="https://detail.1688.com/offer/..."></div>
-      <div class="full"><label for="title">Product title *</label><input id="title" required placeholder="Supplier product name"></div>
-      <div class="full"><label for="photo">Main product photo URL</label><input id="photo" type="url" placeholder="https://..."></div>
-      <div class="full"><label for="description">Description / specifications</label><textarea id="description" placeholder="Material, size, functions and other verified details"></textarea></div>
-      <div><label for="category">Category</label><select id="category"><option value="">Choose category</option><option>Phone accessories</option><option>Electronics</option><option>Home appliances</option><option>Solar / rechargeable</option><option>Fashion</option><option>Computer accessories</option><option>Baby products</option><option>Watches / jewellery</option><option>Beauty</option><option>Car accessories</option><option>Other</option></select></div>
-      <div><label for="supplier">Supplier / shop name</label><input id="supplier" placeholder="1688 shop name"></div>
-      <div class="full"><label for="variants">Variants (colour / size / model)</label><textarea id="variants" placeholder="e.g. Black, White; 64GB / 128GB"></textarea></div>
-      <div><label for="rmb">Supplier price (RMB ¥) *</label><input id="rmb" type="number" min="0" step="0.01" required placeholder="0.00"></div>
-      <div><label for="rate">Admin RMB → NGN rate</label><input id="rate" type="number" min="0" step="0.0001" placeholder="Enter current approved rate"></div>
-      <div><label for="moq">Minimum order quantity</label><input id="moq" type="number" min="1" step="1" placeholder="Not confirmed"></div>
-      <div><label for="weight">Verified packed weight (kg)</label><input id="weight" type="number" min="0" step="0.001" placeholder="Leave blank if unknown"></div>
-      <div><label for="length">Length (cm)</label><input id="length" type="number" min="0" step="0.1"></div>
-      <div><label for="width">Width (cm)</label><input id="width" type="number" min="0" step="0.1"></div>
-      <div><label for="height">Height (cm)</label><input id="height" type="number" min="0" step="0.1"></div>
-      <div class="full"><label for="notes">Admin notes / source checks</label><textarea id="notes" placeholder="Supplier conversation, stock check, restrictions, quote date..."></textarea></div>
+      <div class="full"><label for="manualSupplierUrl">Direct 1688 product link *</label><input id="manualSupplierUrl" type="url" required inputmode="url" placeholder="https://detail.1688.com/offer/123456789.html"></div>
+      <div class="full"><label for="manualTitle">Product name in English *</label><input id="manualTitle" maxlength="240" required placeholder="Enter product name"></div>
+      <div class="full"><label for="manualDescription">Product description and specifications</label><textarea id="manualDescription" placeholder="Only include details verified from the supplier"></textarea></div>
+      <div><label for="manualCategory">Category *</label><select id="manualCategory" required><option value="">Choose category</option><option>Gadgets & electronics</option><option>Home appliances</option><option>Kitchen & dining</option><option>Toys & kids</option><option>Phone accessories</option><option>Fashion</option><option>Beauty & personal care</option><option>Baby & kids</option><option>Automotive</option><option>Sports & outdoors</option><option>Tools & hardware</option><option>Office supplies</option><option>Home essentials</option><option>Other</option></select></div>
+      <div><label for="manualSupplier">1688 supplier / shop</label><input id="manualSupplier" placeholder="Supplier shop name"></div>
+      <div class="full"><label for="manualVariants">Available colour / size / model combinations</label><textarea id="manualVariants" placeholder="One option per line: Colour: Black | Size: 42 | Price: 35 | Stock: 12"></textarea><p class="hint">Add every supplier-confirmed combination. Each option can have its own price and stock.</p></div>
+      <div><label for="manualRmb">Supplier price (RMB ¥) *</label><input id="manualRmb" type="number" min="0.01" step="0.01" required placeholder="0.00"></div>
+      <div><label>Current admin exchange rate</label><input id="manualRateDisplay" type="text" readonly placeholder="Set the rate above"></div>
+      <div><label for="manualMoq">Minimum order quantity</label><input id="manualMoq" type="number" min="1" step="1" placeholder="Supplier MOQ"></div>
+      <div><label for="manualWeight">Packed weight (kg) *</label><input id="manualWeight" type="number" min="0.001" step="0.001" required placeholder="Supplier-confirmed weight"></div>
+      <div><label for="manualLength">Packed length (cm)</label><input id="manualLength" type="number" min="0" step="0.1"></div>
+      <div><label for="manualWidth">Packed width (cm)</label><input id="manualWidth" type="number" min="0" step="0.1"></div>
+      <div><label for="manualHeight">Packed height (cm)</label><input id="manualHeight" type="number" min="0" step="0.1"></div>
+      <div class="full"><label for="manualWeightNote">Supplier weight confirmation record *</label><textarea id="manualWeightNote" required placeholder="Record when/how the 1688 supplier confirmed the gross packed weight."></textarea></div>
+      <div class="full"><label class="checkline"><input id="manualWeightConfirmed" type="checkbox" required> I personally confirmed this packed weight with the 1688 supplier.</label></div>
+      <div class="full"><label for="manualQualityNotes">Verified quality, material and supplier evidence *</label><textarea id="manualQualityNotes" required placeholder="Record the actual material, quality grade and supplier claims you checked. Do not invent certificates or quality grades."></textarea></div>
+      <div class="full"><label class="checkline"><input id="manualQualityChecked" type="checkbox" required> I checked the product quality information against the 1688 listing or supplier conversation.</label></div>
+      <div class="full"><label for="manualPhotos">Product photos * (up to 12)</label><input id="manualPhotos" type="file" accept="image/jpeg,image/png,image/webp" multiple required><p class="hint">JPEG, PNG or WebP. Maximum 5 MB per photo. Choose photos from your iPhone gallery or Files.</p></div>
+      <div class="full"><label for="manualVideos">Product videos (up to 3)</label><input id="manualVideos" type="file" accept="video/mp4,video/webm,video/quicktime" multiple><p class="hint">MP4, WebM or MOV. Maximum 25 MB per video.</p></div>
      </div>
-     <div class="pricebox"><div class="hint">Indicative product price only · excludes freight, customs and local delivery</div><strong id="nairaPrice">₦ —</strong><div class="hint" id="rateNote">Enter RMB price and the manually approved exchange rate.</div></div>
-     <label class="checkline"><input id="verified" type="checkbox"> I checked this listing and entered supplier price and product information from the source. Weight/dimensions are only marked verified if measured or confirmed by supplier.</label>
-     <div class="actions" style="margin-top:14px"><button class="primary" type="submit" id="saveBtn" style="width:auto;flex:1">Save product draft</button><button class="secondary" type="button" id="resetBtn">Clear form</button></div>
+     <div class="pricebox"><div class="hint">Product price estimate · freight not included</div><strong id="manualNairaPrice">₦ —</strong><div class="hint" id="manualRateNote">The saved admin exchange rate will be applied.</div></div>
+     <div class="status" id="manualUploadStatus">Complete the supplier details and upload your media. Submitting publishes the product immediately if all checks pass.</div>
+     <div class="actions" style="margin-top:14px"><button class="primary" type="submit" id="manualPublishButton" style="width:auto;flex:1">Upload & publish product</button><button class="secondary" type="reset">Clear form</button></div>
     </form>
    </section>
-   <div class="notice">This is a private preview only. Product details are read from a 1688 product link without a third-party product-search API. Product images are copied into Marketplace storage and imports remain drafts until approved. No customer checkout, Sparkle wallet, Paystack, refunds or live transaction logic is connected.</div>
+   <div class="notice">This is a protected Marketplace preview. Manual products publish immediately after successful supplier, media, weight and quality validation. No customer checkout, Sparkle wallet, Paystack, refunds or live transaction logic is connected.</div>
   </div>
  </div>
 
@@ -144,56 +143,9 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
 </main>
 <script>
 (function(){
- const $=id=>document.getElementById(id),KEY="thesparkle_marketplace_drafts_v1";
- let drafts=[],editingId=null;
- try{drafts=JSON.parse(localStorage.getItem(KEY)||"[]");if(!Array.isArray(drafts))drafts=[]}catch(_){drafts=[]}
- const fields=["supplierUrl","title","photo","description","category","supplier","variants","rmb","rate","moq","weight","length","width","height","notes"];
+ const $=id=>document.getElementById(id);
  const money=n=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(n);
- function persist(){localStorage.setItem(KEY,JSON.stringify(drafts));render()}
- function values(){const o={};fields.forEach(k=>o[k]=$(k).value.trim());o.verified=$("verified").checked;return o}
- function fill(d){fields.forEach(k=>$(k).value=d[k]??"");$("verified").checked=!!d.verified;editingId=d.id||null;$("editorTitle").textContent=editingId?"Edit product draft":"Product draft editor";$("saveBtn").textContent=editingId?"Update draft":"Save product draft";price()}
- function clear(){ $("draftForm").reset();editingId=null;$("editorTitle").textContent="Product draft editor";$("saveBtn").textContent="Save product draft";price()}
- function price(){const r=Number($("rmb").value),rate=Number($("rate").value);$("nairaPrice").textContent=r>0&&rate>0?money(r*rate):"₦ —";$("rateNote").textContent=r>0&&rate>0?"Calculation: ¥"+r.toFixed(2)+" × ₦"+rate+" per RMB. No freight or other fees included.":"Enter RMB price and the manually approved exchange rate."}
- function render(){ $("draftCount").textContent=drafts.length+" draft"+(drafts.length===1?"":"s");const root=$("draftList");if(!drafts.length){root.innerHTML='<div class="empty">No product drafts saved yet.</div>';return}root.innerHTML=drafts.map(d=>'<div class="draftrow"><div><b>'+esc(d.title||"Untitled product")+'</b><small>¥'+esc(d.rmb||"—")+' · '+(d.verified?"Source checked":"Not verified")+' · '+new Date(d.updatedAt||d.createdAt).toLocaleDateString()+'</small></div><div class="actions"><button class="secondary" data-edit="'+esc(d.id)+'">Edit</button><button class="secondary danger" data-delete="'+esc(d.id)+'">Delete</button></div></div>').join("");root.querySelectorAll("[data-edit]").forEach(b=>b.onclick=()=>{const d=drafts.find(x=>x.id===b.dataset.edit);if(d)fill(d)});root.querySelectorAll("[data-delete]").forEach(b=>b.onclick=()=>{if(confirm("Delete this local product draft?")){drafts=drafts.filter(x=>x.id!==b.dataset.delete);persist();if(editingId===b.dataset.delete)clear()}})}
  function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
- $("toggleManual").onclick=()=>{const a=$("manualUploader"),b=$("manualEditor"),show=a.hidden;a.hidden=!show;b.hidden=!show;$("toggleManual").textContent=show?"Close optional manual uploader":"Open optional manual uploader";};
- ["rmb","rate"].forEach(k=>$(k).addEventListener("input",price));
- $("draftForm").onsubmit=async e=>{
-  e.preventDefault();
-  const d=values(),rate=Number(d.rate)||Number($("importRate").value);
-  if(!d.title||!(Number(d.rmb)>0)){alert("Enter a product title and a valid supplier RMB price.");return}
-  if(!(rate>0)){alert("Save the current approved RMB-to-NGN exchange rate first.");return}
-  const description=[d.description,d.supplier?"Supplier: "+d.supplier:"",d.moq?"Minimum order quantity: "+d.moq:"",d.weight?"Verified packed weight (kg): "+d.weight:"",d.length||d.width||d.height?"Packed dimensions (cm): "+[d.length,d.width,d.height].join(" × "):"",d.notes?"Admin notes: "+d.notes:""].filter(Boolean).join("\n\n");
-  const variants=d.variants.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean);
-  const body={supplier_url:d.supplierUrl||null,title:d.title,description,category:d.category||"Other",variants,supplier_price_rmb:Number(d.rmb),exchange_rate_ngn_per_rmb:rate,source_checked_at:d.verified?new Date().toISOString():null};
-  const existingIndex=editingId?drafts.findIndex(x=>x.id===editingId):-1;
-  const existingDraft=existingIndex>=0?drafts[existingIndex]:null;
-  $("saveBtn").disabled=true;$("saveBtn").textContent=existingDraft&&existingDraft.remoteSlug?"Updating Marketplace draft…":"Saving Marketplace draft…";
-  try{
-   let response,result;
-   if(existingDraft&&existingDraft.remoteSlug){
-    response=await fetch("/api/marketplace/product",{method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({slug:existingDraft.remoteSlug,updates:body})});
-   }else{
-    response=await fetch("/api/marketplace/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({...body,source:"manual",image_url:d.photo||null,status:"draft"})});
-   }
-   result=await response.json();
-   if(!response.ok)throw new Error(result.error||"Manual Marketplace draft could not be saved.");
-   const now=new Date().toISOString();
-   if(existingIndex>=0){
-    drafts[existingIndex]={...drafts[existingIndex],...d,remoteSlug:(result.product&&result.product.slug)||(existingDraft&&existingDraft.remoteSlug),updatedAt:now};
-   }else{
-    drafts.unshift({...d,id:"draft_"+Date.now()+"_"+Math.random().toString(36).slice(2,7),remoteSlug:result.product&&result.product.slug,createdAt:now,updatedAt:now});
-   }
-   persist();clear();await loadAdminProducts();await loadCatalogue();
-   alert(existingDraft&&existingDraft.remoteSlug?"Marketplace draft updated. It remains unpublished until approved.":"Saved to the shared Marketplace catalogue as a draft. It is not visible to customers until published.");
-  }catch(error){alert(error.message)}
-  finally{$("saveBtn").disabled=false;$("saveBtn").textContent="Save product draft"}
- };
- $("resetBtn").onclick=clear;
- $("exportBtn").onclick=()=>{const blob=new Blob([JSON.stringify({format:"thesparkle-marketplace-drafts-v1",exportedAt:new Date().toISOString(),drafts},null,2)],{type:"application/json"});const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="thesparkle-marketplace-drafts.json";a.click();URL.revokeObjectURL(a.href)};
- $("importBtn").onclick=()=>$("importFile").click();
- $("importFile").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const data=JSON.parse(await f.text());const incoming=Array.isArray(data)?data:data.drafts;if(!Array.isArray(incoming))throw new Error("Invalid draft file");const clean=incoming.filter(x=>x&&typeof x==="object"&&x.title&&x.rmb).map(x=>({...x,id:x.id||"draft_"+Date.now()+"_"+Math.random().toString(36).slice(2,7)}));drafts=[...clean,...drafts];persist();alert("Imported "+clean.length+" draft(s).")}catch(err){alert("Could not import this JSON file: "+err.message)}e.target.value=""};
-
  let selected1688=null;
  let savedRate=null;
  function normalizeImageUrl(value){
@@ -399,13 +351,78 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   }catch(error){setImportStatus(error.message,"error");alert(error.message)}
   finally{button.textContent="Save product as draft";updateLinkImportPrice()}
  }
+
+ function updateManualPrice(){
+  const r=Number($("manualRmb").value);
+  $("manualNairaPrice").textContent=r>0&&savedRate?money(r*savedRate):"₦ —";
+  $("manualRateNote").textContent=savedRate?"¥"+(r>0?r:"—")+" × ₦"+savedRate+" per RMB. Freight and delivery are separate.":"Set and save the admin RMB-to-NGN exchange rate above first.";
+ }
+ async function uploadManualMedia(file,kind){
+  const signResponse=await fetch("/api/marketplace/media-sign",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,type:file.type,size:file.size})});
+  const signed=await signResponse.json();
+  if(!signResponse.ok)throw new Error(signed.error||"Could not prepare the media upload.");
+  const uploaded=await fetch(signed.upload_url,{method:"POST",headers:{"Content-Type":file.type,"x-upsert":"false"},body:file});
+  if(!uploaded.ok){const message=await uploaded.text().catch(()=>"");throw new Error("Media upload failed ("+uploaded.status+"). "+message.slice(0,180));}
+  return signed.public_url;
+ }
+ async function publishManualProduct(event){
+  event.preventDefault();
+  const form=$("manualPublishForm"),button=$("manualPublishButton"),status=$("manualUploadStatus");
+  const supplierUrl=$("manualSupplierUrl").value.trim(),rmb=Number($("manualRmb").value),weight=Number($("manualWeight").value);
+  const photos=[...$("manualPhotos").files],videos=[...$("manualVideos").files];
+  let offerId="";
+  try{
+   const u=new URL(supplierUrl);
+   const match=u.hostname.toLowerCase().match(/(^|\\.)1688\\.com$/)&&u.pathname.match(/\\/offer\\/(\\d+)\\.html?$/i);
+   if(match)offerId=match[1];
+  }catch(_){}
+  if(!offerId){status.textContent="Use the direct 1688 product-detail link (detail.1688.com/offer/…).";status.className="status error";return}
+  if(!savedRate){status.textContent="Set and save the admin RMB-to-NGN exchange rate first.";status.className="status error";return}
+  if(!(rmb>0)||!(weight>0)||photos.length<1||photos.length>12||videos.length>3){status.textContent="Enter a valid supplier price and packed weight, add 1–12 photos, and no more than 3 videos.";status.className="status error";return}
+  if(!$("manualWeightConfirmed").checked||$("manualWeightNote").value.trim().length<8){status.textContent="Supplier-confirmed packed weight and its confirmation record are required.";status.className="status error";return}
+  if(!$("manualQualityChecked").checked||$("manualQualityNotes").value.trim().length<12){status.textContent="Verify and record the product quality information before publishing.";status.className="status error";return}
+  if(photos.some(f=>f.size>5*1024*1024)||photos.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type))){status.textContent="Each photo must be JPEG, PNG or WebP and no larger than 5 MB.";status.className="status error";return}
+  if(videos.some(f=>f.size>25*1024*1024)||videos.some(f=>!["video/mp4","video/webm","video/quicktime"].includes(f.type))){status.textContent="Each video must be MP4, WebM or MOV and no larger than 25 MB.";status.className="status error";return}
+  button.disabled=true;button.textContent="Uploading media…";status.className="status";status.textContent="Uploading your photos and videos securely. Keep this page open.";
+  try{
+   const imageUrls=[];
+   for(let i=0;i<photos.length;i++){status.textContent="Uploading photo "+(i+1)+" of "+photos.length+"…";imageUrls.push(await uploadManualMedia(photos[i],"image"));}
+   const videoUrls=[];
+   for(let i=0;i<videos.length;i++){status.textContent="Uploading video "+(i+1)+" of "+videos.length+"…";videoUrls.push(await uploadManualMedia(videos[i],"video"));}
+   const nullable=id=>$(id).value.trim()===""?null:Number($(id).value);
+   const variants=parseSkuEditor($("manualVariants").value);
+   const checkedAt=new Date().toISOString();
+   const body={
+    source:"1688",status:"published",supplier_url:supplierUrl,supplier_offer_id:offerId,
+    title:$("manualTitle").value.trim(),description:$("manualDescription").value.trim(),
+    category:$("manualCategory").value,supplier_shop_name:$("manualSupplier").value.trim(),
+    variants,supplier_price_rmb:rmb,exchange_rate_ngn_per_rmb:savedRate,
+    minimum_order_quantity:nullable("manualMoq"),
+    image_url:imageUrls[0],gallery_urls:imageUrls.slice(1),video_urls:videoUrls,
+    package_weight_kg:weight,package_length_cm:nullable("manualLength"),
+    package_width_cm:nullable("manualWidth"),package_height_cm:nullable("manualHeight"),
+    package_weight_source:"confirmed directly with 1688 supplier",
+    package_weight_confirmed:true,package_weight_confirmation_note:$("manualWeightNote").value.trim(),
+    quality_checked:true,product_quality_notes:$("manualQualityNotes").value.trim(),
+    source_checked_at:checkedAt
+   };
+   status.textContent="Publishing the verified product…";
+   const response=await fetch("/api/marketplace/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+   const result=await response.json();
+   if(!response.ok)throw new Error(result.error||"Product could not be published.");
+   status.className="status ok";
+   status.innerHTML='Published successfully. <a href="'+esc(result.share_path)+'" target="_blank" rel="noopener">Open product page</a>';
+   form.reset();updateManualPrice();await loadAdminProducts();await loadCatalogue();
+  }catch(error){status.className="status error";status.textContent=error.message;alert(error.message)}
+  finally{button.disabled=false;button.textContent="Upload & publish product";}
+ }
  async function loadRate(){
   try{
    const response=await fetch("/api/marketplace/settings");
    const data=await response.json();
    if(!response.ok)throw new Error(data.error||"Exchange rate unavailable.");
    savedRate=Number(data.exchange_rate_ngn_per_rmb)||null;
-   if(savedRate){$("importRate").value=savedRate;$("rate").value=savedRate;$("rateStatus").textContent="Saved admin rate: ₦"+savedRate+" per RMB.";price();updateLinkImportPrice()}
+   if(savedRate){$("importRate").value=savedRate;$("manualRateDisplay").value="₦"+savedRate+" per RMB";$("rateStatus").textContent="Saved admin rate: ₦"+savedRate+" per RMB.";updateLinkImportPrice();updateManualPrice()}
    else $("rateStatus").textContent="No exchange rate saved. Enter the current approved rate before importing products.";
   }catch(error){$("rateStatus").textContent=error.message}
  }
@@ -417,7 +434,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    const response=await fetch("/api/marketplace/settings",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({exchange_rate_ngn_per_rmb:rate})});
    const data=await response.json();
    if(!response.ok)throw new Error(data.error||"Could not save exchange rate.");
-   savedRate=Number(data.exchange_rate_ngn_per_rmb)||rate;$("rate").value=savedRate;price();updateLinkImportPrice();
+   savedRate=Number(data.exchange_rate_ngn_per_rmb)||rate;$("manualRateDisplay").value="₦"+savedRate+" per RMB";updateLinkImportPrice();updateManualPrice();
    $("rateStatus").textContent="Exchange rate saved: ₦"+savedRate+" per RMB. New products use this rate.";
   }catch(error){$("rateStatus").textContent=error.message}
   finally{$("saveRate").disabled=false}
@@ -430,7 +447,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    if(!response.ok)throw new Error(data.error||"Admin catalogue unavailable.");
    const products=Array.isArray(data.products)?data.products:[];
    count.textContent=products.length+" products";
-   if(!products.length){root.innerHTML='<div class="empty">No imported products yet. Search 1688 and save a verified product as a draft.</div>';return}
+   if(!products.length){root.innerHTML='<div class="empty">No products have been uploaded yet. Use Manual 1688 product upload to publish a verified product.</div>';return}
    root.innerHTML=products.map(p=>'<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"1688 product")+' · '+money(Number(p.product_price_ngn)||0)+' · '+esc(p.status||"draft")+' · '+(p.package_weight_confirmed?"Weight confirmed":"Weight pending")+' · '+(p.quality_checked?"Quality checked":"Quality pending")+'</small></div><div class="actions"><a class="secondary" href="/marketplace-lab/product.html?slug='+encodeURIComponent(p.slug)+'&preview=1" target="_blank" rel="noopener">Preview product</a>'+(p.status==="published"?'<button class="secondary danger" data-status-slug="'+esc(p.slug)+'" data-status="draft">Unpublish</button>':'<button class="secondary" data-status-slug="'+esc(p.slug)+'" data-status="published">Publish</button>')+'</div></div>').join("");
    root.querySelectorAll("[data-status-slug]").forEach(button=>button.addEventListener("click",()=>setProductStatus(button.dataset.statusSlug,button.dataset.status)));
   }catch(error){count.textContent="Unavailable";root.innerHTML='<div class="empty">'+esc(error.message)+'</div>'}
@@ -447,8 +464,11 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  $("save1688Draft").addEventListener("click",save1688Draft);
  $("closeImportDetail").addEventListener("click",()=>{$("importDetailPanel").hidden=true;selected1688=null});
  $("saveRate").addEventListener("click",saveRate);
- async function loadCatalogue(){const root=$("catalogueGrid"),count=$("catalogueCount");try{const response=await fetch("/api/marketplace/product");const data=await response.json();if(!response.ok)throw new Error(data.error||"Catalogue unavailable");const products=Array.isArray(data.products)?data.products:[];count.textContent=products.length+" products";if(!products.length){root.innerHTML='<div class="empty">No published products yet. Import a real 1688 product or add a manual draft, then approve it here.</div>';return}root.innerHTML=products.map(p=>{const link="/marketplace-lab/product.html?slug="+encodeURIComponent(p.slug);return '<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"Product")+' · '+money(Number(p.product_price_ngn)||0)+'</small></div><div class="actions"><a class="secondary" href="'+link+'" target="_blank" rel="noopener">Open product</a><button class="secondary" data-share="'+esc(link)+'">Share link</button></div></div>'}).join("");root.querySelectorAll("[data-share]").forEach(b=>b.onclick=async()=>{const url=new URL(b.dataset.share,location.origin).href;try{if(navigator.share)await navigator.share({title:"TheSparkle Marketplace product",url});else{await navigator.clipboard.writeText(url);alert("Product link copied.")}}catch(e){if(e.name!=="AbortError")alert(url)}})}catch(error){count.textContent="Not connected";root.innerHTML='<div class="empty">'+esc(error.message)+"</div>"}}
- render();price();loadRate();loadCatalogue();loadAdminProducts();
+ async function loadCatalogue(){const root=$("catalogueGrid"),count=$("catalogueCount");try{const response=await fetch("/api/marketplace/product");const data=await response.json();if(!response.ok)throw new Error(data.error||"Catalogue unavailable");const products=Array.isArray(data.products)?data.products:[];count.textContent=products.length+" products";if(!products.length){root.innerHTML='<div class="empty">No published products yet. Upload a verified product to publish it immediately.</div>';return}root.innerHTML=products.map(p=>{const link="/marketplace-lab/product.html?slug="+encodeURIComponent(p.slug);return '<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"Product")+' · '+money(Number(p.product_price_ngn)||0)+'</small></div><div class="actions"><a class="secondary" href="'+link+'" target="_blank" rel="noopener">Open product</a><button class="secondary" data-share="'+esc(link)+'">Share link</button></div></div>'}).join("");root.querySelectorAll("[data-share]").forEach(b=>b.onclick=async()=>{const url=new URL(b.dataset.share,location.origin).href;try{if(navigator.share)await navigator.share({title:"TheSparkle Marketplace product",url});else{await navigator.clipboard.writeText(url);alert("Product link copied.")}}catch(e){if(e.name!=="AbortError")alert(url)}})}catch(error){count.textContent="Not connected";root.innerHTML='<div class="empty">'+esc(error.message)+"</div>"}}
+ $("manualRateDisplay").value=savedRate?"₦"+savedRate+" per RMB":"Not set";
+ $("manualRmb").addEventListener("input",updateManualPrice);
+ $("manualPublishForm").addEventListener("submit",publishManualProduct);
+ loadRate();loadCatalogue();loadAdminProducts();
 })();
 </script>
 </body>
