@@ -358,7 +358,7 @@ module.exports = async function handler(req, res) {
 
     try {
       const existing = await db(
-        "products?select=source,supplier_url,supplier_offer_id,supplier_price_rmb,exchange_rate_ngn_per_rmb,package_weight_kg,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,title,description,category,variants&slug=eq." + encodeURIComponent(slug) + "&limit=1",
+        "products?select=source,supplier_url,supplier_offer_id,supplier_price_rmb,exchange_rate_ngn_per_rmb,product_price_ngn,image_url,gallery_urls,video_urls,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,title,description,category,variants,status&slug=eq." + encodeURIComponent(slug) + "&limit=1",
         "GET", null, expected
       );
       if (!existing || !existing.length) return res.status(404).json({ error: "Product not found." });
@@ -376,8 +376,8 @@ module.exports = async function handler(req, res) {
         if (!p.updates || typeof p.updates !== "object" || Array.isArray(p.updates)) {
           return res.status(400).json({ error: "Product updates must be an object." });
         }
-        if (existing[0].source !== "manual") {
-          return res.status(400).json({ error: "Supplier-imported products must be rechecked against their 1688 listing before editing." });
+        if (existing[0].source === "1688" && p.supplier_rechecked !== true) {
+          return res.status(400).json({ error: "Recheck this product against its current 1688 listing and confirm before saving edits." });
         }
         const u = p.updates;
         if (u.title !== undefined) {
@@ -397,13 +397,66 @@ module.exports = async function handler(req, res) {
         }
         if (u.variants !== undefined) {
           if (!Array.isArray(u.variants) || u.variants.length > 100) return res.status(400).json({ error: "Product variants must be a list of up to 100 entries." });
-          update.variants = canonicalizeVariants(u.variants).variants;
+          const normalized = canonicalizeVariants(u.variants);
+          if (normalized.errors.length) return res.status(400).json({ error: normalized.errors.join(" ") });
+          update.variants = normalized.variants;
         }
-        if (u.supplier_url !== undefined) update.supplier_url = u.supplier_url ? String(u.supplier_url).slice(0, 2048) : null;
+        if (u.supplier_url !== undefined) {
+          const nextUrl = String(u.supplier_url || "").trim();
+          if (nextUrl) {
+            let parsed;
+            try { parsed = new URL(nextUrl); } catch (_) {}
+            if (!parsed || parsed.protocol !== "https:" || !(parsed.hostname === "1688.com" || parsed.hostname.endsWith(".1688.com")) || !/\/offer\/\d+\.html?/i.test(parsed.pathname)) {
+              return res.status(400).json({ error: "Enter a valid verified 1688 product link." });
+            }
+            update.supplier_url = parsed.href;
+          } else if (existing[0].source === "1688") {
+            return res.status(400).json({ error: "A supplier product must keep its verified 1688 link." });
+          } else update.supplier_url = null;
+        }
+        if (u.image_url !== undefined || u.gallery_urls !== undefined || u.video_urls !== undefined) {
+          const database = config();
+          if (u.image_url !== undefined) {
+            const imageUrl = String(u.image_url || "").trim();
+            if (!isMarketplaceStoredImage(imageUrl, database.url)) return res.status(400).json({ error: "The main product photo must be an existing image saved in Marketplace storage." });
+            update.image_url = imageUrl;
+          }
+          if (u.gallery_urls !== undefined) {
+            if (!Array.isArray(u.gallery_urls) || u.gallery_urls.length > 11) return res.status(400).json({ error: "Gallery photos must be a list of up to 11 saved images." });
+            const gallery = u.gallery_urls.map(value => String(value || "").trim()).filter(Boolean);
+            if (gallery.some(value => !isMarketplaceStoredImage(value, database.url))) return res.status(400).json({ error: "Every gallery photo must be an existing image saved in Marketplace storage." });
+            update.gallery_urls = [...new Set(gallery)];
+          }
+          if (u.video_urls !== undefined) {
+            if (!Array.isArray(u.video_urls) || u.video_urls.length > 3) return res.status(400).json({ error: "Product videos must be a list of up to 3 saved videos." });
+            const videos = u.video_urls.map(value => String(value || "").trim()).filter(Boolean);
+            if (videos.some(value => !isMarketplaceStoredVideo(value, database.url))) return res.status(400).json({ error: "Every product video must be an existing video saved in Marketplace storage." });
+            update.video_urls = [...new Set(videos)];
+          }
+        }
+        if (u.minimum_order_quantity !== undefined) {
+          if (u.minimum_order_quantity === null || u.minimum_order_quantity === "") update.minimum_order_quantity = null;
+          else {
+            const n = Number(u.minimum_order_quantity);
+            if (!Number.isInteger(n) || n < 1) return res.status(400).json({ error: "Minimum order quantity must be a whole number greater than zero." });
+            update.minimum_order_quantity = n;
+          }
+        }
+        for (const dimension of ["package_length_cm", "package_width_cm", "package_height_cm"]) {
+          if (u[dimension] !== undefined) {
+            if (u[dimension] === null || u[dimension] === "") update[dimension] = null;
+            else {
+              const n = Number(u[dimension]);
+              if (!Number.isFinite(n) || n < 0) return res.status(400).json({ error: "Package dimensions must be zero or greater." });
+              update[dimension] = n;
+            }
+          }
+        }
+        if (u.package_weight_source !== undefined) update.package_weight_source = String(u.package_weight_source || "").trim().slice(0, 100) || null;
         if (u.supplier_price_rmb !== undefined || u.exchange_rate_ngn_per_rmb !== undefined) {
           const rmb = u.supplier_price_rmb !== undefined ? Number(u.supplier_price_rmb) : Number(existing[0].supplier_price_rmb);
           const rate = u.exchange_rate_ngn_per_rmb !== undefined ? Number(u.exchange_rate_ngn_per_rmb) : Number(existing[0].exchange_rate_ngn_per_rmb);
-          if (!Number.isFinite(rmb) || rmb < 0 || !Number.isFinite(rate) || rate <= 0) {
+          if (!Number.isFinite(rmb) || rmb <= 0 || !Number.isFinite(rate) || rate <= 0) {
             return res.status(400).json({ error: "Valid RMB price and positive exchange rate are required." });
           }
           update.supplier_price_rmb = rmb;
@@ -437,8 +490,8 @@ module.exports = async function handler(req, res) {
         if (u.source_checked_at !== undefined) update.source_checked_at = u.source_checked_at || null;
       }
 
-      if (update.status === "published") {
-        const candidate = { ...existing[0], ...update };
+      const candidate = { ...existing[0], ...update };
+      if (candidate.status === "published" || update.status === "published") {
         const blockers = publicationBlockers(candidate);
         if (blockers.length) return res.status(400).json({ error: blockers.join(" ") });
       }
@@ -452,6 +505,20 @@ module.exports = async function handler(req, res) {
       return res.status(503).json({ error: error.message });
     }
   }
-  res.setHeader("Allow", "GET, POST, PATCH");
+  if (req.method === "DELETE") {
+    const expected = process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN;
+    if (!adminAuthorized(req)) return res.status(401).json({ error: "Admin access required." });
+    if (!expected) return res.status(503).json({ error: "Marketplace admin storage credential is not configured." });
+    const slug = String(req.query && req.query.slug || "").trim();
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return res.status(400).json({ error: "A valid product slug is required." });
+    try {
+      const removed = await db("products?slug=eq." + encodeURIComponent(slug), "DELETE", null, expected);
+      if (!Array.isArray(removed) || !removed.length) return res.status(404).json({ error: "Product not found or already deleted." });
+      return res.status(200).json({ deleted: true, slug });
+    } catch (error) {
+      return res.status(503).json({ error: error.message });
+    }
+  }
+  res.setHeader("Allow", "GET, POST, PATCH, DELETE");
   return res.status(405).json({ error: "Method not allowed." });
 };
