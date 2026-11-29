@@ -70,12 +70,24 @@
         }).join("")+'</div><div class="selected-panel"><h3>Your selected options</h3><div id="selectedSkuRows" class="empty-selection">No options selected yet.</div><div id="selectionTotal" class="selection-total"></div></div></section>'
       : '<section class="variant-panel"><h2>Product options</h2><p class="variant-help">The supplier has not provided confirmed colour-and-size combinations for this product yet. Contact us to confirm available options before ordering.</p></section>';
     root.className="card";
-    const descriptionText=String(p.description||"Product details will be updated after supplier verification.");
-    const specRows=descriptionText.split(/\n|\r/).map(line=>line.trim()).filter(Boolean).slice(0,30).map((line,i)=>{
+    const descriptionText=String(p.description??"").trim();
+    const descriptionLines=descriptionText.split(/\r?\n/).map(line=>line.trim()).filter(Boolean);
+    const specRows=[];
+    for(let i=0;i<descriptionLines.length;){
+      const line=descriptionLines[i];
       const split=line.match(/^([^:：]{1,90})[:：]\s*(.*)$/);
-      return {label:split?split[1].trim():"Detail "+(i+1),value:split&&split[2].trim()?split[2].trim():"-"};
-    });
-    const specs='<div class="spec-list">'+(specRows.length?specRows.map(row=>'<div class="spec-row"><div class="spec-label">'+esc(row.label)+'</div><div class="spec-value">'+esc(row.value||"-")+'</div></div>').join(""):'<div class="spec-row"><div class="spec-label">Product description</div><div class="spec-value">'+esc(descriptionText||"-")+'</div></div>')+'</div>';
+      if(split){
+        specRows.push({label:split[1].trim(),value:split[2].trim()||descriptionLines[i+1]||"-"});
+        i+=split[2].trim()?1:2;
+      }else if(i+1<descriptionLines.length){
+        specRows.push({label:line,value:descriptionLines[i+1]||"-"});
+        i+=2;
+      }else{
+        specRows.push({label:"Description",value:line||"-"});
+        i++;
+      }
+    }
+    const specs='<div class="spec-list">'+(specRows.length?specRows.map(row=>'<div class="spec-row"><div class="spec-label">'+esc(row.label)+'</div><div class="spec-value">'+esc(row.value||"-")+'</div></div>').join(""):'<div class="spec-row"><div class="spec-label">Description</div><div class="spec-value">'+esc(descriptionText||"No product description available yet.")+'</div></div>')+'</div>';
     const visualCount="";
     root.innerHTML=visual+'<section class="details" id="productSection"><div class="product-topline"><span class="product-tag">'+esc(p.category||"Marketplace product")+'</span>'+visualCount+'</div><h1>'+esc(p.title)+'</h1><div class="price">'+money(Number(p.product_price_ngn))+'</div><div class="muted">Product price · shipping and delivery are calculated separately</div>'+quality+'<div class="variant-panel" id="variationsSection" style="margin-top:20px">'+variantMarkup+'</div><button class="share" id="share">Share product</button><div class="shareurl">'+esc(location.href)+'</div></section><div class="detail-sections"><section class="detail-section" id="shippingSection"><h2>Shipping to Nigeria</h2><div class="delivery-card"><div class="delivery-icon">⌖</div><div><b>Delivery across Nigeria</b><p>Shipping cost and estimated arrival will be confirmed using the packed product details and current freight quote before checkout. No unverified delivery fee or arrival date is displayed.</p></div></div></section><section class="detail-section" id="specificationSection"><h2>Specifications:</h2>'+specs+'</section><section class="detail-section"><h2>Customer reviews</h2><div class="review-empty">Reviews will appear here when verified customer-review data is available. No ratings or reviews are fabricated.</div></section><section class="detail-section" id="relatedSection"><h2>Similar products</h2><div id="relatedProducts" class="related-grid"><div class="muted">Loading related products…</div></div></section></div><div class="sticky-select"><div><strong id="stickyPrice">'+money(Number(p.product_price_ngn))+'</strong><small id="stickySelection">Select options to continue</small></div><button type="button" id="stickyChoose">Choose options</button></div>';
     const sectionTabs=[...document.querySelectorAll("[data-tab-target]")];
