@@ -77,6 +77,21 @@ function canonicalizeVariants(input) {
   return { variants, errors: [...new Set(errors)] };
 }
 
+
+function withVariantStartingPrice(product) {
+  if (!product || typeof product !== "object") return product;
+  const rate = Number(product.exchange_rate_ngn_per_rmb);
+  const prices = (Array.isArray(product.variants) ? product.variants : [])
+    .filter(variant => variant && variant.stock !== 0)
+    .map(variant => Number(variant.price_rmb ?? variant.priceRmb ?? variant.price ?? 0))
+    .filter(price => Number.isFinite(price) && price > 0);
+  const supplierRmb = prices.length ? Math.min(...prices) : Number(product.supplier_price_rmb);
+  const derivedPrice = supplierRmb > 0 && rate > 0
+    ? Math.round(supplierRmb * rate * 100) / 100
+    : Number(product.product_price_ngn) || null;
+  return { ...product, product_price_ngn: derivedPrice };
+}
+
 function publicationBlockers(product) {
   const errors = [];
   if (!["1688", "manual"].includes(product.source)) errors.push("Choose a supported supplier source.");
@@ -228,12 +243,12 @@ module.exports = async function handler(req, res) {
       const statusFilter = adminView ? "" : "&status=eq.published";
       if (!slug) {
         const rows = await db("products?" + fields + statusFilter + "&order=updated_at.desc&limit=100", "GET", null, adminView ? process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN : null);
-        return res.status(200).json({ products: rows || [] });
+        return res.status(200).json({ products: (rows || []).map(withVariantStartingPrice) });
       }
       if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) return res.status(400).json({ error: "A valid product link is required." });
       const rows = await db("products?" + fields + statusFilter + "&slug=eq." + encodeURIComponent(slug) + "&limit=1", "GET", null, adminView ? process.env.MARKETPLACE_CATALOG_ADMIN_TOKEN : null);
       if (!rows || !rows.length) return res.status(404).json({ error: "This product is unavailable or its link has changed." });
-      return res.status(200).json({ product: rows[0] });
+      return res.status(200).json({ product: withVariantStartingPrice(rows[0]) });
     } catch (error) { return res.status(503).json({ error: error.message }); }
   }
   if (req.method === "POST") {
@@ -328,7 +343,7 @@ module.exports = async function handler(req, res) {
       supplier_quality_data: supplierQualityData,
       supplier_price_rmb: rmb,
       exchange_rate_ngn_per_rmb: rate,
-      product_price_ngn: Math.round(rmb * rate * 100) / 100,
+      product_price_ngn: Math.round(((canonicalizeVariants(Array.isArray(p.variants) ? p.variants : []).variants.filter(variant => Number(variant.price_rmb) > 0).length ? Math.min(...canonicalizeVariants(Array.isArray(p.variants) ? p.variants : []).variants.filter(variant => Number(variant.price_rmb) > 0).map(variant => Number(variant.price_rmb))) : rmb) * rate * 100) / 100,
       status,
       source_checked_at: p.source_checked_at || null,
       last_supplier_sync_at: p.last_supplier_sync_at || null
@@ -465,7 +480,16 @@ module.exports = async function handler(req, res) {
           }
           update.supplier_price_rmb = rmb;
           update.exchange_rate_ngn_per_rmb = rate;
-          update.product_price_ngn = Math.round(rmb * rate * 100) / 100;
+        }
+        if (u.variants !== undefined || u.supplier_price_rmb !== undefined || u.exchange_rate_ngn_per_rmb !== undefined) {
+          const rmb = Number(update.supplier_price_rmb ?? existing[0].supplier_price_rmb);
+          const rate = Number(update.exchange_rate_ngn_per_rmb ?? existing[0].exchange_rate_ngn_per_rmb);
+          const variants = Array.isArray(update.variants) ? update.variants : existing[0].variants;
+          const variantPrices = (Array.isArray(variants) ? variants : [])
+            .map(variant => Number(variant && variant.price_rmb))
+            .filter(price => Number.isFinite(price) && price > 0);
+          const startingRmb = variantPrices.length ? Math.min(...variantPrices) : rmb;
+          update.product_price_ngn = Math.round(startingRmb * rate * 100) / 100;
         }
         if (u.package_weight_kg !== undefined) {
           const n = Number(u.package_weight_kg);
