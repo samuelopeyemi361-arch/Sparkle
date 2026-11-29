@@ -16,7 +16,7 @@ module.exports = async function handler(req, res) {
   const host = source.hostname.toLowerCase();
   if (source.protocol !== "https:" || (source.port && source.port !== "443") ||
       !(host === "alicdn.com" || host.endsWith(".alicdn.com")) ||
-      !/(?:\/img\/|\/ibank\/|\/image\/|\/pic\/)/i.test(source.pathname)) {
+      !(/(?:\/img(?:extra)?\/|\/ibank\/|\/image\/|\/pic\/|\/kf\/)/i.test(source.pathname) || /\.(?:jpe?g|png|webp)$/i.test(source.pathname))) {
     return res.status(400).end("Only 1688 product CDN images are allowed");
   }
 
