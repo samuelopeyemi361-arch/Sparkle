@@ -21,24 +21,26 @@ function normalizePageUrl(value) {
   if (!["http:", "https:"].includes(u.protocol) || (u.port && u.port !== "80" && u.port !== "443") || !allowedHost(u.hostname)) {
     throw new Error("Paste a valid 1688 product or share link.");
   }
-  // Mobile 1688 share links commonly use ?offerId=... instead of /offer/ID.html.
-  // The user-provided link may also be plain HTTP; upgrade it to HTTPS.
+  // QR share links use an opaque code rather than an offerId. Fetch the
+  // trusted 1688 short link first and identify the offer from its final redirect.
   const pathMatch = u.pathname.match(/\/offer\/(\d+)\.html?/i);
   const offerId = (pathMatch && pathMatch[1]) ||
     u.searchParams.get("offerId") ||
     u.searchParams.get("offerid") ||
     u.searchParams.get("id") || "";
-  if (!/^\d{8,20}$/.test(String(offerId))) {
-    throw new Error("This 1688 link does not contain a valid product offer ID.");
-  }
   u.protocol = "https:";
   u.port = "";
   u.hash = "";
-  // Fetch the stable desktop product URL so mobile share pages do not lose the offer ID.
-  u.hostname = "detail.1688.com";
-  u.pathname = "/offer/" + offerId + ".html";
-  u.search = "";
-  return { url: u.href, offerId: String(offerId) };
+  if (/^\d{8,20}$/.test(String(offerId))) {
+    u.hostname = "detail.1688.com";
+    u.pathname = "/offer/" + offerId + ".html";
+    u.search = "";
+    return { url: u.href, offerId: String(offerId) };
+  }
+  if (u.hostname.toLowerCase() === "qr.1688.com" && /^\/s\/[a-z0-9]+\/?$/i.test(u.pathname)) {
+    return { url: u.href, offerId: "" };
+  }
+  throw new Error("This 1688 link does not contain a valid product offer ID or recognised QR share code.");
 }
 function metaTags(html) {
   const out = {};
