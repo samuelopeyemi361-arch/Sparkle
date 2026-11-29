@@ -4,7 +4,7 @@ function config() {
   const url = process.env.MARKETPLACE_SUPABASE_URL || process.env.SUPABASE_URL;
   const key = process.env.MARKETPLACE_SUPABASE_SERVICE_ROLE_KEY;
   if (!url || !key) throw new Error("Marketplace storage upload is not configured with its private service credential.");
-  return { url: url.replace(/\\/$/, ""), key };
+  return { url: url.replace(/\/$/, ""), key };
 }
 
 module.exports = async function handler(req, res) {
