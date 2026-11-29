@@ -82,6 +82,23 @@ main{max-width:1200px;margin:auto}.search-area{display:flex;gap:8px;padding:23px
   .benefit{flex-basis:275px}
 }
 
+
+/* Category browser: compact 4-column by 2-row swipe grid */
+.category-rail{display:grid;grid-auto-flow:column;grid-template-rows:repeat(2,auto);grid-auto-columns:calc((100% - 36px)/4);gap:13px 12px;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px 1px 7px}
+.category-rail::-webkit-scrollbar{display:none}
+.category{width:100%;min-width:0;flex:none;scroll-snap-align:start}
+.category-photo{width:clamp(54px,7vw,76px);height:clamp(54px,7vw,76px);margin:0 auto 6px}
+.category-name{font-size:12px;line-height:1.22;min-height:30px;display:flex;align-items:flex-start;justify-content:center}
+.category-rail.expanded{grid-auto-flow:row;grid-template-rows:none;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-columns:unset;overflow:visible;scroll-snap-type:none}
+#categories.expanded .rail-progress{display:none}
+#categories.expanded .category-rail{padding-bottom:2px}
+@media(max-width:650px){
+.category-rail{grid-auto-columns:calc((100% - 27px)/4);gap:11px 9px;margin-right:-14px;padding-right:14px}
+.category-photo{width:58px;height:58px;margin-bottom:5px}
+.category-name{font-size:10px;min-height:27px}
+.category-rail.expanded{grid-template-columns:repeat(4,minmax(0,1fr));margin-right:0;padding-right:0;gap:13px 7px}
+}
+
 </style>
 </head>
 <body>
@@ -129,11 +146,15 @@ const slides=[
 {kick:"SOURCE DIRECTLY",title:"Find your next favourite.",text:"Browse fresh finds across the categories you love.",image:"https://images.unsplash.com/photo-1483985988355-763728e1935b?w=1500&q=85"},
 {kick:"MADE SIMPLE FOR NIGERIA",title:"Your shopping journey starts here.",text:"Choose your products now. Confirm freight after warehouse packing.",image:"https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=1500&q=85"}
 ];
-let categories=[],products=[],active="all",query="",slide=0;
+let categories=[],products=[],active="all",query="",slide=0,allCategoriesVisible=false;
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display="none",2600)}
 function renderCategories(){
-$("categoryRail").innerHTML=categories.map(c=>'<button class="category'+(active===c.slug?' active':'')+'" data-category="'+escapeHtml(c.slug)+'"><span class="category-photo"><img loading="lazy" src="'+escapeHtml(c.image_url||c.image||"")+'" alt="'+escapeHtml(c.name)+'" onerror="this.style.display=\'none\'"></span><span class="category-name">'+escapeHtml(c.name)+'</span></button>').join("");
-$("categoryRail").querySelectorAll("[data-category]").forEach(b=>b.addEventListener("click",()=>{active=b.dataset.category;renderCategories();renderProducts()}));
+const rail=$("categoryRail");
+rail.classList.toggle("expanded",allCategoriesVisible);
+$("categories").classList.toggle("expanded",allCategoriesVisible);
+rail.innerHTML=categories.map(c=>'<button class="category'+(active===c.slug?' active':'')+'" data-category="'+escapeHtml(c.slug)+'"><span class="category-photo"><img loading="lazy" src="'+escapeHtml(c.image_url||c.image||"")+'" alt="'+escapeHtml(c.name)+'" onerror="this.style.display=\\'none\\'"></span><span class="category-name">'+escapeHtml(c.name)+'</span></button>').join("");
+rail.querySelectorAll("[data-category]").forEach(b=>b.addEventListener("click",()=>{active=b.dataset.category;renderCategories();renderProducts()}));
+$("viewAll").textContent=allCategoriesVisible?"Show Less ⌃":"View All ›";
 }
 function renderProducts(){
 const list=products.filter(p=>(active==="all"||String(p.category||"").toLowerCase()===String((categories.find(c=>c.slug===active)||{}).name||"").toLowerCase()||String(p.category||"").toLowerCase()===active)&&(!query||[p.title,p.category,p.description].join(" ").toLowerCase().includes(query)));
@@ -145,7 +166,7 @@ function setSlide(i){slide=i;$("banner").style.backgroundImage='url("'+slides[i]
 document.querySelectorAll(".dot").forEach((d,i)=>d.addEventListener("click",()=>setSlide(i)));
 $("searchForm").addEventListener("submit",e=>{e.preventDefault();query=$("searchInput").value.trim().toLowerCase();renderProducts();$("products").scrollIntoView({behavior:"smooth"})});
 $("searchInput").addEventListener("input",()=>{query=$("searchInput").value.trim().toLowerCase();renderProducts()});
-$("viewAll").addEventListener("click",()=>{active="all";renderCategories();renderProducts();$("categories").scrollIntoView({behavior:"smooth"})});
+$("viewAll").addEventListener("click",()=>{allCategoriesVisible=!allCategoriesVisible;if(allCategoriesVisible)active="all";renderCategories();renderProducts();$("categories").scrollIntoView({behavior:"smooth",block:"start"})});
 $("viewProducts").addEventListener("click",()=>{$("products").scrollIntoView({behavior:"smooth"})});
 $("refreshBtn").addEventListener("click",()=>load());
 $("topBtn").addEventListener("click",()=>window.scrollTo({top:0,behavior:"smooth"}));
