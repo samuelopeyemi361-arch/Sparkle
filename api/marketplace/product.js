@@ -22,13 +22,15 @@ function hasChinese(value) {
 }
 function publicationBlockers(product) {
   const errors = [];
-  if (product.source !== "1688") errors.push("Only products sourced from 1688 can be published.");
-  let supplierUrl;
-  try { supplierUrl = new URL(String(product.supplier_url || "")); } catch (_) {}
-  if (!supplierUrl || supplierUrl.protocol !== "https:" ||
-      !(supplierUrl.hostname === "1688.com" || supplierUrl.hostname.endsWith(".1688.com")) ||
-      !/\/offer\/\d+\.html?/i.test(supplierUrl.pathname)) {
-    errors.push("A verified 1688 offer link is required.");
+  if (!["1688", "manual"].includes(product.source)) errors.push("Choose a supported supplier source.");
+  if (product.source === "1688") {
+    let supplierUrl;
+    try { supplierUrl = new URL(String(product.supplier_url || "")); } catch (_) {}
+    if (!supplierUrl || supplierUrl.protocol !== "https:" ||
+        !(supplierUrl.hostname === "1688.com" || supplierUrl.hostname.endsWith(".1688.com")) ||
+        !/\/offer\/\d+\.html?/i.test(supplierUrl.pathname)) {
+      errors.push("A verified 1688 offer link is required for automatic 1688 imports.");
+    }
   }
   if (!(Number(product.package_weight_kg) > 0) || product.package_weight_confirmed !== true ||
       String(product.package_weight_confirmation_note || "").trim().length < 8) {
