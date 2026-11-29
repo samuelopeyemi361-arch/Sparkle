@@ -68,6 +68,57 @@ function safeImage(value) {
   } catch (_) { return ""; }
 }
 
+function safeVideo(value) {
+  let raw = decodeHtml(String(value || "").trim())
+    .replace(/\\u002f/gi, "/").replace(/\\u003a/gi, ":")
+    .replace(/\\\//g, "/").replace(/^\/\//, "https://");
+  if (raw.startsWith("http://")) raw = "https://" + raw.slice(7);
+  try {
+    const u = new URL(raw), host = u.hostname.toLowerCase();
+    const trusted = host === "1688.com" || host.endsWith(".1688.com") ||
+      host === "taobao.com" || host.endsWith(".taobao.com") ||
+      host === "alicdn.com" || host.endsWith(".alicdn.com");
+    if (u.protocol !== "https:" || !trusted) return "";
+    if (!(/\.(?:mp4|m3u8|webm)(?:$|\?)/i.test(u.pathname + u.search) ||
+          (host === "cloud.video.taobao.com" && /\/play\//i.test(u.pathname)))) return "";
+    return u.href;
+  } catch (_) { return ""; }
+}
+function collectVideos(roots, html) {
+  const videos = [];
+  const add = value => {
+    if (Array.isArray(value)) { value.forEach(add); return; }
+    if (typeof value === "string") {
+      const url = safeVideo(value);
+      if (url && !videos.includes(url)) videos.push(url);
+      return;
+    }
+    if (value && typeof value === "object") {
+      for (const [key, nested] of Object.entries(value)) {
+        if (/video|playurl|mediaurl/i.test(key)) add(nested);
+        else if (nested && typeof nested === "object") add(nested);
+      }
+    }
+  };
+  for (const root of roots) {
+    walk(root, node => {
+      if (!node || typeof node !== "object" || Array.isArray(node)) return;
+      for (const [key, value] of Object.entries(node)) {
+        if (/video|playurl|mediaurl/i.test(key)) add(value);
+      }
+    });
+  }
+  const decoded = decodeHtml(html).replace(/\\u002f/gi, "/").replace(/\\u003a/gi, ":").replace(/\\\//g, "/");
+  const tags = decoded.match(/<(?:video|source)\\b[^>]*>/gi) || [];
+  for (const tag of tags) {
+    const attrs = tag.matchAll(/\\b(?:src|data-src|data-video-src|data-url)\\s*=\\s*(["'])(.*?)\\1/gi);
+    for (const match of attrs) add(match[2]);
+  }
+  const urls = decoded.match(/https?:\\?\/\\?\/(?:cloud\\.video\\.taobao\\.com|[a-z0-9.-]*alicdn\\.com|[a-z0-9.-]*1688\\.com)\\?[^"'<>\\s]*/gi) || [];
+  urls.forEach(add);
+  return videos.slice(0, 5);
+}
+
 function hasChinese(value) {
   return /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(String(value || ""));
 }
@@ -485,6 +536,7 @@ module.exports = async function handler(req, res) {
     const rawDescription = firstText(valuesForKeys(roots, ["description", "productDescription", "detail"])) ||
       cleanText(meta["og:description"] || meta["description"] || "");
     const imageUrls = collectImages(roots, html, meta);
+    const videoUrls = collectVideos(roots, html);
     const supplierPrice = firstPrice(roots, html);
     const minQty = numericValue(firstText(valuesForKeys(roots, ["minOrderQuantity", "beginAmount", "batchNumber", "quantityBegin", "startQuantity"])));
     const weight = firstMeasure(roots, ["packageWeight", "packedWeight", "grossWeight", "logisticsWeight", "物流重量", "包装重量", "毛重"], "weight");
@@ -515,7 +567,7 @@ module.exports = async function handler(req, res) {
     if (hasChinese(JSON.stringify(rawQualityEvidence)) && !Object.keys(supplierQualityData || {}).length) englishFieldsMissing.push("supplier quality information");
 
     const challenge = /(验证码|访问验证|访问受限|安全验证|captcha|robot check|请登录)/i.test(html.slice(0, 150000));
-    const anySourceData = Boolean(rawTitle || rawDescription || rawShopName || imageUrls.length ||
+    const anySourceData = Boolean(rawTitle || rawDescription || rawShopName || imageUrls.length || videoUrls.length ||
       supplierPrice != null || rawVariants.length || minQty != null);
     if (!anySourceData && challenge) {
       return res.status(422).json({ error: "1688 is showing a verification page instead of the product. Open the link yourself and try again later, or fill the product details manually." });
@@ -531,6 +583,8 @@ module.exports = async function handler(req, res) {
         description: description || "",
         image_url: imageUrls[0] || "",
         gallery_urls: imageUrls.slice(1),
+        video_url: videoUrls[0] || "",
+        video_urls: videoUrls,
         supplier_price_rmb: supplierPrice,
         minimum_order_quantity: minQty,
         variants,
@@ -549,6 +603,7 @@ module.exports = async function handler(req, res) {
         english_fields_missing: englishFieldsMissing,
         quality_evidence_items: Object.keys(supplierQualityData || {}).length,
         photos: imageUrls.length,
+        videos: videoUrls.length,
         supplier_price: supplierPrice != null,
         variants: variants.length,
         minimum_order_quantity: minQty != null,
