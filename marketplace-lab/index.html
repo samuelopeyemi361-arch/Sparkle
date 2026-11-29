@@ -33,31 +33,27 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
 <body>
 <header><div class="brand">TheSparkle <small>MARKETPLACE · PRIVATE BUILD LAB</small></div></header>
 <main>
- <section class="intro"><h1>TheSparkle Marketplace</h1><p>Choose a product on 1688, paste its link, and review the details TheSparkle reads automatically.</p></section>
+ <section class="intro"><h1>TheSparkle Marketplace</h1><p>Add your product details and photos manually, then publish it to the customer catalogue.</p></section>
  <div class="layout">
   <div>
-   <section class="panel">
+   <section class="panel" hidden>
     <div class="topline"><h2>Import from a 1688 product link</h2><span class="count">No API key</span></div>
     <div class="status ok" id="importerStatus">Paste a product link copied from 1688. The reader will try to fill the details automatically.</div>
     <label for="linkImportUrl">1688 product link</label>
     <input id="linkImportUrl" type="url" inputmode="url" placeholder="https://detail.1688.com/offer/123456789.html">
     <button class="primary" id="inspect1688Link" type="button">Read product details</button>
     <p class="hint">No paid product-search subscription or API credits are used. Product names, specifications and options are converted to English before they can be saved. Readable product data and photos are kept even if translation is unavailable; untranslated fields stay blank for you to complete in English. Some 1688 pages hide details or logistics data; anything not supplied stays blank for you to confirm with the supplier.</p>
-   </section>
+</section>
    <section class="panel">
     <h2>Admin RMB → NGN exchange rate</h2>
-    <p class="hint">Enter the rate you have approved. The importer will not invent or estimate this value. A rate change applies to newly imported products; each saved product keeps its rate snapshot.</p>
+    <p class="hint">Set the approved RMB-to-NGN rate used to calculate customer prices. Each published product keeps the rate applied when it was added.</p>
     <div class="formgrid">
      <div><label for="importRate">NGN per 1 RMB (¥)</label><input id="importRate" type="number" min="0.0001" step="0.0001" placeholder="Enter approved rate"></div>
      <div style="display:flex;align-items:end"><button type="button" class="secondary" id="saveRate" style="width:100%;padding:11px">Save exchange rate</button></div>
     </div>
     <div class="status" id="rateStatus">No exchange rate has been set yet.</div>
    </section>
-   <section class="panel">
-    <h2>Manual 1688 product upload</h2>
-    <p class="hint">Upload supplier photos and videos, enter verified product details, and publish immediately after validation.</p>
-    <button class="secondary" id="toggleManual" type="button">Open manual product upload</button>
-   </section>
+
 
   </div>
   <div>
@@ -96,7 +92,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     </div>
     <p class="notice">Only verified product details should be published. This product will remain a draft until you approve it.</p>
    </section>
-   <section class="panel" id="manualEditor" hidden>
+   <section class="panel" id="manualEditor">
     <h2>Manual 1688 product upload</h2>
     <p class="hint">Upload the supplier photos and video from your phone, enter the verified listing details, then publish immediately. This form does not save drafts.</p>
     <form id="manualPublishForm">
