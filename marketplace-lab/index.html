@@ -346,7 +346,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   const signResponse=await fetch("/api/marketplace/media-sign",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({kind,type:file.type,size:file.size})});
   const signed=await signResponse.json();
   if(!signResponse.ok)throw new Error(signed.error||"Could not prepare the media upload.");
-  const uploaded=await fetch(signed.upload_url,{method:"POST",headers:{"Content-Type":file.type,"x-upsert":"false"},body:file});
+  const uploaded=await fetch(signed.upload_url,{method:"PUT",headers:{"Content-Type":file.type,"x-upsert":"false"},body:file});
   if(!uploaded.ok){const message=await uploaded.text().catch(()=>"");throw new Error("Media upload failed ("+uploaded.status+"). "+message.slice(0,180));}
   return signed.public_url;
  }
