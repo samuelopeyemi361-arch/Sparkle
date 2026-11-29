@@ -248,15 +248,6 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   }
   return "";
  }
- function validateVariantPrices(text){
-  const lines=String(text||"").split(/\n+/).map(v=>v.trim()).filter(Boolean);
-  for(let i=0;i<lines.length;i++){
-   const price=lines[i].split("|").map(v=>v.trim()).find(v=>/^(price|rmb|supplier price|¥)\s*[:：=]/i.test(v));
-   const amount=price?Number(price.replace(/^[^:：=]+[:：=]/,"").replace(/[¥,]/g,"")):0;
-   if(!(amount>0))return "Add a confirmed supplier price in RMB to variant "+(i+1)+".";
-  }
-  return "";
- }
  function parseSkuEditor(text){
   return String(text||"").split(/\n+/).map(line=>line.trim()).filter(Boolean).slice(0,100).map(line=>{
    const attributes=[];let price=null,stock=null,skuId=null;
