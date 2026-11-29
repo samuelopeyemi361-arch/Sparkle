@@ -25,7 +25,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
 .formgrid{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}.full{grid-column:1/-1}.pricebox{background:#f4f8ff;border:1px solid #dce8ff;border-radius:12px;padding:12px;margin-top:14px}.pricebox strong{font-size:20px;color:var(--navy)}
 .draftlist{display:grid;gap:9px}.draftrow{border:1px solid var(--line);border-radius:11px;padding:11px;display:flex;align-items:center;justify-content:space-between;gap:10px}.draftrow b{font-size:12px}.draftrow small{display:block;color:var(--muted);font-size:11px}.actions{display:flex;gap:7px;flex-wrap:wrap}
 .notice{margin-top:18px;font-size:11px;color:#71809a;line-height:1.6}.checkline{display:flex;align-items:flex-start;gap:8px;font-size:11px;color:#52627c;margin-top:10px}.checkline input{width:auto;margin-top:2px}
-.offer-card{border:1px solid var(--line);border-radius:12px;padding:11px;display:grid;grid-template-columns:72px 1fr;gap:11px;align-items:start}.offer-card img{width:72px;height:72px;object-fit:contain;border-radius:8px;background:#f7f9fc}.offer-card b{font-size:12px;display:block}.offer-card small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.offer-card .actions{margin-top:8px}.offer-card .secondary{font-size:11px;padding:7px 9px}.detailgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.detailcell{background:#f7f9fd;padding:9px;border-radius:9px}.detailcell small{display:block;color:var(--muted);font-size:10px}.detailcell b{font-size:12px;overflow-wrap:anywhere}.detailphotos{display:flex;gap:7px;overflow:auto;padding:7px 0}.detailphotos img{width:64px;height:64px;object-fit:contain;background:#f8faff;border:1px solid var(--line);border-radius:8px}.status{overflow-wrap:anywhere}
+.offer-card{border:1px solid var(--line);border-radius:12px;padding:11px;display:grid;grid-template-columns:72px 1fr;gap:11px;align-items:start}.offer-card img{width:72px;height:72px;object-fit:contain;border-radius:8px;background:#f7f9fc}.offer-card b{font-size:12px;display:block}.offer-card small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.offer-card .actions{margin-top:8px}.offer-card .secondary{font-size:11px;padding:7px 9px}.detailgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.detailcell{background:#f7f9fd;padding:9px;border-radius:9px}.detailcell small{display:block;color:var(--muted);font-size:10px}.detailcell b{font-size:12px;overflow-wrap:anywhere}.detailphotos{display:flex;gap:7px;overflow:auto;padding:7px 0}.detailphotos img{width:112px;height:112px;flex:0 0 112px;object-fit:contain;background:#f8faff;border:1px solid var(--line);border-radius:8px}.status{overflow-wrap:anywhere}
 @media(max-width:760px){.layout{grid-template-columns:1fr}main{margin:19px auto}.intro h1{font-size:23px}}
 @media(max-width:430px){.formgrid{grid-template-columns:1fr}.full{grid-column:auto}.draftrow{align-items:flex-start;flex-direction:column}}
 </style>
@@ -82,7 +82,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
      <div class="full"><label for="importShopName">1688 shop / supplier</label><input id="importShopName" placeholder="Filled when available"></div>
      <div><label for="importSupplierPrice">Supplier price (RMB ¥)</label><input id="importSupplierPrice" type="number" min="0" step="0.01" placeholder="Enter if not returned"></div>
      <div><label for="importMOQ">Minimum order quantity</label><input id="importMOQ" type="number" min="1" step="1" placeholder="Not provided"></div>
-     <div class="full"><label for="importMainImageUrl">Main product photo URL</label><input id="importMainImageUrl" type="url" placeholder="Automatically filled from 1688 when available"></div>
+     <div class="full"><label for="importMainImageUrl">Main product photo URL</label><input id="importMainImageUrl" type="url" placeholder="Automatically filled from 1688 when available"><div id="importPhotoPreview" class="detailphotos" aria-live="polite"></div></div><div class="full"><label for="importGalleryImageUrls">Additional product photo URLs (one per line)</label><textarea id="importGalleryImageUrls" placeholder="Paste extra 1688 photo links here, one URL per line"></textarea><p class="hint">Photos are loaded through the Marketplace preview to avoid broken thumbnails from 1688 image hotlink protection.</p></div>
      <div class="full"><label for="importVariants">Available colour / size / model combinations (English)</label><textarea id="importVariants" placeholder="One exact 1688 option per line, e.g. Colour: Black | Size: M | Price: 12.50 | Stock: 20"></textarea><p class="hint">Keep only combinations the 1688 supplier actually sells. You can add multiple colours in one size or multiple sizes in one colour.</p></div>
      <div><label for="importWeight">Packed weight (kg) — required to publish</label><input id="importWeight" type="number" min="0.001" step="0.001" placeholder="Enter supplier-confirmed weight"></div>
      <div><label for="importLength">Packed length (cm)</label><input id="importLength" type="number" min="0" step="0.1" placeholder="Not provided"></div>
@@ -243,6 +243,11 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    return {sku_id:null,attributes,price_rmb:price,stock,admin_entered:true};
   }).filter(row=>row.attributes.length);
  }
+ function renderImportPhotoPreview(){
+  const root=$("importPhotoPreview");if(!root)return;
+  const urls=[$("importMainImageUrl").value.trim(),...$("importGalleryImageUrls").value.split(/\n+/).map(v=>v.trim())].filter(Boolean);
+  root.innerHTML=[...new Set(urls)].slice(0,12).map(url=>'<img src="/api/marketplace/1688-image?url='+encodeURIComponent(url)+'" alt="1688 product photo" loading="lazy" referrerpolicy="no-referrer">').join("");
+ }
  function updateLinkImportPrice(){
   const r=Number($("importSupplierPrice").value),rate=Number($("importRate").value);
   $("linkImportNairaPrice").textContent=r>0&&rate>0?money(r*rate):"₦ —";
@@ -269,6 +274,8 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    $("importSupplierPrice").value=selected1688.supplier_price_rmb??"";
    $("importMOQ").value=selected1688.moq??"";
    $("importMainImageUrl").value=selected1688.image_url;
+   $("importGalleryImageUrls").value=selected1688.gallery_urls.join("\n");
+   renderImportPhotoPreview();
    $("importVariants").value=selected1688.variants.map(formatImportedVariant).filter(Boolean).join("\n");
    selected1688.originalVariantsText=$("importVariants").value;
    $("importWeightConfirmed").checked=false;
@@ -290,7 +297,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     '<div class="detailcell"><small>Supplier price</small><b>'+(selected1688.supplier_price_rmb!=null?"¥"+esc(selected1688.supplier_price_rmb):"Not returned")+'</b></div>'+
     '<div class="detailcell"><small>Variants</small><b>'+selected1688.variants.length+'</b></div>'+
     '<div class="detailcell"><small>Minimum order</small><b>'+esc(selected1688.moq||"Not provided")+'</b></div></div>'+
-    (images.length?'<div class="detailphotos">'+images.map(url=>'<img src="'+esc(url)+'" alt="Product photo" loading="lazy">').join("")+'</div>':'<div class="status error">No product photos were exposed by 1688. Paste a supplier image link into the Main product photo field before saving.</div>')+
+    (images.length?'<div class="detailphotos">'+images.map(url=>'<img src="/api/marketplace/1688-image?url='+encodeURIComponent(url)+'" alt="Product photo" loading="lazy" referrerpolicy="no-referrer">').join("")+'</div>':'<div class="status error">No product photos were exposed by 1688. Paste the main photo link and any extra photo links into the fields below.</div>')+
     '<div class="status">'+(ex.title?"Title read":"Title not found")+' · '+(ex.photos||0)+' photo(s) · '+(ex.supplier_price?"price found":"price not returned")+' · '+(ex.variants||0)+' variant record(s) · '+(ex.weight?"weight found":"weight not provided")+'</div></div>';
    $("importLogisticsStatus").textContent=selected1688.package_weight_kg!=null?"1688 listing shows "+selected1688.package_weight_kg+" kg, but this is NOT confirmed. Ask the supplier to confirm the gross packed weight and record their reply below.":"1688 did not provide a reliable packed weight. Ask the supplier and enter the confirmed figure below.";
    if(selected1688.package_length_cm==null&&selected1688.package_width_cm==null&&selected1688.package_height_cm==null)$("importLogisticsStatus").textContent+=" Packed dimensions were not provided either.";
@@ -307,6 +314,8 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    $("importSupplierPrice").value="";
    $("importMOQ").value="";
    $("importMainImageUrl").value="";
+   $("importGalleryImageUrls").value="";
+   renderImportPhotoPreview();
    $("importVariants").value="";
    $("importWeight").value="";
    $("importLength").value="";
@@ -326,16 +335,19 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   }finally{button.disabled=false;button.textContent="Read product details"}
  }
  ["importSupplierPrice","importRate","importTitle","importMainImageUrl","importCategory"].forEach(id=>{ $(id).addEventListener("input",updateLinkImportPrice); $(id).addEventListener("change",updateLinkImportPrice); });
+ $("importMainImageUrl").addEventListener("input",renderImportPhotoPreview);
+ $("importGalleryImageUrls").addEventListener("input",renderImportPhotoPreview);
  $("linkImportUrl").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();inspect1688Link()}});
  $("inspect1688Link").addEventListener("click",inspect1688Link);
  async function save1688Draft(){
   if(!selected1688)return;
   const title=$("importTitle").value.trim(),rate=Number($("importRate").value),supplierPrice=Number($("importSupplierPrice").value),imageUrl=$("importMainImageUrl").value.trim();
+  const manualGalleryUrls=$("importGalleryImageUrls").value.split(/\n+/).map(v=>v.trim()).filter(Boolean);
   if(!title){setImportStatus("Enter the product title.","error");return}
   if(!(supplierPrice>0)){setImportStatus("Enter or confirm the supplier price in RMB.","error");return}
   if(!(rate>0)){setImportStatus("Set the approved RMB-to-NGN exchange rate first.","error");return}
   if(!imageUrl){setImportStatus("A product photo is required before saving.","error");return}
-  if(!normalizeImageUrl(imageUrl)){setImportStatus("Use a valid 1688 or Alibaba CDN image URL.","error");return}
+  if(!normalizeImageUrl(imageUrl)||manualGalleryUrls.some(url=>!normalizeImageUrl(url))){setImportStatus("Use valid 1688 or Alibaba CDN image URLs for all product photos.","error");return}
   const button=$("save1688Draft");button.disabled=true;button.textContent="Saving product photos…";
   try{
    const checkedAt=new Date().toISOString();
@@ -357,7 +369,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     supplier_quality_data:selected1688.supplier_quality_data||{},
     supplier_price_rmb:supplierPrice,exchange_rate_ngn_per_rmb:rate,status:"draft",
     category:$("importCategory").value,variants,minimum_order_quantity:nullableNumber("importMOQ"),
-    image_url:imageUrl,gallery_urls:selected1688.gallery_urls||[],
+    image_url:imageUrl,gallery_urls:[...(selected1688.gallery_urls||[]),...manualGalleryUrls.filter(url=>url!==imageUrl)].slice(0,11),
     package_weight_kg:weight,package_length_cm:nullableNumber("importLength"),
     package_width_cm:nullableNumber("importWidth"),package_height_cm:nullableNumber("importHeight"),
     package_weight_source:weight===null?null:(selected1688.package_weight_source||"1688 listing; supplier confirmation required"),
