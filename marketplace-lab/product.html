@@ -29,10 +29,9 @@
     const image=document.createElement("meta");
     image.setAttribute("property","og:image");image.content=images[0]||"";document.head.appendChild(image);
     const visual=(images.length||videos.length)
-      ? '<div class="visual">'+videos.map((url,i)=>'<video controls playsinline preload="metadata" style="width:100%;max-height:320px;object-fit:contain;background:#101828;border-radius:10px" src="'+esc(url)+' aria-label="Product video '+(i+1)+'"></video>').join("")+(images.length?'<img class="hero" id="productHero" src="'+esc(images[0])+'" alt="'+esc(p.title)+'">'+
-        (images.length>1?'<div class="thumbs" role="group" aria-label="Product photos">'+images.map((url,i)=>'<button type="button" class="thumb'+(i===0?' active':'')+'" data-image-index="'+i+'" aria-label="View product photo '+(i+1)+'" aria-pressed="'+(i===0?'true':'false')+'"><img src="'+esc(url)+'" alt=""></button>').join("")+'</div>':"")+
+      ? '<div class="visual">'+videos.map((url,i)=>'<video controls playsinline preload="metadata" style="width:100%;max-height:320px;object-fit:contain;background:#101828;border-radius:10px" src="'+esc(url)+'" aria-label="Product video '+(i+1)+'"></video>').join("")+(images.length?'<img class="hero" id="productHero" src="'+esc(images[0])+'" alt="'+esc(p.title)+'">'+
+        (images.length>1?'<div class="thumbs" role="group" aria-label="Product photos">'+images.map((url,i)=>'<button type="button" class="thumb'+(i===0?' active':'')+'" data-image-index="'+i+'" aria-label="View product photo '+(i+1)+'" aria-pressed="'+(i===0?'true':'false')+'"><img src="'+esc(url)+'" alt=""></button>').join("")+'</div>':""):"")+
         '</div>'
-      :"")
       : '<div class="visual"><div class="muted">Product photo unavailable</div></div>';
     const quality=p.quality_checked===true
       ? '<div class="quality"><strong>Quality checked by TheSparkle</strong>'+(p.product_quality_notes?'<div>'+esc(p.product_quality_notes)+'</div>':'')+'</div>'
