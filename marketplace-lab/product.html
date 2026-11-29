@@ -154,14 +154,14 @@
   <div class="freight-grid" role="group" aria-label="Choose freight method">
     <button type="button" class="freight-option active" data-freight="sea" aria-pressed="true">
       <span class="freight-badge">Cheapest</span><span class="freight-mode">🚢 <b>Sea</b></span>
-      <span class="freight-price"><small>from</small> ₦3,431</span><span class="freight-duration">70–90 days</span>
+      <span class="freight-price"><small>Rate</small> ₦462,700 / CBM</span><span class="freight-duration">70–90 days</span>
     </button>
     <button type="button" class="freight-option" data-freight="air" aria-pressed="false">
       <span class="freight-badge">Fastest</span><span class="freight-mode">✈️ <b>Air</b></span>
-      <span class="freight-price"><small>from</small> ₦16,101</span><span class="freight-duration">15–25 days</span>
+      <span class="freight-price"><small>Rate</small> ₦15,300 / kg</span><span class="freight-duration">15–25 days</span>
     </button>
   </div>
-  <div class="volume-meta">Volume 0.0059–0.0064 m³ · ₦585,750/m³ · For 1 pc</div>
+  <div class="volume-meta" id="productVolumeMeta">Sea shipping is calculated from packed carton dimensions. Air shipping is calculated from confirmed packed weight.</div>
   <div class="transit-timeline">
     <div class="transit-leg">
       <div class="timeline-mark sea-mark"></div>
@@ -187,6 +187,17 @@
       if(target)target.scrollIntoView({behavior:"smooth",block:"start"});
       sectionTabs.forEach(item=>{const active=item===tab;item.classList.toggle("active",active);if(active)item.setAttribute("aria-current","page");else item.removeAttribute("aria-current")});
     }));
+    const productVolumeMeta=document.getElementById("productVolumeMeta");
+    if(productVolumeMeta){
+      const l=Number(p.package_length_cm),w=Number(p.package_width_cm),h=Number(p.package_height_cm);
+      const weight=Number(p.package_weight_kg);
+      const hasDimensions=l>0&&w>0&&h>0;
+      const cbm=hasDimensions?(l*w*h)/1000000:null;
+      const formatNaira=value=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(value);
+      const seaText=cbm===null?"Sea estimate needs the packed carton dimensions.":"Sea for 1 pc: "+formatNaira(cbm*462700)+" ("+cbm.toFixed(6)+" m³)";
+      const airText=weight>0?"Air for 1 pc: "+formatNaira(weight*15300)+" ("+weight.toFixed(3)+" kg)":"Air estimate needs a confirmed packed weight.";
+      productVolumeMeta.textContent=seaText+" · "+airText;
+    }
     const freightButtons=[...document.querySelectorAll("[data-freight]")];
     const transitNode=document.getElementById("internationalTransit");
     const arrivalNode=document.getElementById("arrivalRange");
@@ -272,6 +283,10 @@
           cart_key:cartKey,product_slug:p.slug,product_title:p.title,image_url:p.image_url||"",
           sku_id:sku.skuId||key,attributes:sku.attributes,price_rmb:sku.priceRmb,
           exchange_rate_ngn_per_rmb:Number(p.exchange_rate_ngn_per_rmb),unit_price_ngn:unitPrice,
+          package_weight_kg:Number(p.package_weight_kg)||null,
+          package_length_cm:Number(p.package_length_cm)||null,
+          package_width_cm:Number(p.package_width_cm)||null,
+          package_height_cm:Number(p.package_height_cm)||null,
           stock:sku.stock,quantity:cartQuantity
         };
         const nextCart=cart.filter(item=>item.cart_key!==cartKey);
