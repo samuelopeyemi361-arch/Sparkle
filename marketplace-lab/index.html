@@ -34,7 +34,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
 
 @media(max-width:760px){.layout{grid-template-columns:1fr}main{margin:19px auto}.intro h1{font-size:23px}}
 @media(max-width:430px){.formgrid{grid-template-columns:1fr}.full{grid-column:auto}.draftrow{align-items:flex-start;flex-direction:column}}
-</style>
+.variant-builder{display:grid;gap:10px;margin-top:8px}.variant-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcff}.variant-card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.variant-card-head b{font-size:12px}.variant-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}.variant-fields label{margin:8px 0 5px}.variant-add{margin-top:8px}.variant-price{border-color:#9bbcff!important;background:#f5f8ff!important}.variant-remove{background:#fff0ef;color:#a12d27;border-radius:8px;padding:7px 10px;font-size:11px;font-weight:800}@media(max-width:430px){.variant-fields{grid-template-columns:1fr}}</style>
 </head>
 <body>
 <header><div class="brand">TheSparkle <small>MARKETPLACE · PRIVATE BUILD LAB</small></div></header>
@@ -80,7 +80,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
      <div><label for="importSupplierPrice">Supplier price (RMB ¥)</label><input id="importSupplierPrice" type="number" min="0" step="0.01" placeholder="Enter if not returned"></div>
      <div><label for="importMOQ">Minimum order quantity</label><input id="importMOQ" type="number" min="1" step="1" placeholder="Not provided"></div>
      <div class="full"><label for="importMainImageUrl">Main product photo URL</label><input id="importMainImageUrl" type="url" placeholder="Automatically filled from 1688 when available"><div id="importPhotoPreview" class="detailphotos" aria-live="polite"></div></div><div class="full"><label for="importGalleryImageUrls">Additional product photo URLs (one per line)</label><textarea id="importGalleryImageUrls" placeholder="Paste extra 1688 photo links here, one URL per line"></textarea><p class="hint">Photos are loaded through the Marketplace preview to avoid broken thumbnails from 1688 image hotlink protection.</p></div>
-     <div class="full"><label for="importVariants">Available colour / size / model combinations (English)</label><textarea id="importVariants" placeholder="One exact 1688 option per line, e.g. Colour: Black | Size: M | Price: 12.50 | Stock: 20"></textarea><p class="hint">Keep only combinations the 1688 supplier actually sells. You can add multiple colours in one size or multiple sizes in one colour.</p></div>
+     <div class="full"><label>Colour / size / model combinations (English)</label><div id="importVariantBuilder" class="variant-builder"></div><textarea id="importVariants" hidden></textarea><p class="hint">Add each exact supplier option separately. Enter its own confirmed RMB price. Only add combinations the supplier actually sells.</p></div>
      <div><label for="importWeight">Packed weight (kg) — required to publish</label><input id="importWeight" type="number" min="0.001" step="0.001" placeholder="Enter supplier-confirmed weight"></div>
      <div><label for="importLength">Packed length (cm)</label><input id="importLength" type="number" min="0" step="0.1" placeholder="Not provided"></div>
      <div><label for="importWidth">Packed width (cm)</label><input id="importWidth" type="number" min="0" step="0.1" placeholder="Not provided"></div>
@@ -106,7 +106,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
       <div class="full"><label for="manualTitle">Product name in English *</label><input id="manualTitle" maxlength="240" required placeholder="Enter product name"></div>
       <div class="full"><label for="manualDescription">Product description and specifications</label><textarea id="manualDescription" placeholder="Only include details verified from the supplier"></textarea></div>
       <div><label for="manualCategory">Category *</label><select id="manualCategory" required><option value="">Choose category</option><option>Gadgets & electronics</option><option>Home appliances</option><option>Kitchen & dining</option><option>Toys & kids</option><option>Phone accessories</option><option>Fashion</option><option>Beauty & personal care</option><option>Baby & kids</option><option>Automotive</option><option>Sports & outdoors</option><option>Tools & hardware</option><option>Office supplies</option><option>Home essentials</option><option>Other</option></select></div>
-      <div class="full"><label for="manualVariants">Available colour / size / model combinations</label><textarea id="manualVariants" placeholder="One option per line: Colour: Black | Size: 42 | Price: 35 | Stock: 12"></textarea><p class="hint">Add every supplier-confirmed combination. Each option can have its own price and stock.</p></div>
+      <div class="full"><label>Available colour / size / model combinations</label><div id="manualVariantBuilder" class="variant-builder"></div><textarea id="manualVariants" hidden></textarea><p class="hint">Add every supplier-confirmed combination. Each row has its own RMB price and stock.</p></div>
       <div><label for="manualRmb">Supplier price (RMB ¥) *</label><input id="manualRmb" type="number" min="0.01" step="0.01" required placeholder="0.00"></div>
       <div><label>Current admin exchange rate</label><input id="manualRateDisplay" type="text" readonly placeholder="Set the rate above"></div>
       <div><label for="manualMoq">Minimum order quantity</label><input id="manualMoq" type="number" min="1" step="1" placeholder="Supplier MOQ"></div>
@@ -137,7 +137,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
      <div><label for="editProductSource">Supplier source</label><input id="editProductSource" readonly></div>
      <div class="full" id="editSupplierUrlWrap" hidden><label>Original 1688 supplier listing</label><a id="editSupplierUrl" class="secondary" href="#" target="_blank" rel="noopener">Open supplier listing</a></div>
      <div class="full"><label for="editProductDescription">Description and specifications</label><textarea id="editProductDescription" maxlength="20000"></textarea></div>
-     <div class="full"><label for="editProductVariants">Colour / size / model combinations</label><textarea id="editProductVariants" placeholder="One exact supplier option per line: Colour: Black | Size: 42 | Price: 35 | Stock: 12"></textarea><p class="hint">Each combination needs its own confirmed supplier price in RMB. Do not combine different sizes into one price.</p></div>
+     <div class="full"><label>Colour / size / model combinations</label><div id="editVariantBuilder" class="variant-builder"></div><textarea id="editProductVariants" hidden></textarea><p class="hint">Each combination needs its own confirmed supplier price in RMB. Do not combine different sizes into one price.</p></div>
      <div><label for="editProductRmb">Base supplier price (RMB ¥) *</label><input id="editProductRmb" type="number" min="0.01" step="0.01" required></div>
      <div><label for="editProductRate">Saved exchange rate (₦ per RMB) *</label><input id="editProductRate" type="number" min="0.0001" step="0.0001" required></div>
      <div><label for="editProductMoq">Minimum order quantity</label><input id="editProductMoq" type="number" min="1" step="1"></div>
@@ -205,6 +205,39 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    labels=simple.slice(0,4);
   }
   return labels.join(" | ")||"Product option";
+ }
+ function parseVariantRows(text){
+  return String(text||"").split(/\\n+/).map(line=>line.trim()).filter(Boolean).map(line=>{
+   const row={attributes:[],skuId:"",price:"",stock:""};
+   line.split("|").map(part=>part.trim()).filter(Boolean).forEach(part=>{
+    const m=part.match(/^([^:：=]+)\\s*[:：=]\\s*(.*)$/);if(!m)return;
+    const k=m[1].trim(),v=m[2].trim(),n=k.toLowerCase();
+    if(/^(sku|sku id|sku_id|spec id)$/.test(n))row.skuId=v;
+    else if(/^(price|rmb|supplier price|¥)$/.test(n))row.price=v;
+    else if(/^(stock|inventory|quantity|qty)$/.test(n))row.stock=v;
+    else row.attributes.push(k+": "+v);
+   });
+   return row;
+  });
+ }
+ function syncVariantBuilder(textareaId,hostId){
+  const source=$(textareaId),host=$(hostId);if(!source||!host)return;
+  let rows=parseVariantRows(source.value);
+  const render=()=>{
+   host.innerHTML=rows.map((row,i)=>'<div class="variant-card"><div class="variant-card-head"><b>Variant '+(i+1)+'</b>'+(rows.length>1?'<button type="button" class="variant-remove" data-remove-variant="'+i+'">Remove</button>':'')+'</div><div class="variant-fields"><div class="full"><label>Colour / size / model *</label><input data-variant-attr="'+i+'" value="'+esc(row.attributes.join(" | "))+'" placeholder="Colour: Black | Size: 42"></div><div><label>Supplier price (RMB ¥) *</label><input class="variant-price" type="number" min="0.01" step="0.01" data-variant-price="'+i+'" value="'+esc(row.price)+'" placeholder="Enter confirmed price"></div><div><label>Stock (optional)</label><input type="number" min="0" step="1" data-variant-stock="'+i+'" value="'+esc(row.stock)+'" placeholder="Supplier stock"></div><div class="full"><label>Supplier SKU ID (optional)</label><input data-variant-sku="'+i+'" value="'+esc(row.skuId)+'" placeholder="1688 SKU ID"></div></div></div>').join("")+'<button type="button" class="secondary variant-add" id="'+hostId+'Add">+ Add another variant</button>';
+   host.querySelectorAll("[data-variant-attr],[data-variant-price],[data-variant-stock],[data-variant-sku]").forEach(input=>input.addEventListener("input",()=>{
+    const i=Number(input.dataset.variantAttr??input.dataset.variantPrice??input.dataset.variantStock??input.dataset.variantSku);
+    rows[i].attributes=[...host.querySelector('[data-variant-attr="'+i+'"]').value.split("|").map(v=>v.trim()).filter(Boolean)];
+    rows[i].price=host.querySelector('[data-variant-price="'+i+'"]').value;
+    rows[i].stock=host.querySelector('[data-variant-stock="'+i+'"]').value;
+    rows[i].skuId=host.querySelector('[data-variant-sku="'+i+'"]').value;
+    serialize();
+   }));
+   host.querySelectorAll("[data-remove-variant]").forEach(button=>button.addEventListener("click",()=>{rows.splice(Number(button.dataset.removeVariant),1);if(!rows.length)rows.push({attributes:[],skuId:"",price:"",stock:""});render();serialize()}));
+   $(hostId+"Add").addEventListener("click",()=>{rows.push({attributes:[],skuId:"",price:"",stock:""});render()});
+  };
+  const serialize=()=>{source.value=rows.map(row=>[...row.attributes,...(row.skuId?["SKU: "+row.skuId]:[]),...(row.price?["Price: "+row.price]:[]),...(row.stock!==""?["Stock: "+row.stock]:[])].join(" | ")).filter(Boolean).join("\\n");};
+  render();
  }
  function parseSkuEditor(text){
   return String(text||"").split(/\n+/).map(line=>line.trim()).filter(Boolean).slice(0,100).map(line=>{
@@ -327,6 +360,8 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  }
  ["importSupplierPrice","importRate","importTitle","importMainImageUrl","importCategory"].forEach(id=>{ $(id).addEventListener("input",updateLinkImportPrice); $(id).addEventListener("change",updateLinkImportPrice); });
  $("importMainImageUrl").addEventListener("input",renderImportPhotoPreview);
+ syncVariantBuilder("importVariants","importVariantBuilder");
+ syncVariantBuilder("manualVariants","manualVariantBuilder");
  $("importGalleryImageUrls").addEventListener("input",renderImportPhotoPreview);
  $("linkImportUrl").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();inspect1688Link()}});
  $("inspect1688Link").addEventListener("click",inspect1688Link);
@@ -509,6 +544,7 @@ async function openProductEditor(slug){
   $("editSupplierUrlWrap").hidden=!validSupplierLink;
   if(validSupplierLink){$("editSupplierUrl").href=supplierParsed.href;$("editSupplierUrl").textContent="Open 1688 offer "+String(product.supplier_offer_id||"");}
   $("editProductVariants").value=(Array.isArray(product.variants)?product.variants:[]).map(formatImportedVariant).join("\n");
+  syncVariantBuilder("editProductVariants","editVariantBuilder");
   $("editProductGallery").value=(Array.isArray(product.gallery_urls)?product.gallery_urls:[]).join("\n");
   $("editProductVideos").value=(Array.isArray(product.video_urls)?product.video_urls:[]).join("\n");
   $("editProductWeightConfirmed").checked=product.package_weight_confirmed===true;
