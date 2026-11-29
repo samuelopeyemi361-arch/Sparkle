@@ -42,7 +42,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     <label for="linkImportUrl">1688 product link</label>
     <input id="linkImportUrl" type="url" inputmode="url" placeholder="https://detail.1688.com/offer/123456789.html">
     <button class="primary" id="inspect1688Link" type="button">Read product details</button>
-    <p class="hint">No paid product-search subscription or API credits are used. Product names, specifications and options are converted to English before they can be saved. If English translation cannot be verified, the import stops instead of saving Chinese text. Some 1688 pages hide details or logistics data; anything not supplied stays blank for you to confirm with the supplier.</p>
+    <p class="hint">No paid product-search subscription or API credits are used. Product names, specifications and options are converted to English before they can be saved. Readable product data and photos are kept even if translation is unavailable; untranslated fields stay blank for you to complete in English. Some 1688 pages hide details or logistics data; anything not supplied stays blank for you to confirm with the supplier.</p>
    </section>
    <section class="panel">
     <h2>Admin RMB → NGN exchange rate</h2>
@@ -306,7 +306,8 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    setImportStatus(ex.english_fields_missing?.length ? "1688 product data and photos were extracted. Some Chinese text could not be translated, so those fields were left blank: "+ex.english_fields_missing.join(", ")+". Enter those details in English before saving." : "Product information read from the 1688 link. Check the photos and correct any missing details before saving.","ok");
   }catch(error){
    const offerMatch=url.match(/(?:offer|product)\/(\d+)(?:\.html)?/i);
-   selected1688={offerId:offerMatch?offerMatch[1]:"",title:"",supplier_url:url,supplier_price_rmb:null,image_url:"",gallery_urls:[],description:"",variants:[],moq:"",supplier_shop_name:"",supplier_quality_data:{},package_weight_kg:null,package_length_cm:null,package_width_cm:null,package_height_cm:null,package_weight_source:"manual"};
+   let queryOfferId="";try{const parsedUrl=new URL(url);queryOfferId=parsedUrl.searchParams.get("offerId")||parsedUrl.searchParams.get("offerid")||parsedUrl.searchParams.get("id")||""}catch(_){}
+   selected1688={offerId:(offerMatch?offerMatch[1]:queryOfferId),title:"",supplier_url:url,supplier_price_rmb:null,image_url:"",gallery_urls:[],description:"",variants:[],moq:"",supplier_shop_name:"",supplier_quality_data:{},package_weight_kg:null,package_length_cm:null,package_width_cm:null,package_height_cm:null,package_weight_source:"manual"};
    $("detailOfferId").textContent=selected1688.offerId?"1688 offer "+selected1688.offerId:"1688 product link";
    $("importTitle").value="";
    $("importDescription").value="";
