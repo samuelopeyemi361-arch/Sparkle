@@ -82,7 +82,7 @@ function withVariantStartingPrice(product) {
   if (!product || typeof product !== "object") return product;
   const rate = Number(product.exchange_rate_ngn_per_rmb);
   const prices = (Array.isArray(product.variants) ? product.variants : [])
-    .filter(variant => variant && variant.stock !== 0)
+    .filter(variant => variant && (variant.stock == null || Number(variant.stock) > 0))
     .map(variant => Number(variant.price_rmb ?? variant.priceRmb ?? variant.price ?? 0))
     .filter(price => Number.isFinite(price) && price > 0);
   const supplierRmb = prices.length ? Math.min(...prices) : Number(product.supplier_price_rmb);
@@ -316,6 +316,8 @@ module.exports = async function handler(req, res) {
     const slugBase = slugify(p.slug || title) || "1688-product";
     const slugSuffix = source === "1688" ? offerId.toLowerCase() : crypto.randomBytes(3).toString("hex");
     const slug = slugBase + "-" + slugSuffix;
+    const normalizedVariants = canonicalizeVariants(Array.isArray(p.variants) ? p.variants : []).variants;
+    const variantStartingPrices = normalizedVariants.map(variant => Number(variant.price_rmb)).filter(price => Number.isFinite(price) && price > 0);
     const row = {
       slug, source,
       supplier_url: p.supplier_url || null,
@@ -326,7 +328,7 @@ module.exports = async function handler(req, res) {
       video_urls: videoUrls,
       description: p.description || null,
       category: p.category || null,
-      variants: canonicalizeVariants(Array.isArray(p.variants) ? p.variants : []).variants,
+      variants: normalizedVariants,
       supplier_shop_name: p.supplier_shop_name ? String(p.supplier_shop_name).slice(0, 300) : null,
       minimum_order_quantity: minimumOrderQuantity,
       package_weight_kg: packageWeightKg,
@@ -343,7 +345,7 @@ module.exports = async function handler(req, res) {
       supplier_quality_data: supplierQualityData,
       supplier_price_rmb: rmb,
       exchange_rate_ngn_per_rmb: rate,
-      product_price_ngn: Math.round(((canonicalizeVariants(Array.isArray(p.variants) ? p.variants : []).variants.filter(variant => Number(variant.price_rmb) > 0).length ? Math.min(...canonicalizeVariants(Array.isArray(p.variants) ? p.variants : []).variants.filter(variant => Number(variant.price_rmb) > 0).map(variant => Number(variant.price_rmb))) : rmb) * rate * 100) / 100,
+      product_price_ngn: Math.round((variantStartingPrices.length ? Math.min(...variantStartingPrices) : rmb) * rate * 100) / 100,
       status,
       source_checked_at: p.source_checked_at || null,
       last_supplier_sync_at: p.last_supplier_sync_at || null
