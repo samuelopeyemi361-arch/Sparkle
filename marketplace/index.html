@@ -96,7 +96,7 @@ const [catRes,prodRes]=await Promise.all([fetch("/api/marketplace/categories"),f
 if(!catRes.ok||!prodRes.ok)throw new Error("Catalogue unavailable");
 const catData=await catRes.json(),prodData=await prodRes.json();
 const remote=Array.isArray(catData.categories)?catData.categories:[];
-categories=(remote.length?remote.map(c=>({...c,image_url:c.image_url||c.image||null})):fallback.map(([name,slug,image])=>({name,slug,image_url:image})));
+categories=(remote.length?remote.map((c,i)=>{const key=String(c.slug||c.name||"").toLowerCase();const match=fallback.find(x=>key.includes(x[1])||x[0].toLowerCase()===String(c.name||"").toLowerCase())||fallback[i%fallback.length];return {...c,image_url:c.image_url||c.image||match[2]}}):fallback.map(([name,slug,image])=>({name,slug,image_url:image})));
 products=Array.isArray(prodData.products)?prodData.products:[];
 const productCats=[...new Set(products.map(p=>String(p.category||"").trim()).filter(Boolean))];
 productCats.forEach(name=>{if(!categories.some(c=>String(c.name).toLowerCase()===name.toLowerCase()))categories.push({name,slug:name.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")})});
