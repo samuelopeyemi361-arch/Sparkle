@@ -101,7 +101,6 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     <p class="hint">Upload the supplier photos and video from your phone, enter the verified listing details, then publish immediately. This form does not save drafts.</p>
     <form id="manualPublishForm">
      <div class="formgrid">
-      <div class="full"><label for="manualSupplierUrl">Direct 1688 product link *</label><input id="manualSupplierUrl" type="url" required inputmode="url" placeholder="https://detail.1688.com/offer/123456789.html"></div>
       <div class="full"><label for="manualTitle">Product name in English *</label><input id="manualTitle" maxlength="240" required placeholder="Enter product name"></div>
       <div class="full"><label for="manualDescription">Product description and specifications</label><textarea id="manualDescription" placeholder="Only include details verified from the supplier"></textarea></div>
       <div><label for="manualCategory">Category *</label><select id="manualCategory" required><option value="">Choose category</option><option>Gadgets & electronics</option><option>Home appliances</option><option>Kitchen & dining</option><option>Toys & kids</option><option>Phone accessories</option><option>Fashion</option><option>Beauty & personal care</option><option>Baby & kids</option><option>Automotive</option><option>Sports & outdoors</option><option>Tools & hardware</option><option>Office supplies</option><option>Home essentials</option><option>Other</option></select></div>
@@ -364,15 +363,8 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  async function publishManualProduct(event){
   event.preventDefault();
   const form=$("manualPublishForm"),button=$("manualPublishButton"),status=$("manualUploadStatus");
-  const supplierUrl=$("manualSupplierUrl").value.trim(),rmb=Number($("manualRmb").value),weight=Number($("manualWeight").value);
+  const rmb=Number($("manualRmb").value),weight=Number($("manualWeight").value);
   const photos=[...$("manualPhotos").files],videos=[...$("manualVideos").files];
-  let offerId="";
-  try{
-   const u=new URL(supplierUrl);
-   const match=u.hostname.toLowerCase().match(/(^|\.)1688\.com$/)&&u.pathname.match(/\/offer\/(\d+)\.html?$/i);
-   if(match)offerId=match[1];
-  }catch(_){}
-  if(!offerId){status.textContent="Use the direct 1688 product-detail link (detail.1688.com/offer/…).";status.className="status error";return}
   if(!savedRate){status.textContent="Set and save the admin RMB-to-NGN exchange rate first.";status.className="status error";return}
   if(!(rmb>0)||!(weight>0)||photos.length<1||photos.length>12||videos.length>3){status.textContent="Enter a valid supplier price and packed weight, add 1–12 photos, and no more than 3 videos.";status.className="status error";return}
   if(!$("manualWeightConfirmed").checked||$("manualWeightNote").value.trim().length<8){status.textContent="Supplier-confirmed packed weight and its confirmation record are required.";status.className="status error";return}
@@ -389,7 +381,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    const variants=parseSkuEditor($("manualVariants").value);
    const checkedAt=new Date().toISOString();
    const body={
-    source:"1688",status:"published",supplier_url:supplierUrl,supplier_offer_id:offerId,
+    source:"manual",status:"published",
     title:$("manualTitle").value.trim(),description:$("manualDescription").value.trim(),
     category:$("manualCategory").value,supplier_shop_name:$("manualSupplier").value.trim(),
     variants,supplier_price_rmb:rmb,exchange_rate_ngn_per_rmb:savedRate,
@@ -397,12 +389,12 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
     image_url:imageUrls[0],gallery_urls:imageUrls.slice(1),video_urls:videoUrls,
     package_weight_kg:weight,package_length_cm:nullable("manualLength"),
     package_width_cm:nullable("manualWidth"),package_height_cm:nullable("manualHeight"),
-    package_weight_source:"confirmed directly with 1688 supplier",
+    package_weight_source:"manually confirmed with supplier",
     package_weight_confirmed:true,package_weight_confirmation_note:$("manualWeightNote").value.trim(),
     quality_checked:true,product_quality_notes:$("manualQualityNotes").value.trim(),
     source_checked_at:checkedAt
    };
-   status.textContent="Publishing the verified product…";
+   status.textContent="Publishing your manually entered product…";
    const response=await fetch("/api/marketplace/product",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
    const result=await response.json();
    if(!response.ok)throw new Error(result.error||"Product could not be published.");
