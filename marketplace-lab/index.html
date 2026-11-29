@@ -135,6 +135,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
      <div class="full"><label for="editProductTitle">Product title *</label><input id="editProductTitle" maxlength="240" required></div>
      <div><label for="editProductCategory">Category</label><input id="editProductCategory" maxlength="120"></div>
      <div><label for="editProductSource">Supplier source</label><input id="editProductSource" readonly></div>
+     <div class="full" id="editSupplierUrlWrap" hidden><label>Original 1688 supplier listing</label><a id="editSupplierUrl" class="secondary" href="#" target="_blank" rel="noopener">Open supplier listing</a></div>
      <div class="full"><label for="editProductDescription">Description and specifications</label><textarea id="editProductDescription" maxlength="20000"></textarea></div>
      <div class="full"><label for="editProductVariants">Colour / size / model combinations</label><textarea id="editProductVariants" placeholder="One exact supplier option per line: Colour: Black | Size: 42 | Price: 35 | Stock: 12"></textarea><p class="hint">Each combination needs its own confirmed supplier price in RMB. Do not combine different sizes into one price.</p></div>
      <div><label for="editProductRmb">Base supplier price (RMB ¥) *</label><input id="editProductRmb" type="number" min="0.01" step="0.01" required></div>
@@ -195,6 +196,8 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
    const label=value.label||value.name||value.skuName||value.specName;
    if(label)labels.push(String(label));
   }
+  const supplierSkuId=value.sku_id||value.skuId||value.specId||"";
+  if(supplierSkuId)labels.push("SKU: "+supplierSkuId);
   if(value.price_rmb!=null)labels.push("Price: "+value.price_rmb);
   if(value.stock!=null)labels.push("Stock: "+value.stock);
   if(!labels.length){
@@ -205,16 +208,17 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  }
  function parseSkuEditor(text){
   return String(text||"").split(/\n+/).map(line=>line.trim()).filter(Boolean).slice(0,100).map(line=>{
-   const attributes=[];let price=null,stock=null;
+   const attributes=[];let price=null,stock=null,skuId=null;
    line.split("|").map(part=>part.trim()).filter(Boolean).forEach(part=>{
     const split=part.match(/^([^:：=]+)\s*[:：=]\s*(.+)$/);
     if(!split){attributes.push({name:"Option "+(attributes.length+1),value:part});return}
     const key=split[1].trim(),value=split[2].trim(),normalized=key.toLowerCase();
+    if(/^(sku|sku id|sku_id|spec id)$/.test(normalized)){skuId=value;return}
     if(/^(price|rmb|supplier price|¥)$/.test(normalized)){const n=Number(value.replace(/[¥,]/g,""));if(Number.isFinite(n)&&n>0)price=n;return}
     if(/^(stock|inventory|quantity|qty)$/.test(normalized)){const n=Number(value.replace(/,/g,""));if(Number.isFinite(n)&&n>=0)stock=n;return}
     attributes.push({name:key,value});
    });
-   return {sku_id:null,attributes,price_rmb:price,stock,admin_entered:true};
+   return {sku_id:skuId,attributes,price_rmb:price,stock,admin_entered:true};
   }).filter(row=>row.attributes.length);
  }
  function renderSwipeMedia(videoUrls,imageUrls){
@@ -499,6 +503,11 @@ async function openProductEditor(slug){
   const product=data.product;
   Object.entries(editFields).forEach(([field,id])=>$(id).value=product[field]??"");
   $("editProductSource").value=product.source==="1688"?"1688 supplier product":"Manual product";
+  const supplierLink=String(product.supplier_url||"");
+  let supplierParsed=null;try{supplierParsed=new URL(supplierLink)}catch(_){}
+  const validSupplierLink=product.source==="1688"&&supplierParsed&&supplierParsed.protocol==="https:"&&(supplierParsed.hostname==="1688.com"||supplierParsed.hostname.endsWith(".1688.com"));
+  $("editSupplierUrlWrap").hidden=!validSupplierLink;
+  if(validSupplierLink){$("editSupplierUrl").href=supplierParsed.href;$("editSupplierUrl").textContent="Open 1688 offer "+String(product.supplier_offer_id||"");}
   $("editProductVariants").value=(Array.isArray(product.variants)?product.variants:[]).map(formatImportedVariant).join("\n");
   $("editProductGallery").value=(Array.isArray(product.gallery_urls)?product.gallery_urls:[]).join("\n");
   $("editProductVideos").value=(Array.isArray(product.video_urls)?product.video_urls:[]).join("\n");
