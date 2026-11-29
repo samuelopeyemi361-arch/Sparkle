@@ -147,12 +147,13 @@ const slides=[
 {kick:"MADE SIMPLE FOR NIGERIA",title:"Your shopping journey starts here.",text:"Choose your products now. Confirm freight after warehouse packing.",image:"https://images.unsplash.com/photo-1472851294608-062f824d29cc?w=1500&q=85"}
 ];
 let categories=[],products=[],active="all",query="",slide=0,allCategoriesVisible=false;
+categories=fallback.map(([name,slug,image])=>({name,slug,image_url:image}));
 function toast(msg){const t=$("toast");t.textContent=msg;t.style.display="block";clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.display="none",2600)}
 function renderCategories(){
 const rail=$("categoryRail");
 rail.classList.toggle("expanded",allCategoriesVisible);
 $("categories").classList.toggle("expanded",allCategoriesVisible);
-rail.innerHTML=categories.map(c=>'<button class="category'+(active===c.slug?' active':'')+'" data-category="'+escapeHtml(c.slug)+'"><span class="category-photo"><img loading="lazy" src="'+escapeHtml(c.image_url||c.image||"")+'" alt="'+escapeHtml(c.name)+'" onerror="this.style.display=\\'none\\'"></span><span class="category-name">'+escapeHtml(c.name)+'</span></button>').join("");
+rail.innerHTML=categories.map(c=>'<button class="category'+(active===c.slug?' active':'')+'" data-category="'+escapeHtml(c.slug)+'"><span class="category-photo"><img loading="lazy" src="'+escapeHtml(c.image_url||c.image||"")+'" alt="'+escapeHtml(c.name)+'" onerror="this.hidden=true"></span><span class="category-name">'+escapeHtml(c.name)+'</span></button>').join("");
 rail.querySelectorAll("[data-category]").forEach(b=>b.addEventListener("click",()=>{active=b.dataset.category;renderCategories();renderProducts()}));
 $("viewAll").textContent=allCategoriesVisible?"Show Less ⌃":"View All ›";
 }
