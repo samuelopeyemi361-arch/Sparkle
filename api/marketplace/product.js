@@ -20,6 +20,63 @@ function hasChinese(value) {
   if (typeof value === "object") return Object.values(value).some(hasChinese);
   return false;
 }
+function canonicalizeVariants(input) {
+  const errors = [];
+  if (!Array.isArray(input)) return { variants: [], errors: ["Product variants must be a list."] };
+  const variants = input.slice(0, 100).map((raw, index) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      errors.push("Variant " + (index + 1) + " is not a valid option record.");
+      return null;
+    }
+    const sourceAttributes = raw.attributes || raw.specAttributes || raw.skuAttributes || raw.properties || [];
+    const attributes = (Array.isArray(sourceAttributes) ? sourceAttributes : []).map((attribute, attributeIndex) => {
+      if (typeof attribute === "string") return { name: "Option " + (attributeIndex + 1), value: attribute.trim() };
+      if (!attribute || typeof attribute !== "object") return null;
+      return {
+        name: String(attribute.name || attribute.attributeName || attribute.attrName || attribute.label || "Option " + (attributeIndex + 1)).trim(),
+        value: String(attribute.value || attribute.attributeValue || attribute.valueName || "").trim()
+      };
+    }).filter(attribute => attribute && attribute.name && attribute.value);
+    if (!attributes.length) errors.push("Variant " + (index + 1) + " needs at least one confirmed option such as colour or size.");
+
+    const rawPrice = raw.price_rmb ?? raw.priceRmb ?? raw.price ?? raw.retailPrice ?? raw.offerPrice;
+    const price = rawPrice === undefined || rawPrice === null || rawPrice === "" ? null : Number(rawPrice);
+    if (price !== null && (!Number.isFinite(price) || price <= 0)) {
+      errors.push("Variant " + (index + 1) + " has an invalid supplier price in RMB.");
+    }
+    const rawStock = raw.stock ?? raw.quantity ?? raw.amountOnSale ?? raw.canBookCount;
+    const stock = rawStock === undefined || rawStock === null || rawStock === "" ? null : Number(rawStock);
+    if (stock !== null && (!Number.isInteger(stock) || stock < 0)) {
+      errors.push("Variant " + (index + 1) + " has invalid stock. Use a whole number of zero or more.");
+    }
+    const normalizedAttributes = attributes.map(attribute => ({
+      name: attribute.name,
+      value: attribute.value
+    }));
+    const suppliedId = String(raw.sku_id || raw.skuId || raw.specId || raw.id || "").trim();
+    const stableKey = JSON.stringify(normalizedAttributes.map(a => [a.name.toLowerCase(), a.value.toLowerCase()]));
+    const skuId = suppliedId || "sku-" + crypto.createHash("sha256").update(stableKey).digest("hex").slice(0, 20);
+    return {
+      ...raw,
+      sku_id: skuId,
+      attributes: normalizedAttributes,
+      price_rmb: price !== null && Number.isFinite(price) && price > 0 ? price : null,
+      stock: stock !== null && Number.isInteger(stock) && stock >= 0 ? stock : null
+    };
+  }).filter(Boolean);
+
+  const identities = new Set();
+  for (const [index, variant] of variants.entries()) {
+    const identity = variant.sku_id;
+    if (identities.has(identity)) errors.push("Duplicate supplier option found at variant " + (index + 1) + ". Each combination must have one unique SKU.");
+    identities.add(identity);
+    if (!(Number(variant.price_rmb) > 0)) {
+      errors.push("Every colour/size combination needs its own confirmed supplier price in RMB. Add a Price to variant " + (index + 1) + ".");
+    }
+  }
+  return { variants, errors: [...new Set(errors)] };
+}
+
 function publicationBlockers(product) {
   const errors = [];
   if (!["1688", "manual"].includes(product.source)) errors.push("Choose a supported supplier source.");
@@ -39,6 +96,10 @@ function publicationBlockers(product) {
   if (product.quality_checked !== true ||
       (product.source !== "manual" && String(product.product_quality_notes || "").trim().length < 12)) {
     errors.push("Product quality must be checked and recorded in English before publishing.");
+  }
+  if (Array.isArray(product.variants) && product.variants.length) {
+    const checkedVariants = canonicalizeVariants(product.variants);
+    errors.push(...checkedVariants.errors);
   }
   if (hasChinese(product.title) || hasChinese(product.description) ||
       hasChinese(product.category) || hasChinese(product.variants) ||
@@ -162,7 +223,7 @@ module.exports = async function handler(req, res) {
     }
     try {
       const publicFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,supplier_price_rmb,exchange_rate_ngn_per_rmb,currency,status,updated_at,product_quality_notes,quality_checked";
-      const adminFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,currency,status,updated_at,supplier_shop_name,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,supplier_quality_data,source,supplier_url";
+      const adminFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,supplier_price_rmb,exchange_rate_ngn_per_rmb,currency,status,updated_at,supplier_shop_name,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,supplier_quality_data,source,supplier_url";
       const fields = adminView ? adminFields : publicFields;
       const statusFilter = adminView ? "" : "&status=eq.published";
       if (!slug) {
@@ -250,7 +311,7 @@ module.exports = async function handler(req, res) {
       video_urls: videoUrls,
       description: p.description || null,
       category: p.category || null,
-      variants: Array.isArray(p.variants) ? p.variants.slice(0, 100) : [],
+      variants: canonicalizeVariants(Array.isArray(p.variants) ? p.variants : []).variants,
       supplier_shop_name: p.supplier_shop_name ? String(p.supplier_shop_name).slice(0, 300) : null,
       minimum_order_quantity: minimumOrderQuantity,
       package_weight_kg: packageWeightKg,
@@ -336,7 +397,7 @@ module.exports = async function handler(req, res) {
         }
         if (u.variants !== undefined) {
           if (!Array.isArray(u.variants) || u.variants.length > 100) return res.status(400).json({ error: "Product variants must be a list of up to 100 entries." });
-          update.variants = u.variants;
+          update.variants = canonicalizeVariants(u.variants).variants;
         }
         if (u.supplier_url !== undefined) update.supplier_url = u.supplier_url ? String(u.supplier_url).slice(0, 2048) : null;
         if (u.supplier_price_rmb !== undefined || u.exchange_rate_ngn_per_rmb !== undefined) {
