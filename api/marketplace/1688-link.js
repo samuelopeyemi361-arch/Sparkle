@@ -114,16 +114,33 @@ async function translateTextToEnglish(value) {
   try { return await pending; }
   catch (error) { translationCache.delete(input); throw error; }
 }
+async function translateOptionalToEnglish(value) {
+  try {
+    const translated = await translateTextToEnglish(value);
+    return hasChinese(translated) ? "" : translated;
+  } catch (_) {
+    // Translation is optional for extraction: leave this one field blank
+    // rather than discarding photos, price, stock or other readable data.
+    return "";
+  }
+}
 async function translateTreeToEnglish(value, depth = 0) {
-  if (depth > 10 || value == null) return value;
-  if (typeof value === "string") return translateTextToEnglish(value);
-  if (Array.isArray(value)) return Promise.all(value.slice(0, 150).map(item => translateTreeToEnglish(item, depth + 1)));
+  if (depth > 10 || value == null) return null;
+  if (typeof value === "string") return translateOptionalToEnglish(value);
+  if (Array.isArray(value)) {
+    const items = await Promise.all(value.slice(0, 150).map(item => translateTreeToEnglish(item, depth + 1)));
+    return items.filter(item => item !== "" && item != null);
+  }
   if (typeof value === "object") {
-    const entries = await Promise.all(Object.entries(value).slice(0, 150).map(async ([key, nested]) => [
-      hasChinese(key) ? await translateTextToEnglish(key) : key,
-      await translateTreeToEnglish(nested, depth + 1)
-    ]));
-    return Object.fromEntries(entries);
+    const result = {};
+    for (const [rawKey, nested] of Object.entries(value).slice(0, 150)) {
+      const key = hasChinese(rawKey) ? await translateOptionalToEnglish(rawKey) : rawKey;
+      if (!key) continue;
+      const translated = await translateTreeToEnglish(nested, depth + 1);
+      if (translated === "" || translated == null) continue;
+      result[key] = translated;
+    }
+    return result;
   }
   return value;
 }
@@ -449,23 +466,33 @@ module.exports = async function handler(req, res) {
     const rawShopName = firstText(valuesForKeys(roots, ["shopName", "sellerName", "companyName", "supplierName"]));
     const rawVariants = skuRowsFrom(roots);
     const rawQualityEvidence = qualityEvidenceFrom(roots);
-    const [title, description, shopName, variants, supplierQualityData] = await Promise.all([
-      translateTextToEnglish(rawTitle),
-      translateTextToEnglish(rawDescription.slice(0, 5000)),
-      translateTextToEnglish(rawShopName),
+    const [title, description, shopName, translatedVariants, supplierQualityData] = await Promise.all([
+      translateOptionalToEnglish(rawTitle),
+      translateOptionalToEnglish(rawDescription.slice(0, 5000)),
+      translateOptionalToEnglish(rawShopName),
       translateTreeToEnglish(rawVariants),
       translateTreeToEnglish(rawQualityEvidence)
     ]);
+    const variants = Array.isArray(translatedVariants) ? translatedVariants.filter(row =>
+      row && typeof row === "object" &&
+      (!Array.isArray(row.attributes) || row.attributes.some(attribute => attribute && attribute.value))
+    ) : [];
     const categoryText = [rawTitle, title, description, firstText(valuesForKeys(roots, ["categoryName", "category", "productCategory"]))].filter(Boolean).join(" ");
     const category = categoryGuess(categoryText);
-    if (hasChinese(title) || hasChinese(description) || hasChinese(shopName) || hasChinese(JSON.stringify(variants)) || hasChinese(JSON.stringify(supplierQualityData))) {
-      throw new Error("Some supplier details could not be translated into English. Nothing has been imported.");
-    }
+    const englishFieldsMissing = [];
+    if (hasChinese(rawTitle) && !title) englishFieldsMissing.push("product title");
+    if (hasChinese(rawDescription) && !description) englishFieldsMissing.push("description");
+    if (hasChinese(rawShopName) && !shopName) englishFieldsMissing.push("supplier name");
+    if (hasChinese(JSON.stringify(rawVariants)) && !variants.length) englishFieldsMissing.push("colour/size variants");
+    if (hasChinese(JSON.stringify(rawQualityEvidence)) && !Object.keys(supplierQualityData || {}).length) englishFieldsMissing.push("supplier quality information");
+
     const challenge = /(验证码|访问验证|访问受限|安全验证|captcha|robot check|请登录)/i.test(html.slice(0, 150000));
-    if (!title && imageUrls.length === 0 && challenge) {
+    const anySourceData = Boolean(rawTitle || rawDescription || rawShopName || imageUrls.length ||
+      supplierPrice != null || rawVariants.length || minQty != null);
+    if (!anySourceData && challenge) {
       return res.status(422).json({ error: "1688 is showing a verification page instead of the product. Open the link yourself and try again later, or fill the product details manually." });
     }
-    if (!title && imageUrls.length === 0) {
+    if (!anySourceData) {
       return res.status(422).json({ error: "1688 did not expose product information to the automatic reader. The link is valid, but the page needs manual entry." });
     }
     return res.status(200).json({
@@ -490,7 +517,8 @@ module.exports = async function handler(req, res) {
       },
       extraction: {
         title: !!title,
-        english_translation: true,
+        english_translation: englishFieldsMissing.length === 0,
+        english_fields_missing: englishFieldsMissing,
         quality_evidence_items: Object.keys(supplierQualityData || {}).length,
         photos: imageUrls.length,
         supplier_price: supplierPrice != null,
