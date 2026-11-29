@@ -127,6 +127,19 @@ main{max-width:1200px;margin:auto}.search-area{display:flex;gap:8px;padding:23px
 "use strict";
 const $=id=>document.getElementById(id),escapeHtml=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const money=n=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:0}).format(Number(n)||0);
+
+function productPriceLabel(product){
+const rate=Number(product&&product.exchange_rate_ngn_per_rmb);
+const prices=(Array.isArray(product&&product.variants)?product.variants:[])
+.filter(variant=>variant&&(variant.stock==null||Number(variant.stock)>0))
+.map(variant=>Number(variant.price_rmb??variant.priceRmb??variant.price??0))
+.filter(price=>Number.isFinite(price)&&price>0&&rate>0)
+.map(price=>price*rate);
+if(!prices.length)return money(product&&product.product_price_ngn);
+const min=Math.min(...prices),max=Math.max(...prices);
+return min===max?money(min):money(min)+" – "+money(max);
+}
+
 const fallback=[
 ["Men's Fashion","mens-fashion","https://images.unsplash.com/photo-1515886657613-9f3515b0c78f?w=360&q=80"],
 ["Business & Reseller","business-reseller","https://images.unsplash.com/photo-1544816155-12df9643f363?w=360&q=80"],
@@ -167,7 +180,7 @@ $("viewAll").textContent=allCategoriesVisible?"Show Less ⌃":"View All ›";
 }
 function productCard(p){
 const href="/marketplace-lab/product.html?slug="+encodeURIComponent(p.slug||"");
-return '<article class="product-card"><a class="product-image" href="'+href+'"><img loading="lazy" src="'+escapeHtml(p.image_url||"")+'" alt="'+escapeHtml(p.title)+'"></a><div class="product-info"><small>'+escapeHtml(p.category||"Marketplace")+'</small><h3>'+escapeHtml(p.title)+'</h3><div class="price">'+money(p.product_price_ngn)+'</div><div class="product-bottom"><span class="preorder">Preorder</span><a class="details" href="'+href+'">View details →</a></div></div></article>';
+return '<article class="product-card"><a class="product-image" href="'+href+'"><img loading="lazy" src="'+escapeHtml(p.image_url||"")+'" alt="'+escapeHtml(p.title)+'"></a><div class="product-info"><small>'+escapeHtml(p.category||"Marketplace")+'</small><h3>'+escapeHtml(p.title)+'</h3><div class="price">'+productPriceLabel(p)+'</div><div class="product-bottom"><span class="preorder">Preorder</span><a class="details" href="'+href+'">View details →</a></div></div></article>';
 }
 function renderProducts(){
 $("productHeading").textContent="Shop by category";
