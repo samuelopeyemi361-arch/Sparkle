@@ -134,7 +134,7 @@
     const specs='<div class="spec-list">'+(specRows.length?renderSpecRows(visibleSpecRows):'<div class="spec-row"><div class="spec-label">Description</div><div class="spec-value">'+esc(descriptionText||"No product description available yet.")+'</div></div>')+'</div>'+(extraSpecRows.length?'<div class="spec-list spec-extra" id="extraSpecifications" hidden>'+renderSpecRows(extraSpecRows)+'</div><button type="button" class="spec-view-more" id="specViewMore" aria-expanded="false">View more</button>':'');
     const visualCount="";
     root.innerHTML=visual+'<section class="details" id="productSection"><div class="product-topline"><span class="product-tag">'+esc(p.category||"Marketplace product")+'</span>'+visualCount+'</div><h1>'+esc(p.title)+'</h1><div class="price">'+money(Number(p.product_price_ngn))+'</div><div class="muted">Product price · shipping and delivery are calculated separately</div>'+quality+'<div class="variant-panel" id="variationsSection" style="margin-top:20px">'+variantMarkup+'</div><button class="share" id="share">Share product</button><div class="shareurl">'+esc(location.href)+'</div></section><div class="detail-sections"><section class="detail-section" id="shippingSection"><div class="ship-estimator">'+`
-  `<h2>Shipping to Nigeria</h2>
+  <h2>Shipping to Nigeria</h2>
   <div class="freight-grid" role="group" aria-label="Choose freight method">
     <button type="button" class="freight-option active" data-freight="sea" aria-pressed="true">
       <span class="freight-badge">Cheapest</span><span class="freight-mode">🚢 <b>Sea</b></span>
