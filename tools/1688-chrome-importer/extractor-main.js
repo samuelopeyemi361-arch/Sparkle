@@ -34,8 +34,8 @@
   };
   const capture = () => {
     const states = readState();
-    const stateImages = states.flatMap(s => collectStrings(s.value, v => /https?:\\/\\//i.test(v) && /\\.(?:jpe?g|png|webp)(?:[?#]|$)/i.test(v)));
-    const stateVideos = states.flatMap(s => collectStrings(s.value, v => /https?:\\/\\//i.test(v) && /\\.(?:mp4|m3u8)(?:[?#]|$)/i.test(v)));
+    const stateImages = states.flatMap(s => collectStrings(s.value, v => /https?:\/\//i.test(v) && /\.(?:jpe?g|png|webp)(?:[?#]|$)/i.test(v)));
+    const stateVideos = states.flatMap(s => collectStrings(s.value, v => /https?:\/\//i.test(v) && /\.(?:mp4|m3u8)(?:[?#]|$)/i.test(v)));
     const domImages = [...document.querySelectorAll("img")]
       .map(img => img.currentSrc || img.src || img.getAttribute("data-src"))
       .filter(Boolean);
@@ -43,14 +43,14 @@
       .map(el => el.currentSrc || el.src || el.getAttribute("src"))
       .filter(Boolean);
     const imageUrls = unique([...stateImages, ...domImages].map(absolute))
-      .filter(url => /alicdn\\.com|1688\\.com/i.test(url) && !/\\b(?:logo|icon|avatar)\\b/i.test(url))
+      .filter(url => /alicdn\.com|1688\.com/i.test(url) && !/\b(?:logo|icon|avatar)\b/i.test(url))
       .slice(0, 80);
     const videoUrls = unique([...stateVideos, ...domVideos].map(absolute)).slice(0, 20);
     const title = clean(document.querySelector("h1")?.textContent) ||
       clean(document.querySelector('meta[property="og:title"]')?.content) ||
       clean(document.title);
-    const offerMatch = location.href.match(/offer\\/(\\d+)/i) || location.href.match(/offerId=(\\d+)/i);
-    const payload = {
+    const offerMatch = location.href.match(/offer\/(\d+)/i) || location.href.match(/offerId=(\d+)/i);
+    return {
       capturedAt: new Date().toISOString(),
       sourceUrl: location.href,
       offerId: offerMatch ? offerMatch[1] : null,
@@ -66,7 +66,6 @@
         "This proof of concept does not claim that every SKU, price, video or supplier field was extracted."
       ]
     };
-    return payload;
   };
 
   const button = document.createElement("button");
