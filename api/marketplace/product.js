@@ -237,7 +237,7 @@ module.exports = async function handler(req, res) {
       return res.status(404).json({ error: "Admin catalogue is available only on the protected preview." });
     }
     try {
-      const publicFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,supplier_price_rmb,exchange_rate_ngn_per_rmb,currency,status,updated_at,product_quality_notes,quality_checked";
+      const publicFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,supplier_price_rmb,exchange_rate_ngn_per_rmb,currency,status,updated_at,product_quality_notes,quality_checked,package_weight_kg,package_length_cm,package_width_cm,package_height_cm";
       const adminFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,supplier_price_rmb,exchange_rate_ngn_per_rmb,currency,status,updated_at,supplier_shop_name,supplier_offer_id,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,supplier_quality_data,source,supplier_url";
       const fields = adminView ? adminFields : publicFields;
       const statusFilter = adminView ? "" : "&status=eq.published";
@@ -498,6 +498,18 @@ module.exports = async function handler(req, res) {
           const n = Number(u.package_weight_kg);
           if (!Number.isFinite(n) || n <= 0) return res.status(400).json({ error: "Enter a positive packed weight in kg." });
           update.package_weight_kg = n;
+        }
+        for (const field of ["package_length_cm", "package_width_cm", "package_height_cm"]) {
+          if (u[field] === undefined) continue;
+          if (u[field] === null || String(u[field]).trim() === "") {
+            update[field] = null;
+            continue;
+          }
+          const dimension = Number(u[field]);
+          if (!Number.isFinite(dimension) || dimension <= 0) {
+            return res.status(400).json({ error: "Enter positive package dimensions in centimetres, or leave all dimensions blank." });
+          }
+          update[field] = dimension;
         }
         if (u.package_weight_confirmed !== undefined) {
           update.package_weight_confirmed = u.package_weight_confirmed === true;
