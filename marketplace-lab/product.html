@@ -319,12 +319,10 @@
       },0);
       totalNode.textContent="Estimated selected product total: "+money(total);
       const selectedCount=entries.reduce((n,[,item])=>n+item.quantity,0);
-      const priceNode=document.getElementById("productPriceDisplay"),priceNote=document.getElementById("productPriceNote");
-      const stickyPrice=document.getElementById("stickyPrice"),stickySelection=document.getElementById("stickySelection");
-      if(priceNode)priceNode.textContent=money(total);
-      if(priceNote)priceNote.textContent="Selected options total · "+selectedCount+" item(s) · shipping and delivery are separate";
-      if(stickyPrice)stickyPrice.textContent=money(total);
+      const stickySelection=document.getElementById("stickySelection");
       if(stickySelection)stickySelection.textContent=selectedCount+" item(s) selected";
+      // Keep the product heading and sticky price as a per-item price/range.
+      // The combined amount is shown only in the selected-options total above.
     }
     const relatedRoot=document.getElementById("relatedProducts");
     if(relatedRoot){
