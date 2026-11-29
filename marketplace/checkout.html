@@ -5,59 +5,155 @@
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#14233d">
 <title>Checkout | TheSparkle Marketplace</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#f5f7fb;color:#18243a;font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-header{background:linear-gradient(110deg,#091d49,#205bc1);color:#fff;padding:15px max(18px,calc((100% - 860px)/2));font-weight:850}header small{display:block;color:#cbdcff;font-size:9px;letter-spacing:1.6px}
-main{max-width:860px;margin:24px auto;padding:0 16px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:17px}.top h1{font-size:21px;letter-spacing:-.6px;margin:0}.link{color:#245bb7;text-decoration:none;font-weight:750;font-size:12px}
-.layout{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(240px,.7fr);gap:14px}.panel{background:#fff;border:1px solid #e6ebf3;border-radius:14px;padding:17px}.panel h2{font-size:15px;margin:0 0 13px;color:#1c2d4a}.field{display:grid;gap:5px;margin-bottom:12px}.field label{font-size:11px;font-weight:750;color:#58677f}.field input,.field textarea,.field select{width:100%;border:1px solid #dfe6f0;border-radius:9px;padding:11px 12px;font:13px inherit;color:#1c2d4a;background:#fff;outline:none}.field input:focus,.field textarea:focus,.field select:focus{border-color:#3974d5;box-shadow:0 0 0 3px #3974d51a}.field textarea{min-height:84px;resize:vertical}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.muted{font-size:11px;color:#7e8ba0;line-height:1.55}.summary-list{display:grid;gap:10px}.summary-line{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#66748b}.summary-total{display:flex;justify-content:space-between;font-size:17px;font-weight:900;color:#142d59;border-top:1px solid #edf0f5;padding-top:11px;margin-top:3px}.submit{display:block;width:100%;min-height:45px;margin-top:15px;border:0;border-radius:10px;background:linear-gradient(110deg,#123c88,#2868d4);color:#fff;font-size:13px;font-weight:850;cursor:pointer}.notice{margin-top:12px;padding:10px 11px;border-radius:9px;background:#f4f7fc;color:#75839a;font-size:10px;line-height:1.5}.status{display:none;margin-top:12px;padding:11px;border-radius:9px;background:#edf7f1;color:#246343;font-size:12px}
-@media(max-width:650px){main{margin:17px auto}.layout{grid-template-columns:1fr}.top h1{font-size:20px}.panel{padding:14px}}
+*{box-sizing:border-box}body{margin:0;background:#f4f6fb;color:#17243c;font:14px/1.5 Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:linear-gradient(110deg,#091d49,#205bc1);color:#fff;padding:15px max(18px,calc((100% - 980px)/2));font-weight:850;letter-spacing:-.3px}header small{display:block;color:#cbdcff;font-size:9px;letter-spacing:1.6px;margin-top:1px}
+main{max-width:980px;margin:23px auto;padding:0 16px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.top h1{font-size:22px;letter-spacing:-.6px;margin:0}.link{color:#245bb7;text-decoration:none;font-weight:750;font-size:12px}
+.progress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:0 0 16px}.progress-step{display:flex;align-items:center;gap:7px;min-width:0;padding:10px 8px;border:1px solid #e5eaf2;border-radius:11px;background:#fff;color:#8994a6;font-size:10px;font-weight:750}.progress-step .num{width:23px;height:23px;flex:0 0 23px;border-radius:50%;display:grid;place-items:center;background:#edf0f5;color:#7a8799;font-size:11px}.progress-step.active{border-color:#8db5f3;color:#154a9a;background:#f7faff}.progress-step.active .num,.progress-step.done .num{background:#205fc5;color:white}.progress-step.done{color:#235ba9}
+.layout{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(250px,.65fr);gap:14px;align-items:start}.panel{background:#fff;border:1px solid #e6ebf3;border-radius:15px;padding:18px;min-width:0}.panel h2{font-size:16px;margin:0 0 5px;color:#1c2d4a}.sub{font-size:11px;color:#8190a5;margin:0 0 15px}.field{display:grid;gap:5px;margin-bottom:12px}.field label{font-size:11px;font-weight:750;color:#58677f}.field input,.field textarea,.field select{width:100%;min-width:0;border:1px solid #dfe6f0;border-radius:9px;padding:11px 12px;font:13px Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1c2d4a;background:#fff;outline:none}.field input:focus,.field textarea:focus,.field select:focus{border-color:#3974d5;box-shadow:0 0 0 3px #3974d51a}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.muted{font-size:11px;color:#7e8ba0;line-height:1.55}.notice{margin-top:13px;padding:10px 11px;border-radius:9px;background:#f4f7fc;color:#718098;font-size:10px;line-height:1.55}.actions{display:flex;justify-content:space-between;gap:9px;margin-top:17px}.btn{min-height:43px;padding:0 17px;border:1px solid #dce4ef;border-radius:10px;background:#fff;color:#34506f;font-size:12px;font-weight:800;cursor:pointer}.btn.primary{border:0;background:linear-gradient(110deg,#123c88,#2868d4);color:#fff;flex:1}.btn:disabled{opacity:.48;cursor:not-allowed}.step-panel{display:none}.step-panel.active{display:block}
+.item-list{display:grid;gap:9px}.item{display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px;border:1px solid #edf0f5;border-radius:11px}.item img{width:58px;height:58px;object-fit:contain;border-radius:8px;background:#f6f8fc}.item-title{font-size:12px;font-weight:800;color:#253650;line-height:1.35}.item-meta{font-size:10px;color:#7b899e;margin-top:4px}.item-price{text-align:right;font-size:12px;font-weight:850;color:#193a71;white-space:nowrap}.item-price small{display:block;font-size:10px;font-weight:600;color:#8894a6}
+.freight-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.freight{position:relative;text-align:left;min-width:0;border:1.5px solid #e2e8f0;border-radius:12px;padding:14px 12px;background:#fff;color:#1e2d45;cursor:pointer}.freight.active{border:2px solid #2362c5;padding:13.5px 11.5px;background:#f7faff}.freight .tag{display:inline-block;color:#6e7e95;font-size:10px;font-weight:750;margin-bottom:8px}.freight .mode{display:block;font-size:14px;font-weight:850}.freight .price{display:block;font-size:19px;font-weight:900;color:#153f88;margin-top:7px;white-space:nowrap}.freight .price small{font-size:10px;font-weight:650;color:#72819a}.freight .duration{display:block;color:#7b899d;font-size:10px;margin-top:3px}.freight .check{display:none;position:absolute;right:10px;top:10px;color:#1f5dbb;font-size:11px;font-weight:900}.freight.active .check{display:block}
+.summary-list{display:grid;gap:10px}.sum-row{display:flex;justify-content:space-between;gap:12px;font-size:12px;color:#68778d}.sum-row b{color:#263b5e;text-align:right}.sum-row.total{border-top:1px solid #edf0f5;padding-top:12px;margin-top:2px;font-size:15px;font-weight:900;color:#162f5b}.sum-row.total b{color:#123f8e;font-size:17px}.sum-row.pending b{color:#9a6b20;font-size:10px;max-width:130px}.station-card{margin-top:14px;padding:12px;border:1px solid #e8edf5;border-radius:11px;background:#fbfcfe}.station-card small{display:block;color:#8491a4;font-size:9px;font-weight:800;letter-spacing:.7px;text-transform:uppercase}.station-card strong{display:block;color:#263a5a;font-size:12px;margin-top:4px;overflow-wrap:anywhere}.station-card p{font-size:10px;color:#7d899c;margin:3px 0 0;overflow-wrap:anywhere}.estimate{margin-top:11px;padding:10px;border-radius:9px;background:#fff8e9;color:#876326;font-size:10px;line-height:1.55}.empty{padding:18px;border:1px dashed #d8e1ed;border-radius:11px;text-align:center;color:#75839a;font-size:12px}.status{display:none;margin-top:12px;padding:11px;border-radius:9px;background:#edf7f1;color:#246343;font-size:11px;line-height:1.5}
+@media(max-width:700px){main{margin:16px auto}.layout{grid-template-columns:1fr}.panel{padding:15px}.progress{gap:5px}.progress-step{display:grid;justify-items:center;gap:4px;text-align:center;padding:8px 3px;font-size:9px}.progress-step .num{width:22px;height:22px}.top h1{font-size:20px}}
+@media(max-width:390px){.two{grid-template-columns:1fr;gap:0}.freight{padding:12px 9px}.freight.active{padding:11.5px 8.5px}.freight .price{font-size:17px}.item{grid-template-columns:50px minmax(0,1fr) auto;gap:8px}.item img{width:50px;height:50px}.item-price{font-size:11px}}
 </style>
 </head>
 <body>
 <header>TheSparkle <small>MARKETPLACE</small></header>
 <main>
  <div class="top"><h1>Checkout</h1><a class="link" href="/marketplace/cart.html">← Back to cart</a></div>
- <div class="layout">
+ <nav class="progress" aria-label="Checkout progress">
+  <div class="progress-step active" data-progress="0"><span class="num">1</span><span>Delivery details</span></div>
+  <div class="progress-step" data-progress="1"><span class="num">2</span><span>Order review</span></div>
+  <div class="progress-step" data-progress="2"><span class="num">3</span><span>Shipping method</span></div>
+  <div class="progress-step" data-progress="3"><span class="num">4</span><span>Payment summary</span></div>
+ </nav>
+ <div id="emptyCart" class="panel empty" hidden>Your cart is empty. <a href="/marketplace/">Return to the Marketplace</a> to add products.</div>
+ <div id="checkoutLayout" class="layout">
   <section class="panel">
-   <h2>Delivery details</h2>
-   <form id="deliveryForm">
-    <div class="field"><label for="fullName">Full name</label><input id="fullName" name="fullName" autocomplete="name" required placeholder="Name of recipient"></div>
-    <div class="two">
-     <div class="field"><label for="phone">Phone number</label><input id="phone" name="phone" type="tel" autocomplete="tel" required placeholder="e.g. 08012345678"></div>
-     <div class="field"><label for="email">Email (optional)</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com"></div>
+   <section class="step-panel active" data-step="0">
+    <h2>1. Delivery details</h2><p class="sub">Enter the recipient's contact details and the Jumia pickup station for this order.</p>
+    <form id="deliveryForm">
+     <div class="field"><label for="fullName">Recipient full name</label><input id="fullName" name="fullName" autocomplete="name" required placeholder="Name of recipient"></div>
+     <div class="two">
+      <div class="field"><label for="phone">Phone number</label><input id="phone" name="phone" type="tel" autocomplete="tel" required placeholder="e.g. 08012345678"></div>
+      <div class="field"><label for="email">Email (optional)</label><input id="email" name="email" type="email" autocomplete="email" placeholder="you@example.com"></div>
+     </div>
+     <div class="two">
+      <div class="field"><label for="state">State</label><input id="state" name="state" autocomplete="address-level1" required placeholder="State"></div>
+      <div class="field"><label for="city">City / LGA</label><input id="city" name="city" autocomplete="address-level2" required placeholder="City or LGA"></div>
+     </div>
+     <div class="field"><label for="stationName">Jumia pickup station name</label><input id="stationName" name="stationName" required placeholder="Enter your preferred Jumia pickup station"></div>
+     <div class="field"><label for="stationAddress">Jumia pickup station address</label><textarea id="stationAddress" name="stationAddress" required rows="2" placeholder="Enter the station's full address or location"></textarea></div>
+     <div class="field"><label for="instructions">Delivery note (optional)</label><input id="instructions" name="instructions" placeholder="Any helpful directions"></div>
+     <div class="notice">Choose a Jumia pickup station in your delivery town. Please confirm the station name and address before continuing.</div>
+     <div class="actions"><span></span><button class="btn primary" type="submit">Continue to order review →</button></div>
+    </form>
+   </section>
+   <section class="step-panel" data-step="1">
+    <h2>2. Order review</h2><p class="sub">Check each product option and quantity before choosing shipping.</p>
+    <div id="reviewItems" class="item-list"></div>
+    <div class="actions"><button class="btn" type="button" data-back>← Back</button><button class="btn primary" type="button" data-next>Continue to shipping →</button></div>
+   </section>
+   <section class="step-panel" data-step="2">
+    <h2>3. Choose shipping method</h2><p class="sub">Select how your products should be transported from China to Nigeria.</p>
+    <div class="freight-grid" role="group" aria-label="Choose sea or air shipping">
+     <button class="freight active" type="button" data-freight="sea" aria-pressed="true"><span class="check">✓ SELECTED</span><span class="tag">LOWER COST · LONGER WAIT</span><span class="mode">🚢 Sea shipping</span><span class="price" id="seaAmount">₦3,431</span><span class="duration">Estimated 70–90 days</span></button>
+     <button class="freight" type="button" data-freight="air" aria-pressed="false"><span class="check">✓ SELECTED</span><span class="tag">FASTER DELIVERY</span><span class="mode">✈️ Air shipping</span><span class="price" id="airAmount">₦16,101</span><span class="duration">Estimated 15–25 days</span></button>
     </div>
-    <div class="two">
-     <div class="field"><label for="state">State</label><input id="state" name="state" autocomplete="address-level1" required placeholder="State"></div>
-     <div class="field"><label for="city">City / LGA</label><input id="city" name="city" autocomplete="address-level2" required placeholder="City or LGA"></div>
-    </div>
-    <div class="field"><label for="address">Full delivery address</label><textarea id="address" name="address" autocomplete="street-address" required placeholder="House number, street, area and nearby landmark"></textarea></div>
-    <div class="field"><label for="instructions">Delivery note (optional)</label><input id="instructions" name="instructions" placeholder="Any helpful directions"></div>
-    <button class="submit" type="submit">Save delivery details</button>
-    <div class="status" id="status" role="status"></div>
-   </form>
+    <p class="muted" id="freightNote" style="margin:11px 0 0">Estimated rate for one piece. Your current cart estimate is calculated by item quantity.</p>
+    <div class="estimate">Freight figures are indicative examples, not a confirmed carrier quote. Final shipping is based on the combined packed weight/volume and destination. We will confirm the exact amount before payment.</div>
+    <div class="actions"><button class="btn" type="button" data-back>← Back</button><button class="btn primary" type="button" data-next>Review payment summary →</button></div>
+   </section>
+   <section class="step-panel" data-step="3">
+    <h2>4. Payment summary</h2><p class="sub">Review the estimated charges and selected pickup station.</p>
+    <div id="finalSummary" class="summary-list"></div>
+    <div id="stationSummary" class="station-card"></div>
+    <div class="estimate">This is a preliminary estimate. The exact freight quote and Jumia last-mile delivery fee must be confirmed before payment. No order has been placed and no payment has been taken.</div>
+    <div id="paymentStatus" class="status" role="status"></div>
+    <div class="actions"><button class="btn" type="button" data-back>← Back</button><button class="btn primary" type="button" id="paymentButton" disabled>Payment coming soon</button></div>
+   </section>
   </section>
   <aside class="panel">
-   <h2>Order summary</h2>
-   <div id="orderSummary" class="summary-list"></div>
-   <div class="notice">Delivery and freight charges will be confirmed separately. This step saves your delivery details on this device only. Secure order submission and payment are not connected yet, so no payment will be taken here.</div>
+   <h2>Order summary</h2><p class="sub">Your goods and estimated checkout charges</p>
+   <div id="sidebarSummary" class="summary-list"></div>
+   <div id="sidebarStation" class="station-card" hidden></div>
+   <div class="notice">The 5% service fee is calculated on the goods total only. Shipping and Jumia delivery are separate.</div>
   </aside>
  </div>
 </main>
 <script>
 (function(){
- const CART_KEY="thesparkle_marketplace_cart_v1",DETAILS_KEY="thesparkle_marketplace_delivery_draft_v1";
+ const CART_KEY="thesparkle_marketplace_cart_v1",DETAILS_KEY="thesparkle_marketplace_delivery_draft_v1",CHECKOUT_KEY="thesparkle_marketplace_checkout_choice_v1";
  const money=v=>new Intl.NumberFormat("en-NG",{style:"currency",currency:"NGN",maximumFractionDigits:2}).format(Number(v)||0);
  const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- let items=[];try{const parsed=JSON.parse(localStorage.getItem(CART_KEY)||"[]");items=Array.isArray(parsed)?parsed.filter(x=>x&&x.cart_key&&x.product_slug):[]}catch(_){}
- const summary=document.getElementById("orderSummary");
- if(!items.length){summary.innerHTML='<p class="muted">Your cart is empty. <a href="/marketplace/">Return to the Marketplace</a> to add products.</p>';document.querySelector("#deliveryForm button").disabled=true;document.querySelector("#deliveryForm button").style.opacity=".5";return}
- const count=items.reduce((n,x)=>n+(Number(x.quantity)||0),0),total=items.reduce((n,x)=>n+(Number(x.unit_price_ngn)||0)*(Number(x.quantity)||1),0);
- summary.innerHTML=items.map(x=>'<div class="summary-line"><span>'+esc(x.product_title||"Product")+' × '+(Number(x.quantity)||1)+'</span><b>'+money((Number(x.unit_price_ngn)||0)*(Number(x.quantity)||1))+'</b></div>').join("")+'<div class="summary-total"><span>Subtotal</span><span>'+money(total)+'</span></div><p class="muted">'+count+' item(s) · Delivery not included</p>';
- try{const saved=JSON.parse(localStorage.getItem(DETAILS_KEY)||"null");if(saved&&typeof saved==="object")Object.keys(saved).forEach(k=>{const el=document.getElementById(k);if(el)el.value=saved[k]})}catch(_){}
+ let items=[],step=0,shipping="sea",details={};
+ try{const parsed=JSON.parse(localStorage.getItem(CART_KEY)||"[]");items=Array.isArray(parsed)?parsed.filter(x=>x&&x.cart_key&&x.product_slug&&Number(x.unit_price_ngn)>0):[]}catch(_){}
+ try{const saved=JSON.parse(localStorage.getItem(DETAILS_KEY)||"null");if(saved&&typeof saved==="object")details=saved}catch(_){}
+ try{const choice=JSON.parse(localStorage.getItem(CHECKOUT_KEY)||"null");if(choice&&["sea","air"].includes(choice.shipping))shipping=choice.shipping}catch(_){}
+ const layout=document.getElementById("checkoutLayout"),empty=document.getElementById("emptyCart");
+ if(!items.length){layout.hidden=true;empty.hidden=false;return}
+ const quantity=x=>Math.max(1,Number(x.quantity)||1);
+ const count=items.reduce((n,x)=>n+quantity(x),0);
+ const goods=items.reduce((n,x)=>n+(Number(x.unit_price_ngn)||0)*quantity(x),0);
+ const fee=Math.round(goods*0.05*100)/100;
+ const perPiece={sea:3431,air:16101};
+ const freight=perPiece[shipping]*count;
+ const estimatedTotal=goods+fee+freight;
+ const attrs=x=>Array.isArray(x.attributes)?x.attributes.map(a=>a.name+": "+a.value).join(" · "):"";
+ function saveChoice(){try{localStorage.setItem(CHECKOUT_KEY,JSON.stringify({shipping}));}catch(_){}}
+ function renderItems(){
+  document.getElementById("reviewItems").innerHTML=items.map(x=>'<article class="item"><img src="'+esc(x.image_url||"")+'" alt=""><div><div class="item-title">'+esc(x.product_title||"Marketplace product")+'</div><div class="item-meta">'+esc(attrs(x)||"Selected option")+' · Qty '+quantity(x)+'</div><div class="item-meta">'+money(x.unit_price_ngn)+' each</div></div><div class="item-price">'+money((Number(x.unit_price_ngn)||0)*quantity(x))+'<small>Line total</small></div></article>').join("");
+ }
+ function totalsMarkup(){
+  const ship=perPiece[shipping]*count;
+  const all=goods+fee+ship;
+  return '<div class="sum-row"><span>Total of goods ('+count+' pcs)</span><b>'+money(goods)+'</b></div>'+
+   '<div class="sum-row"><span>'+ (shipping==="sea"?"Sea":"Air") +' shipping · estimate</span><b>'+money(ship)+'</b></div>'+
+   '<div class="sum-row"><span>Service fee (5% of goods)</span><b>'+money(fee)+'</b></div>'+
+   '<div class="sum-row pending"><span>Jumia last-mile delivery</span><b>To be confirmed</b></div>'+
+   '<div class="sum-row total"><span>Estimated total*</span><b>'+money(all)+'</b></div>'+
+   '<p class="muted">*Excludes the Jumia last-mile fee and any adjustment after the packed parcel is measured.</p>';
+ }
+ function renderSummaries(){
+  const ship=perPiece[shipping]*count;
+  document.getElementById("sidebarSummary").innerHTML=
+   '<div class="sum-row"><span>Goods total</span><b>'+money(goods)+'</b></div>'+
+   '<div class="sum-row"><span>'+(shipping==="sea"?"Sea":"Air")+' shipping · est.</span><b>'+money(ship)+'</b></div>'+
+   '<div class="sum-row"><span>Service fee · 5%</span><b>'+money(fee)+'</b></div>'+
+   '<div class="sum-row pending"><span>Jumia delivery</span><b>Pending quote</b></div>'+
+   '<div class="sum-row total"><span>Estimated total</span><b>'+money(goods+ship+fee)+'</b></div>';
+  document.getElementById("finalSummary").innerHTML=totalsMarkup();
+  const station=(details.stationName||"Not selected");
+  const address=(details.stationAddress||"Enter your Jumia pickup station in delivery details.");
+  const markup='<small>Jumia pickup station</small><strong>'+esc(station)+'</strong><p>'+esc(address)+'</p>';
+  document.getElementById("stationSummary").innerHTML=markup;
+  const side=document.getElementById("sidebarStation");
+  side.innerHTML=markup;side.hidden=!details.stationName;
+  document.getElementById("seaAmount").textContent=money(perPiece.sea*count);
+  document.getElementById("seaAmount").innerHTML=money(perPiece.sea*count)+' <small>estimated</small>';
+  document.getElementById("airAmount").innerHTML=money(perPiece.air*count)+' <small>estimated</small>';
+  document.getElementById("freightNote").textContent='For '+count+' piece(s), using the illustrative one-piece rate. Your final quote depends on confirmed parcel measurements and destination.';
+ }
+ function populateForm(){
+  Object.keys(details).forEach(k=>{const el=document.getElementById(k);if(el)el.value=details[k]});
+ }
+ populateForm();renderItems();renderSummaries();
+ document.querySelectorAll("[data-freight]").forEach(btn=>btn.addEventListener("click",()=>{
+  shipping=btn.dataset.freight;document.querySelectorAll("[data-freight]").forEach(b=>{const active=b===btn;b.classList.toggle("active",active);b.setAttribute("aria-pressed",String(active))});saveChoice();renderSummaries();
+ }));
+ function showStep(next){
+  step=Math.max(0,Math.min(3,next));
+  document.querySelectorAll("[data-step]").forEach(el=>el.classList.toggle("active",Number(el.dataset.step)===step));
+  document.querySelectorAll("[data-progress]").forEach(el=>{const n=Number(el.dataset.progress);el.classList.toggle("active",n===step);el.classList.toggle("done",n<step);const num=el.querySelector(".num");if(num)num.textContent=n<step?"✓":String(n+1)});
+  renderSummaries();window.scrollTo({top:0,behavior:"smooth"});
+ }
  document.getElementById("deliveryForm").addEventListener("submit",e=>{
-  e.preventDefault();const data={};new FormData(e.currentTarget).forEach((v,k)=>data[k]=String(v).trim());
-  try{localStorage.setItem(DETAILS_KEY,JSON.stringify(data));const status=document.getElementById("status");status.style.display="block";status.textContent="Delivery details saved on this device. Your order has not been placed and no payment has been made.";status.scrollIntoView({behavior:"smooth",block:"nearest"})}
-  catch(_){alert("Could not save these details in this browser. Please check device storage and try again.")}
+  e.preventDefault();if(!e.currentTarget.reportValidity())return;
+  details={};new FormData(e.currentTarget).forEach((v,k)=>details[k]=String(v).trim());
+  try{localStorage.setItem(DETAILS_KEY,JSON.stringify(details));showStep(1)}catch(_){alert("Could not save your delivery details in this browser. Please check device storage and try again.")}
  });
+ document.querySelectorAll("[data-next]").forEach(btn=>btn.addEventListener("click",()=>showStep(step+1)));
+ document.querySelectorAll("[data-back]").forEach(btn=>btn.addEventListener("click",()=>showStep(step-1)));
 })();
 </script>
 </body>
