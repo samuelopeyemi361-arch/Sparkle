@@ -317,7 +317,7 @@ module.exports = async function handler(req, res) {
     const slugSuffix = source === "1688" ? offerId.toLowerCase() : crypto.randomBytes(3).toString("hex");
     const slug = slugBase + "-" + slugSuffix;
     const normalizedVariants = canonicalizeVariants(Array.isArray(p.variants) ? p.variants : []).variants;
-    const variantStartingPrices = normalizedVariants.map(variant => Number(variant.price_rmb)).filter(price => Number.isFinite(price) && price > 0);
+    const variantStartingPrices = normalizedVariants.filter(variant => variant.stock == null || Number(variant.stock) > 0).map(variant => Number(variant.price_rmb)).filter(price => Number.isFinite(price) && price > 0);
     const row = {
       slug, source,
       supplier_url: p.supplier_url || null,
@@ -488,7 +488,8 @@ module.exports = async function handler(req, res) {
           const rate = Number(update.exchange_rate_ngn_per_rmb ?? existing[0].exchange_rate_ngn_per_rmb);
           const variants = Array.isArray(update.variants) ? update.variants : existing[0].variants;
           const variantPrices = (Array.isArray(variants) ? variants : [])
-            .map(variant => Number(variant && variant.price_rmb))
+            .filter(variant => variant && (variant.stock == null || Number(variant.stock) > 0))
+            .map(variant => Number(variant.price_rmb))
             .filter(price => Number.isFinite(price) && price > 0);
           const startingRmb = variantPrices.length ? Math.min(...variantPrices) : rmb;
           update.product_price_ngn = Math.round(startingRmb * rate * 100) / 100;
