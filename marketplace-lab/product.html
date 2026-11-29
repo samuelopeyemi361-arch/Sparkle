@@ -10,7 +10,7 @@
 @media(max-width:370px){.spec-list{grid-template-columns:1fr}.details h1{font-size:19px}}
 .spec-tabs{position:sticky;top:0;z-index:10;display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:10px 16px;background:#fff;border-bottom:1px solid #f0f0f0;white-space:nowrap}
 .spec-tabs::-webkit-scrollbar{display:none}
-.spec-tab{flex:0 0 auto;border:0;background:transparent;color:#666;padding:6px 14px;border-radius:6px;font:600 13px/1.4 inherit;cursor:pointer}
+.spec-tab{flex:0 0 auto;border:0;background:transparent;color:#666;padding:6px 14px;border-radius:6px;font-size:13px;font-weight:600;line-height:1.4;cursor:pointer}
 .spec-tab.active{background:#141c2b;color:#fff}
 .detail-sections{background:#f5f6f8;gap:12px;padding:12px 0}
 .detail-section{margin:0 12px;background:#fff;border:0;border-radius:12px;padding:16px;box-shadow:0 1px 4px rgba(0,0,0,.04);scroll-margin-top:62px}
@@ -71,7 +71,7 @@
       : '<section class="variant-panel"><h2>Product options</h2><p class="variant-help">The supplier has not provided confirmed colour-and-size combinations for this product yet. Contact us to confirm available options before ordering.</p></section>';
     root.className="card";
     const descriptionText=String(p.description||"Product details will be updated after supplier verification.");
-    const specRows=descriptionText.split(/\\n|\\r/).map(line=>line.trim()).filter(Boolean).slice(0,30).map((line,i)=>{
+    const specRows=descriptionText.split(/\n|\r/).map(line=>line.trim()).filter(Boolean).slice(0,30).map((line,i)=>{
       const split=line.match(/^([^:：]{1,90})[:：]\\s*(.*)$/);
       return {label:split?split[1].trim():"Detail "+(i+1),value:split&&split[2].trim()?split[2].trim():"-"};
     });
