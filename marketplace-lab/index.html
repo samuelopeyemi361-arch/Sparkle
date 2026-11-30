@@ -216,6 +216,8 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   if(supplierSkuId)labels.push("SKU: "+supplierSkuId);
   if(value.price_rmb!=null)labels.push("Price: "+value.price_rmb);
   if(value.stock!=null)labels.push("Stock: "+value.stock);
+  const photoIndex=Number(value.image_index??value.imageIndex??value.photo_index??value.photoIndex??0);
+  if(Number.isInteger(photoIndex)&&photoIndex>0)labels.push("Photo: "+photoIndex);
   if(!labels.length){
    const simple=Object.entries(value).filter(([k,v])=>!["skuId","sku_id","specId","price","retailPrice","amountOnSale","cargoNumber","image_url"].includes(k)&&typeof v!=="object").map(([k,v])=>k+": "+v);
    labels=simple.slice(0,4);
@@ -224,13 +226,14 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
  }
  function parseVariantRows(text){
   return String(text||"").split(/\n+/).map(line=>line.trim()).filter(Boolean).map(line=>{
-   const row={attributes:[],skuId:"",price:"",stock:""};
+   const row={attributes:[],skuId:"",price:"",stock:"",imageIndex:""};
    line.split("|").map(part=>part.trim()).filter(Boolean).forEach(part=>{
     const m=part.match(/^([^:：=]+)\s*[:：=]\s*(.*)$/);if(!m)return;
     const k=m[1].trim(),v=m[2].trim(),n=k.toLowerCase();
     if(/^(sku|sku id|sku_id|spec id)$/.test(n))row.skuId=v;
     else if(/^(price|rmb|supplier price|¥)$/.test(n))row.price=v;
     else if(/^(stock|inventory|quantity|qty)$/.test(n))row.stock=v;
+    else if(/^(photo|photo number|image|image number|photo index)$/.test(n))row.imageIndex=v;
     else row.attributes.push(k+": "+v);
    });
    return row;
@@ -240,19 +243,20 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   const source=$(textareaId),host=$(hostId);if(!source||!host)return;
   let rows=parseVariantRows(source.value);
   const render=()=>{
-   host.innerHTML=rows.map((row,i)=>'<div class="variant-card"><div class="variant-card-head"><b>Variant '+(i+1)+'</b>'+(rows.length>1?'<button type="button" class="variant-remove" data-remove-variant="'+i+'">Remove</button>':'')+'</div><div class="variant-fields"><div class="full"><label>Colour / size / model *</label><input data-variant-attr="'+i+'" value="'+esc(row.attributes.join(" | "))+'" placeholder="Colour: Black | Size: 42"></div><div><label>Supplier price (RMB ¥) *</label><input class="variant-price" type="number" min="0.01" step="0.01" data-variant-price="'+i+'" value="'+esc(row.price)+'" placeholder="Enter confirmed price"></div><div><label>Stock (optional)</label><input type="number" min="0" step="1" data-variant-stock="'+i+'" value="'+esc(row.stock)+'" placeholder="Supplier stock"></div><div class="full"><label>Supplier SKU ID (optional)</label><input data-variant-sku="'+i+'" value="'+esc(row.skuId)+'" placeholder="1688 SKU ID"></div></div></div>').join("")+'<button type="button" class="secondary variant-add" id="'+hostId+'Add">+ Add another variant</button>';
-   host.querySelectorAll("[data-variant-attr],[data-variant-price],[data-variant-stock],[data-variant-sku]").forEach(input=>input.addEventListener("input",()=>{
-    const i=Number(input.dataset.variantAttr??input.dataset.variantPrice??input.dataset.variantStock??input.dataset.variantSku);
+   host.innerHTML=rows.map((row,i)=>'<div class="variant-card"><div class="variant-card-head"><b>Variant '+(i+1)+'</b>'+(rows.length>1?'<button type="button" class="variant-remove" data-remove-variant="'+i+'">Remove</button>':'')+'</div><div class="variant-fields"><div class="full"><label>Colour / size / model *</label><input data-variant-attr="'+i+'" value="'+esc(row.attributes.join(" | "))+'" placeholder="Colour: Black | Size: 42"></div><div><label>Supplier price (RMB ¥) *</label><input class="variant-price" type="number" min="0.01" step="0.01" data-variant-price="'+i+'" value="'+esc(row.price)+'" placeholder="Enter confirmed price"></div><div><label>Stock (optional)</label><input type="number" min="0" step="1" data-variant-stock="'+i+'" value="'+esc(row.stock)+'" placeholder="Supplier stock"></div><div><label>Product photo number (optional)</label><input type="number" min="1" max="12" step="1" data-variant-photo="'+i+'" value="'+esc(row.imageIndex)+'" placeholder="e.g. 2"></div><div><label>Supplier SKU ID (optional)</label><input data-variant-sku="'+i+'" value="'+esc(row.skuId)+'" placeholder="1688 SKU ID"></div></div></div>').join("")+'<button type="button" class="secondary variant-add" id="'+hostId+'Add">+ Add another variant</button>';
+   host.querySelectorAll("[data-variant-attr],[data-variant-price],[data-variant-stock],[data-variant-sku],[data-variant-photo]").forEach(input=>input.addEventListener("input",()=>{
+    const i=Number(input.dataset.variantAttr??input.dataset.variantPrice??input.dataset.variantStock??input.dataset.variantSku??input.dataset.variantPhoto);
     rows[i].attributes=[...host.querySelector('[data-variant-attr="'+i+'"]').value.split("|").map(v=>v.trim()).filter(Boolean)];
     rows[i].price=host.querySelector('[data-variant-price="'+i+'"]').value;
     rows[i].stock=host.querySelector('[data-variant-stock="'+i+'"]').value;
     rows[i].skuId=host.querySelector('[data-variant-sku="'+i+'"]').value;
+    rows[i].imageIndex=host.querySelector('[data-variant-photo="'+i+'"]').value;
     serialize();
    }));
    host.querySelectorAll("[data-remove-variant]").forEach(button=>button.addEventListener("click",()=>{rows.splice(Number(button.dataset.removeVariant),1);if(!rows.length)rows.push({attributes:[],skuId:"",price:"",stock:""});render();serialize()}));
    $(hostId+"Add").addEventListener("click",()=>{rows.push({attributes:[],skuId:"",price:"",stock:""});render()});
   };
-  const serialize=()=>{source.value=rows.map(row=>[...row.attributes,...(row.skuId?["SKU: "+row.skuId]:[]),...(row.price?["Price: "+row.price]:[]),...(row.stock!==""?["Stock: "+row.stock]:[])].join(" | ")).filter(Boolean).join("\n");};
+  const serialize=()=>{source.value=rows.map(row=>[...row.attributes,...(row.skuId?["SKU: "+row.skuId]:[]),...(row.price?["Price: "+row.price]:[]),...(row.stock!==""?["Stock: "+row.stock]:[]),...(row.imageIndex?["Photo: "+row.imageIndex]:[])].join(" | ")).filter(Boolean).join("\n");};
   render();
  }
  function validateVariantPrices(text){
