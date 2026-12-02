@@ -547,10 +547,10 @@ Deno.serve(async (req: Request) => {
       const plans = await fetchSocialPlans();
       return reply({ success: true, plans: plans.map(p => ({
         ...p,
+        // Always apply the approved 25% Social Market markup, including
+        // catalogue entries that use GSubz's published-price fallback.
         retailRatePerThousand: p.priceAvailable
-          ? (p.priceSource === "normal_price_ceiling"
-            ? money2(Number(p.apiPricePerThousand))
-            : money2(Number(p.apiPricePerThousand) * (1 + markup("social") / 100)))
+          ? money2(Number(p.apiPricePerThousand) * (1 + markup("social") / 100))
           : null
       })), currency: "NGN" });
     }
