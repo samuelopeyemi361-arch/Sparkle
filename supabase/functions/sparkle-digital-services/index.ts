@@ -347,22 +347,20 @@ function planQuote(plan: any, quantity: number) {
   }
   const supplierEstimate = money2(plan.apiPricePerThousand * quantity / 1000);
   const usingPublishedCeiling = plan.priceSource === "normal_price_ceiling";
-  // When GSubz omits API cost, display its published per-1,000 price as an
-  // estimate and reserve only enough for that ceiling plus Sparkle's 25% markup.
-  const estimate = usingPublishedCeiling
-    ? supplierEstimate
-    : Math.max(0.01, money2(supplierEstimate * (1 + markup("social") / 100)));
+  // Apply Sparkle's 25% markup to every Social Market supplier-rate basis.
+  // If GSubz omits its API cost, the published price remains a provisional
+  // supplier-cost ceiling (not a verified API cost), but the customer quote
+  // still includes the same 25% markup.
+  const estimate = Math.max(0.01, money2(supplierEstimate * (1 + markup("social") / 100)));
   const reserve = usingPublishedCeiling
     ? money2(supplierEstimate * (1 + markup("social") / 100))
     : money2(estimate * (1 + reserveBufferPercent() / 100));
   return {
     supplierEstimate, estimatedRetail: estimate, maximumReserve: reserve,
-    retailRatePerThousand: usingPublishedCeiling
-      ? money2(Number(plan.apiPricePerThousand))
-      : money2(plan.apiPricePerThousand * (1 + markup("social") / 100)),
+    retailRatePerThousand: money2(Number(plan.apiPricePerThousand) * (1 + markup("social") / 100)),
     priceSource: plan.priceSource || "verified_api_price",
     pricingNote: usingPublishedCeiling
-      ? "Estimate uses GSubz's published standard price because its live catalogue omitted API cost. Final charge uses GSubz's exact confirmed amount paid plus Sparkle's 25% markup. Sparkle will not settle above the published-price ceiling."
+      ? "Estimate uses GSubz's published standard price because its live catalogue omitted API cost, with Sparkle's 25% markup added. Final charge uses GSubz's exact confirmed amount paid plus Sparkle's 25% markup. Orders are held for review if the confirmed cost exceeds the published-price ceiling."
       : "Price uses the verified API supplier rate plus Sparkle's 25% markup."
   };
 }
