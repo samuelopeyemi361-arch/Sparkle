@@ -48,7 +48,7 @@ async function recoverProviderOrder(admin:any,o:any,rows:any[]) {
  return true;
 }
 function airtimeStatus(v:unknown){return str(v).toLowerCase().replace(/[\s-]+/g,"_");}
-function airtimeNumber(v:any){const n=Number(v);return Number.isFinite(n)?n:NaN;}
+function airtimeNumber(v:any){if(v===null||v===undefined||str(v)==="")return NaN;const n=Number(v);return Number.isFinite(n)?n:NaN;}
 async function reconcilePendingAirtime(admin:any){
  const key=Deno.env.get("GSUBZ_API_KEY");
  const counts={checked:0,completed:0,refunded:0,pending:0,review:0,skipped:0};
