@@ -176,5 +176,17 @@ Deno.serve(async(req:Request)=>{
  const counts={checked:0,completed:0,refunded:0,waiting:0,review:0,skipped:0,recovered:0};
  for(const o of pending){const stamp=new Date().toISOString();const claim=await admin.from("sparkle_sms_otp_orders").update({updated_at:stamp}).eq("id",o.id).eq("status","pending").eq("updated_at",o.updated_at).select("id").maybeSingle();if(claim.error||!claim.data){counts.skipped++;continue;}counts.checked++;try{if(!o.provider_request_id&&historyRows.length){const recovered=await recoverProviderOrder(admin,o,historyRows);if(recovered)counts.recovered++;}const r=await process(admin,o);if(r==="completed")counts.completed++;else if(r==="refunded")counts.refunded++;else if(r==="review")counts.review++;else counts.waiting++;}catch{counts.waiting++;}}
  const airtime=await reconcilePendingAirtime(admin);
- return out({success:true,counts,history:{pages:historyPages,rows:historyRows.length,http_status:historyStatus,first_row_keys:historyRows.length?Object.keys(historyRows[0]).slice(0,30):[],recovery:recoveryDiagnostics},airtime,checked_at:new Date().toISOString()});
+ const historyDates=historyRows.map((row:O)=>Date.parse(str(row?.created_at))).filter(Number.isFinite).sort((a:number,b:number)=>a-b);
+ const nearestTimeDifferences=unlinked.map((o:any)=>{
+  const created=Date.parse(str(o.created_at)),product=str(o.service_name).toLowerCase(),country=countryKey(o.country);
+  const deltas=historyRows.filter((row:O)=>str(row?.product??row?.service).toLowerCase()===product&&countryKey(row?.country)===country)
+   .map((row:O)=>Date.parse(str(row?.created_at))).filter(Number.isFinite).map((d:number)=>Math.abs(d-created)).filter(Number.isFinite);
+  return deltas.length?Math.round(Math.min(...deltas)/1000):null;
+ });
+ return out({success:true,counts,history:{pages:historyPages,rows:historyRows.length,http_status:historyStatus,
+  oldest_created_at:historyDates.length?new Date(historyDates[0]).toISOString():null,
+  newest_created_at:historyDates.length?new Date(historyDates[historyDates.length-1]).toISOString():null,
+  first_row_keys:historyRows.length?Object.keys(historyRows[0]).slice(0,30):[],
+  recovery:recoveryDiagnostics,nearest_service_country_seconds:nearestTimeDifferences},
+  airtime,checked_at:new Date().toISOString()});
 });
