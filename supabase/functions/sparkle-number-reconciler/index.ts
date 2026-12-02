@@ -140,7 +140,7 @@ Deno.serve(async(req:Request)=>{
  if(q.error)return out({success:false,message:"Could not load pending orders"},503);
  const pending=q.data||[];
  const unlinked=pending.filter((o:any)=>!o.provider_request_id);
- let historyRows:O[]=[];
+ let historyRows:O[]=[],historyPages=0,historyStatus=0;
  if(unlinked.length){
   const times=unlinked.map((o:any)=>Date.parse(str(o.created_at))).filter(Number.isFinite);
   const earliest=times.length?Math.min(...times):Date.now();
@@ -149,6 +149,7 @@ Deno.serve(async(req:Request)=>{
   for(let page=0;page<25;page++){
    try{
     const h=await api("/user/orders?category=activation&limit=100&offset="+page+"&order=id&reverse=true");
+    historyPages++;historyStatus=h.status;
     if(!h.ok||!Array.isArray(h.data?.Data)||!h.data.Data.length)break;
     historyRows.push(...h.data.Data);
     const dates=h.data.Data.map((row:O)=>Date.parse(str(row?.created_at))).filter(Number.isFinite);
@@ -157,8 +158,23 @@ Deno.serve(async(req:Request)=>{
    }catch{break;}
   }
  }
+ const recoveryDiagnostics=unlinked.map((o:any)=>{
+  const created=Date.parse(str(o.created_at)),product=str(o.service_name).toLowerCase(),country=countryKey(o.country);
+  let serviceMatches=0,countryMatches=0,timeMatches=0,exactMatches=0;
+  for(const row of historyRows){
+   const serviceOk=str(row?.product??row?.service).toLowerCase()===product;
+   const countryOk=countryKey(row?.country)===country;
+   const rowCreated=Date.parse(str(row?.created_at));
+   const timeOk=Number.isFinite(created)&&Number.isFinite(rowCreated)&&Math.abs(rowCreated-created)<=180000;
+   if(serviceOk)serviceMatches++;
+   if(countryOk)countryMatches++;
+   if(timeOk)timeMatches++;
+   if(serviceOk&&countryOk&&timeOk&&/^\\d{1,20}$/.test(str(row?.id)))exactMatches++;
+  }
+  return {serviceMatches,countryMatches,timeMatches,exactMatches};
+ });
  const counts={checked:0,completed:0,refunded:0,waiting:0,review:0,skipped:0,recovered:0};
  for(const o of pending){const stamp=new Date().toISOString();const claim=await admin.from("sparkle_sms_otp_orders").update({updated_at:stamp}).eq("id",o.id).eq("status","pending").eq("updated_at",o.updated_at).select("id").maybeSingle();if(claim.error||!claim.data){counts.skipped++;continue;}counts.checked++;try{if(!o.provider_request_id&&historyRows.length){const recovered=await recoverProviderOrder(admin,o,historyRows);if(recovered)counts.recovered++;}const r=await process(admin,o);if(r==="completed")counts.completed++;else if(r==="refunded")counts.refunded++;else if(r==="review")counts.review++;else counts.waiting++;}catch{counts.waiting++;}}
  const airtime=await reconcilePendingAirtime(admin);
- return out({success:true,counts,airtime,checked_at:new Date().toISOString()});
+ return out({success:true,counts,history:{pages:historyPages,rows:historyRows.length,http_status:historyStatus,first_row_keys:historyRows.length?Object.keys(historyRows[0]).slice(0,30):[],recovery:recoveryDiagnostics},airtime,checked_at:new Date().toISOString()});
 });
