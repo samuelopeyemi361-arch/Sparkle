@@ -136,7 +136,7 @@ Deno.serve(async(req:Request)=>{
  const url=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");if(!url||!key)return out({success:false,message:"Worker not configured"},503);
  const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
  const cutoff=new Date(Date.now()-45000).toISOString();
- const q=await admin.from("sparkle_sms_otp_orders").select("id,request_id,service_name,country,created_at,phone_number,provider_request_id,provider_response,status,updated_at").eq("status","pending").lt("updated_at",cutoff).order("updated_at",{ascending:true}).limit(12);
+ const q=await admin.from("sparkle_sms_otp_orders").select("id,request_id,service_name,country,created_at,phone_number,provider_request_id,provider_response,status,updated_at").eq("status","pending").or("provider_request_id.is.null,updated_at.lt."+cutoff).order("updated_at",{ascending:true}).limit(12);
  if(q.error)return out({success:false,message:"Could not load pending orders"},503);
  const pending=q.data||[];
  let historyRows:O[]=[];
