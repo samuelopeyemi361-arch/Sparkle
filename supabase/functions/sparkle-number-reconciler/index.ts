@@ -28,7 +28,7 @@ async function recoverProviderOrder(admin:any,o:any,rows:any[]) {
   const id=str(row?.id), rowProduct=str(row?.product??row?.service).toLowerCase();
   const rowCountry=countryKey(row?.country);
   const rowCreated=Date.parse(str(row?.created_at));
-  return /^\\d{1,20}$/.test(id) && rowProduct===product && rowCountry===country
+  return /^\d{1,20}$/.test(id) && rowProduct===product && rowCountry===country
    && Number.isFinite(rowCreated) && Math.abs(rowCreated-created)<=180000;
  });
  // Never attach a supplier order unless exactly one candidate matches.
@@ -47,7 +47,7 @@ async function recoverProviderOrder(admin:any,o:any,rows:any[]) {
  o.provider_request_id=id;o.phone_number=str(match.phone)||null;o.provider_response=response;
  return true;
 }
-function airtimeStatus(v:unknown){return str(v).toLowerCase().replace(/[\\s-]+/g,"_");}
+function airtimeStatus(v:unknown){return str(v).toLowerCase().replace(/[\s-]+/g,"_");}
 function airtimeNumber(v:any){const n=Number(v);return Number.isFinite(n)?n:NaN;}
 async function reconcilePendingAirtime(admin:any){
  const key=Deno.env.get("GSUBZ_API_KEY");
