@@ -374,6 +374,14 @@ function isDefinitiveDataFailure(status: string): boolean {
     "transaction_failed", "transaction_failure",
   ].includes(status);
 }
+function pendingDataRetryDelay(attempt: number) {
+  if (attempt <= 1) return 60_000;
+  if (attempt <= 3) return 2 * 60_000;
+  if (attempt <= 8) return 5 * 60_000;
+  if (attempt <= 20) return 10 * 60_000;
+  return 15 * 60_000;
+}
+
 async function saveDataTrackingState(admin: any, tx: any, provider: any, state: string, issue = "", delayMs = 30_000, httpStatus = 0) {
   const latest = await admin.from("wallet_transactions")
     .select("metadata,status")
@@ -449,7 +457,7 @@ async function processPendingDataOrder(admin: any, tx: any, gsubzKey: string) {
     await saveDataTrackingState(
       admin, tx, provider, "retrying",
       error instanceof Error ? error.message.slice(0, 180) : "GSubz status request timed out",
-      45_000
+      pendingDataRetryDelay(Number(meta.dataTrackingAttempts || 0) + 1)
     );
     return "retrying";
   }
@@ -476,7 +484,10 @@ async function processPendingDataOrder(admin: any, tx: any, gsubzKey: string) {
       : !response.ok
         ? "GSubz verification returned HTTP " + response.status + "."
         : "GSubz has not returned a definitive final status (" + (status || "unknown") + ").";
-    await saveDataTrackingState(admin, tx, provider, "retrying", reason, 30_000, response.status);
+    await saveDataTrackingState(
+      admin, tx, provider, "retrying", reason,
+      pendingDataRetryDelay(Number(meta.dataTrackingAttempts || 0) + 1), response.status
+    );
     return "retrying";
   }
 

@@ -97,15 +97,19 @@ Deno.serve(async (req: Request) => {
     return json({ success: true, ignored: true });
   }
   const changeType = clean(event?.data?.change?.type).toUpperCase();
-  if (changeType !== "COMPLETED") {
+  if (!["COMPLETED", "REFUNDED"].includes(changeType)) {
     return json({ success: true, ignored: true, reason: "Not a final purchase result." });
   }
 
   const transaction = event?.data?.transaction;
   const reference = clean(transaction?.requestID ?? transaction?.requestId);
-  if (!/^SPK-DT-[A-Za-z0-9_-]{8,100}$/i.test(reference)) {
-    return json({ success: true, ignored: true, reason: "Not a Sparkle Data reference." });
+  const isDataReference = /^SPK-DT-[A-Za-z0-9_-]{8,100}$/i.test(reference);
+  const isAirtimeReference = /^SPK-AT-[A-Za-z0-9_-]{8,100}$/i.test(reference);
+  if (!isDataReference && !isAirtimeReference) {
+    return json({ success: true, ignored: true, reason: "Not a Sparkle Data or Airtime reference." });
   }
+  const expectedService = isDataReference ? "Data" : "Airtime";
+  const isRefundEvent = changeType === "REFUNDED";
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY") || "";
@@ -133,8 +137,8 @@ Deno.serve(async (req: Request) => {
     // is visible. Never create a wallet entry from an unmatched supplier event.
     return json({ success: false, error: "Sparkle transaction is not visible yet." }, 503);
   }
-  if (clean(tx.service).toLowerCase() !== "data" || clean(tx.type).toLowerCase() !== "debit") {
-    return json({ success: true, ignored: true, reason: "Reference is not a Data debit." });
+  if (clean(tx.service).toLowerCase() !== expectedService.toLowerCase() || clean(tx.type).toLowerCase() !== "debit") {
+    return json({ success: true, ignored: true, reason: "Reference does not match a Sparkle Data or Airtime debit." });
   }
   if (clean(tx.status).toLowerCase() !== "pending") {
     return json({ success: true, duplicate: true, status: tx.status });
@@ -157,11 +161,25 @@ Deno.serve(async (req: Request) => {
     },
   };
 
+  const supplierRefunded = numericField(transaction, "amountRefunded", "amount_refunded");
+  const refundNgn = numericField(event?.data?.change, "refundNgn", "refund_ngn");
   let action: "success" | "failure" | "pending" = "pending";
   let trackingState = "needs_review";
   let issue = "GSubz final callback did not include a safe, complete settlement result.";
 
-  if (successful) {
+  if (isRefundEvent) {
+    // A signed REFUNDED event is explicit provider evidence that the original
+    // purchase was returned to the supplier wallet. Require a terminal failed
+    // transaction and a positive refund amount before releasing the customer debit.
+    if (failed && ((Number.isFinite(supplierRefunded) && supplierRefunded > 0)
+      || (Number.isFinite(refundNgn) && refundNgn > 0))) {
+      action = "failure";
+      trackingState = "refunded";
+      issue = "";
+    } else {
+      issue = "GSubz sent a REFUNDED event without a readable failed status and positive refund amount; manual reconciliation is required.";
+    }
+  } else if (successful) {
     action = "success";
     trackingState = "completed";
     issue = "";
@@ -171,7 +189,7 @@ Deno.serve(async (req: Request) => {
     issue = "";
   } else if (failed && Number.isFinite(supplierPaid) && supplierPaid > 0) {
     issue = "GSubz reported failure but also reported a supplier charge. Automatic refund is blocked pending reconciliation.";
-  } else if (!Number.isFinite(supplierPaid)) {
+  } else if (failed && !Number.isFinite(supplierPaid)) {
     issue = "GSubz reported failure without a readable amountPaid value. Automatic refund is held for reconciliation.";
   }
 
@@ -193,9 +211,16 @@ Deno.serve(async (req: Request) => {
     p_action: action,
     p_reference: reference,
     p_amount: Number(tx.amount),
-    p_service: "Data",
+    p_service: expectedService,
     p_phone: clean(tx.metadata?.phone),
-    p_metadata: metadata,
+    p_metadata: {
+      ...metadata,
+      gsubz_webhook_change_type: changeType,
+      ...(isRefundEvent ? {
+        gsubz_supplier_refund_amount: Number.isFinite(supplierRefunded) && supplierRefunded > 0
+          ? supplierRefunded : refundNgn
+      } : {}),
+    },
   });
 
   if (settleError || result?.success !== true) {
