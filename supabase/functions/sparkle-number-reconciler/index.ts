@@ -139,9 +139,23 @@ Deno.serve(async(req:Request)=>{
  const q=await admin.from("sparkle_sms_otp_orders").select("id,request_id,service_name,country,created_at,phone_number,provider_request_id,provider_response,status,updated_at").eq("status","pending").or("provider_request_id.is.null,updated_at.lt."+cutoff).order("updated_at",{ascending:true}).limit(12);
  if(q.error)return out({success:false,message:"Could not load pending orders"},503);
  const pending=q.data||[];
+ const unlinked=pending.filter((o:any)=>!o.provider_request_id);
  let historyRows:O[]=[];
- if(pending.some((o:any)=>!o.provider_request_id)){
-  try{const h=await api("/user/orders?category=activation&limit=100&offset=0&order=id&reverse=true");historyRows=h.ok&&Array.isArray(h.data?.Data)?h.data.Data:[];}catch{}
+ if(unlinked.length){
+  const times=unlinked.map((o:any)=>Date.parse(str(o.created_at))).filter(Number.isFinite);
+  const earliest=times.length?Math.min(...times):Date.now();
+  // 5SIM history is paginated (offset is the page number). Search until the
+  // oldest result is earlier than every unlinked order's matching time window.
+  for(let page=0;page<25;page++){
+   try{
+    const h=await api("/user/orders?category=activation&limit=100&offset="+page+"&order=id&reverse=true");
+    if(!h.ok||!Array.isArray(h.data?.Data)||!h.data.Data.length)break;
+    historyRows.push(...h.data.Data);
+    const dates=h.data.Data.map((row:O)=>Date.parse(str(row?.created_at))).filter(Number.isFinite);
+    if(dates.length&&Math.min(...dates)<earliest-180000)break;
+    if(h.data.Data.length<100)break;
+   }catch{break;}
+  }
  }
  const counts={checked:0,completed:0,refunded:0,waiting:0,review:0,skipped:0,recovered:0};
  for(const o of pending){const stamp=new Date().toISOString();const claim=await admin.from("sparkle_sms_otp_orders").update({updated_at:stamp}).eq("id",o.id).eq("status","pending").eq("updated_at",o.updated_at).select("id").maybeSingle();if(claim.error||!claim.data){counts.skipped++;continue;}counts.checked++;try{if(!o.provider_request_id&&historyRows.length){const recovered=await recoverProviderOrder(admin,o,historyRows);if(recovered)counts.recovered++;}const r=await process(admin,o);if(r==="completed")counts.completed++;else if(r==="refunded")counts.refunded++;else if(r==="review")counts.review++;else counts.waiting++;}catch{counts.waiting++;}}
