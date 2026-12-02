@@ -1,6 +1,6 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 type O=Record<string,any>;
-const BASE="https://5sim.net/v1", TOKEN="4debfd47906cd54675971f4114f136a117c2c70a02ca00824a515ab3f46f10a5";
+const BASE="https://5sim.net/v1";
 const H={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"content-type, apikey, x-sparkle-number-worker","Access-Control-Allow-Methods":"POST, OPTIONS","Content-Type":"application/json","Cache-Control":"no-store"};
 const out=(x:unknown,s=200)=>new Response(JSON.stringify(x),{status:s,headers:H});
 const str=(x:unknown)=>String(x??"").trim();
@@ -9,7 +9,7 @@ const BAD=new Set(["CANCELED","CANCELLED","TIMEOUT","FAILED","FAILURE","REJECTED
 const good=(s:string)=>OK.has(s.toUpperCase()), bad=(s:string)=>BAD.has(s.toUpperCase());
 const appBad=(s:string)=>["CANCELED","CANCELLED","TIMEOUT","EXPIRED"].includes(s.toUpperCase())?"cancelled":"failed";
 function sms(d:any){for(const r of Array.isArray(d?.sms)?d.sms:[]){const t=str(r?.text);let c=str(r?.code);if(!c&&t){const m=/\b(?:code|otp|verification(?:\s+code)?|pin)\b[^A-Z0-9]{0,12}([A-Z0-9]{4,10})/i.exec(t);if(m)c=m[1];}if(c||t)return{code:c,text:t};}return{code:"",text:""};}
-async function authorised(req:Request){const v=req.headers.get("x-sparkle-number-worker")||"";if(!/^[a-f0-9]{64}$/.test(v))return false;const d=new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(v)));const a=Array.from(d,b=>b.toString(16).padStart(2,"0")).join("");let n=0;for(let i=0;i<TOKEN.length;i++)n|=a.charCodeAt(i)^TOKEN.charCodeAt(i);return n===0;}
+async function authorised(req:Request){const v=req.headers.get("x-sparkle-number-worker")||"";if(!/^[a-f0-9]{64}$/.test(v))return false;const url=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");if(!url||!service)return false;const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});const checked=await admin.rpc("sparkle_check_number_worker_token",{p_token:v});return !checked.error&&checked.data===true;}
 async function api(path:string){const key=Deno.env.get("FIVESIM_API_KEY");if(!key)throw Error("5SIM config missing");const r=await fetch(BASE+path,{headers:{Authorization:"Bearer "+key,Accept:"application/json"},signal:AbortSignal.timeout(12000)});const raw=await r.text();let data:any;try{data=JSON.parse(raw);}catch{data={message:raw};}return{ok:r.ok,status:r.status,data};}
 async function history(id:string){try{const r=await api("/user/orders?category=activation&limit=100&offset=0&order=id&reverse=true");const rows=Array.isArray(r.data?.Data)?r.data.Data:[];return r.ok?rows.find((x:O)=>String(x?.id??"")===id)||null:null;}catch{return null;}}
 async function finish(admin:any,id:string,status:"success"|"failed"|"cancelled",resp:O,error:string|null){return await admin.rpc("sparkle_finish_sms_otp",{p_request_id:id,p_status:status,p_provider_response:resp,p_error:error});}
