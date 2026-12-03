@@ -150,13 +150,18 @@ function publicationBlockers(product) {
       errors.push("A verified 1688 offer link is required for automatic 1688 imports.");
     }
   }
-  if (!(Number(product.package_weight_kg) > 0) || product.package_weight_confirmed !== true ||
-      (product.source !== "manual" && String(product.package_weight_confirmation_note || "").trim().length < 8)) {
-    errors.push("Packed weight must be entered and personally confirmed with the 1688 supplier, with a confirmation note.");
-  }
-  if (product.quality_checked !== true ||
-      (product.source !== "manual" && String(product.product_quality_notes || "").trim().length < 12)) {
-    errors.push("Product quality must be checked and recorded in English before publishing.");
+  // GSubz catalogue entries may publish without an admin review. Their shipping
+  // quote remains unavailable until TheSparkle records packed weight/dimensions.
+  // Keep the stricter checks for 1688 and manual supplier products.
+  if (product.source !== "gsubz") {
+    if (!(Number(product.package_weight_kg) > 0) || product.package_weight_confirmed !== true ||
+        (product.source !== "manual" && String(product.package_weight_confirmation_note || "").trim().length < 8)) {
+      errors.push("Packed weight must be entered and personally confirmed with the supplier, with a confirmation note.");
+    }
+    if (product.quality_checked !== true ||
+        (product.source !== "manual" && String(product.product_quality_notes || "").trim().length < 12)) {
+      errors.push("Product quality must be checked and recorded in English before publishing.");
+    }
   }
   if (Array.isArray(product.variants) && product.variants.length) {
     const checkedVariants = product.source === "gsubz"
