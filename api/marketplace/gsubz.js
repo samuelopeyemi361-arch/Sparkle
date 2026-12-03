@@ -248,15 +248,19 @@ async function importProduct(body, token) {
     if (item.type === "image" && !imageUrls.includes(url)) imageUrls.push(url);
     if (item.type === "video" && !videoUrls.includes(url)) videoUrls.push(url);
   });
+  [source.image, source.imageUrl, source.image_url].forEach(value => {
+    const url = safeMediaUrl(value);
+    if (url && !imageUrls.includes(url)) imageUrls.unshift(url);
+  });
   const variants = skus.map((sku, index) => {
-    const skuPrice = numberOrNull(sku.priceNgn) || baseSupplierPrice;
+    const skuPrice = numberOrNull(sku.priceNgn);
     const image = safeMediaUrl(sku.image);
     return {
       sku_id: String(sku.skuId || "gsubz-sku-" + (index + 1)).slice(0, 120),
       attributes: attributesFromLabel(sku.label),
-      price_ngn: Math.round(skuPrice * uplift * 100) / 100,
-      supplier_price_ngn: skuPrice,
-      stock: Number.isInteger(Number(sku.stock)) && Number(sku.stock) >= 0 ? Number(sku.stock) : null,
+      price_ngn: skuPrice !== null && skuPrice > 0 ? Math.round(skuPrice * uplift * 100) / 100 : null,
+      supplier_price_ngn: skuPrice !== null && skuPrice > 0 ? skuPrice : null,
+      stock: sku.stock !== null && sku.stock !== undefined && sku.stock !== "" && Number.isInteger(Number(sku.stock)) && Number(sku.stock) >= 0 ? Number(sku.stock) : null,
       image_url: image || null,
       weight_kg: numberOrNull(sku.weightKg),
       length_cm: numberOrNull(sku.lengthCm),
