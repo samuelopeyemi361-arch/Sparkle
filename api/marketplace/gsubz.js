@@ -297,7 +297,8 @@ async function importProduct(body, token) {
   const tierDescription = priceTiers
     .filter(tier => Number(tier.minQty) > 0 && Number(tier.price_ngn) > 0)
     .map(tier => "From " + tier.minQty + " unit(s): " + "NGN " + Number(tier.price_ngn).toLocaleString("en-NG", { maximumFractionDigits: 2 }));
-  const description = (descriptionBase + (tierDescription.length ? "\\n\\nQuantity price tiers:\\n" + tierDescription.join("\\n") : "")).slice(0, 20000);
+  const newline = String.fromCharCode(10);
+  const description = (descriptionBase + (tierDescription.length ? newline + newline + "Quantity price tiers:" + newline + tierDescription.join(newline) : "")).slice(0, 20000);
   const publish = body.publish === true;
   const weight = numberOrNull(body.package_weight_kg);
   const qualityNotes = String(body.product_quality_notes || "").trim().slice(0, 5000);
