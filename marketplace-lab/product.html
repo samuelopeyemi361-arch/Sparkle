@@ -184,6 +184,12 @@
   <div class="arrival-banner"><span class="arrival-icon" aria-hidden="true">▦</span><div><small>Estimated arrival at your pickup station</small><strong id="arrivalRange">11 Feb – 8 Mar</strong></div></div>
   <p class="shipping-disclaimer">Illustrative rates and transit estimates. Final shipping cost and dates depend on confirmed packed weight/volume, freight quote and destination.</p>
 </div></section>`+'<section class="detail-section" id="specificationSection"><h2>Specifications:</h2>'+specs+'</section><section class="detail-section"><h2>Customer reviews</h2><div class="review-empty">Reviews will appear here when verified customer-review data is available. No ratings or reviews are fabricated.</div></section><section class="detail-section" id="relatedSection"><h2>Similar products</h2><div id="relatedProducts" class="related-grid"><div class="muted">Loading related products…</div></div></section></div><div class="sticky-select"><div><strong id="stickyPrice">'+esc(initialProductPriceText)+'</strong><small id="stickySelection">Choose a size/colour for the exact price</small></div><button type="button" id="stickyChoose">Choose options</button></div>';
+    if(p.source==="gsubz"){
+      const shippingSection=root.querySelector("#shippingSection");
+      if(shippingSection){
+        shippingSection.innerHTML='<h2>Shipping and delivery</h2><p class="shipping-disclaimer">This is a TheSparkle-sourced product. After your payment, TheSparkle will arrange procurement and delivery independently. Shipping cost and delivery estimate will be confirmed using the actual packed weight, dimensions and destination. GSubz shipping and order services are not used.</p>';
+      }
+    }
     const sectionTabs=[...document.querySelectorAll("[data-tab-target]")];
     sectionTabs.forEach(tab=>tab.addEventListener("click",()=>{
       const target=document.getElementById(tab.dataset.tabTarget);
