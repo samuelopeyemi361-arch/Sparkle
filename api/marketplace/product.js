@@ -81,14 +81,20 @@ function canonicalizeVariants(input) {
 function withVariantStartingPrice(product) {
   if (!product || typeof product !== "object") return product;
   const rate = Number(product.exchange_rate_ngn_per_rmb);
-  const prices = (Array.isArray(product.variants) ? product.variants : [])
+  const directPrices = (Array.isArray(product.variants) ? product.variants : [])
+    .filter(variant => variant && (variant.stock == null || Number(variant.stock) > 0))
+    .map(variant => Number(variant.price_ngn))
+    .filter(price => Number.isFinite(price) && price > 0);
+  const rmbPrices = (Array.isArray(product.variants) ? product.variants : [])
     .filter(variant => variant && (variant.stock == null || Number(variant.stock) > 0))
     .map(variant => Number(variant.price_rmb ?? variant.priceRmb ?? variant.price ?? 0))
     .filter(price => Number.isFinite(price) && price > 0);
-  const supplierRmb = prices.length ? Math.min(...prices) : Number(product.supplier_price_rmb);
-  const derivedPrice = supplierRmb > 0 && rate > 0
-    ? Math.round(supplierRmb * rate * 100) / 100
-    : Number(product.product_price_ngn) || null;
+  const supplierRmb = rmbPrices.length ? Math.min(...rmbPrices) : Number(product.supplier_price_rmb);
+  const derivedPrice = directPrices.length
+    ? Math.round(Math.min(...directPrices) * 100) / 100
+    : (supplierRmb > 0 && rate > 0
+      ? Math.round(supplierRmb * rate * 100) / 100
+      : Number(product.product_price_ngn) || null);
   return { ...product, product_price_ngn: derivedPrice };
 }
 
@@ -237,8 +243,8 @@ module.exports = async function handler(req, res) {
       return res.status(404).json({ error: "Admin catalogue is available only on the protected preview." });
     }
     try {
-      const publicFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,supplier_price_rmb,exchange_rate_ngn_per_rmb,currency,status,updated_at,product_quality_notes,quality_checked,package_weight_kg,package_length_cm,package_width_cm,package_height_cm";
-      const adminFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,supplier_price_rmb,exchange_rate_ngn_per_rmb,currency,status,updated_at,supplier_shop_name,supplier_offer_id,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,supplier_quality_data,source,supplier_url";
+      const publicFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,currency,status,updated_at,product_quality_notes,quality_checked,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,source,specifications,price_tiers";
+      const adminFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,supplier_price_rmb,exchange_rate_ngn_per_rmb,supplier_price_ngn,currency,status,updated_at,supplier_shop_name,supplier_offer_id,supplier_product_id,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,supplier_quality_data,source,supplier_url,source_payload,specifications,price_tiers,gsubz_shipping_data";
       const fields = adminView ? adminFields : publicFields;
       const statusFilter = adminView ? "" : "&status=eq.published";
       if (!slug) {
