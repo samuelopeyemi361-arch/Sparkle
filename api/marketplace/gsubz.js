@@ -291,9 +291,13 @@ async function importProduct(body, token) {
   const category = String(body.category || "Other").trim().slice(0, 120) || "Other";
   const imageUrl = imageUrls[0] || (variants.find(v => v.image_url) || {}).image_url || null;
   const gallery = imageUrls.filter(url => url !== imageUrl).slice(0, 11);
-  const description = String(body.description || "").trim()
-    ? String(body.description).trim().slice(0, 20000)
+  const descriptionBase = String(body.description || "").trim()
+    ? String(body.description).trim()
     : formatDescription(source, specs);
+  const tierDescription = priceTiers
+    .filter(tier => Number(tier.minQty) > 0 && Number(tier.price_ngn) > 0)
+    .map(tier => "From " + tier.minQty + " unit(s): " + "NGN " + Number(tier.price_ngn).toLocaleString("en-NG", { maximumFractionDigits: 2 }));
+  const description = (descriptionBase + (tierDescription.length ? "\\n\\nQuantity price tiers:\\n" + tierDescription.join("\\n") : "")).slice(0, 20000);
   const publish = body.publish === true;
   const weight = numberOrNull(body.package_weight_kg);
   const qualityNotes = String(body.product_quality_notes || "").trim().slice(0, 5000);
