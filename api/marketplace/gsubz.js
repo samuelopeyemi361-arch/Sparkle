@@ -217,15 +217,15 @@ async function ensureCategory(name, token) {
 
 function inferGSubzCategory(title) {
   const value = String(title || "").toLowerCase();
-  if (/\\b(watch|watches|jewell?ery|necklace|bracelet|earring|ring)\\b/.test(value)) return "Watches & jewellery";
-  if (/\\b(baby|infant|newborn|toddler|diaper|nappy|stroller|crib)\\b/.test(value)) return "Baby products";
-  if (/\\b(makeup|cosmetic|skin care|skincare|lipstick|perfume|beauty|hair care)\\b/.test(value)) return "Beauty";
-  if (/\\b(solar|rechargeable|power bank|portable power|inverter)\\b/.test(value)) return "Solar & rechargeable";
-  if (/\\b(washing machine|refrigerator|fridge|freezer|air fryer|microwave|blender|rice cooker|vacuum cleaner|electric kettle)\\b/.test(value)) return "Home appliances";
-  if (/\\b(phone case|phone cover|screen protector|charger|charging cable|earphone|earbud|headphone|phone holder|mobile phone accessory)\\b/.test(value)) return "Phone accessories";
-  if (/\\b(keyboard|computer mouse|computer bag|laptop stand|monitor|ssd|hard drive|usb hub|webcam|computer accessory)\\b/.test(value)) return "Computer accessories";
-  if (/\\b(shirt|t-shirt|dress|jeans|trouser|shorts|sneaker|shoe|clothing|jacket|handbag|backpack|fashion|skirt|hoodie)\\b/.test(value)) return "Fashion";
-  if (/\\b(phone|iphone|samsung|tablet|laptop|camera|speaker|television|tv|router|projector|electronic)\\b/.test(value)) return "Electronics";
+  if (/\b(watch|watches|jewell?ery|necklace|bracelet|earring|ring)\b/.test(value)) return "Watches & jewellery";
+  if (/\b(baby|infant|newborn|toddler|diaper|nappy|stroller|crib)\b/.test(value)) return "Baby products";
+  if (/\b(makeup|cosmetic|skin care|skincare|lipstick|perfume|beauty|hair care)\b/.test(value)) return "Beauty";
+  if (/\b(solar|rechargeable|power bank|portable power|inverter)\b/.test(value)) return "Solar & rechargeable";
+  if (/\b(washing machine|refrigerator|fridge|freezer|air fryer|microwave|blender|rice cooker|vacuum cleaner|electric kettle)\b/.test(value)) return "Home appliances";
+  if (/\b(phone case|phone cover|screen protector|charger|charging cable|earphone|earbud|headphone|phone holder|mobile phone accessory)\b/.test(value)) return "Phone accessories";
+  if (/\b(keyboard|computer mouse|computer bag|laptop stand|monitor|ssd|hard drive|usb hub|webcam|computer accessory)\b/.test(value)) return "Computer accessories";
+  if (/\b(shirt|t-shirt|dress|jeans|trouser|shorts|sneaker|shoe|clothing|jacket|handbag|backpack|fashion|skirt|hoodie)\b/.test(value)) return "Fashion";
+  if (/\b(phone|iphone|samsung|tablet|laptop|camera|speaker|television|tv|router|projector|electronic)\b/.test(value)) return "Electronics";
   return "Other";
 }
 async function syncCachedProducts(token) {
@@ -239,7 +239,7 @@ async function syncCachedProducts(token) {
       const title = String(item && (item.fullTitle || item.title) || "").trim().slice(0, 240);
       const price = numberOrNull(item && item.priceNgn);
       const image = safeMediaUrl(item && item.image);
-      if (!/^[a-zA-Z0-9_-]{3,100}$/.test(id) || !title || /[\\u3400-\\u4dbf\\u4e00-\\u9fff\\uf900-\\ufaff]/.test(title) || !(price > 0) || !image) {
+      if (!/^[a-zA-Z0-9_-]{3,100}$/.test(id) || !title || /[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/.test(title) || !(price > 0) || !image) {
         skipped++;
         return;
       }
