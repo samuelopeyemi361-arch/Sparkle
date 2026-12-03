@@ -151,6 +151,12 @@
     const visibleSpecRows=specRows.slice(0,10);
     const extraSpecRows=specRows.slice(10);
     const specs='<div class="spec-list">'+(specRows.length?renderSpecRows(visibleSpecRows):'<div class="spec-row"><div class="spec-label">Description</div><div class="spec-value">'+esc(descriptionText||"No product description available yet.")+'</div></div>')+'</div>'+(extraSpecRows.length?'<div class="spec-list spec-extra" id="extraSpecifications" hidden>'+renderSpecRows(extraSpecRows)+'</div><button type="button" class="spec-view-more" id="specViewMore" aria-expanded="false">View more</button>':'');
+    const quantityTiers=Array.isArray(p.price_tiers)?p.price_tiers
+      .filter(tier=>tier&&Number(tier.minQty)>0&&Number(tier.price_ngn)>0)
+      .sort((a,b)=>Number(a.minQty)-Number(b.minQty)):[];
+    const quantityTierMarkup=quantityTiers.length
+      ? '<section class="detail-section"><h2>Quantity pricing</h2><p class="muted">Bulk price tiers provided for this product. Prices are displayed in Nigerian Naira.</p><div class="spec-list">'+quantityTiers.map(tier=>'<div class="spec-row"><div class="spec-label">From '+esc(tier.minQty)+' pieces</div><div class="spec-value">'+esc(money(tier.price_ngn))+' each</div></div>').join('')+'</div></section>'
+      : '';
     const visualCount="";
     root.innerHTML=visual+'<section class="details" id="productSection"><div class="product-topline"><span class="product-tag">'+esc(p.category||"Marketplace product")+'</span>'+visualCount+'</div><h1>'+esc(p.title)+'</h1><div class="price" id="productPriceDisplay">'+esc(initialProductPriceText)+'</div><div class="muted" id="productPriceNote">'+esc(initialProductPriceNote)+'</div>'+quality+'<div class="variant-panel" id="variationsSection" style="margin-top:20px">'+variantMarkup+'</div><button class="share" id="share">Share product</button><div class="shareurl">'+esc(location.href)+'</div></section><div class="detail-sections"><section class="detail-section" id="shippingSection"><div class="ship-estimator">'+`
   <h2>Shipping to Nigeria</h2>
@@ -183,7 +189,7 @@
   </div>
   <div class="arrival-banner"><span class="arrival-icon" aria-hidden="true">▦</span><div><small>Estimated arrival at your pickup station</small><strong id="arrivalRange">11 Feb – 8 Mar</strong></div></div>
   <p class="shipping-disclaimer">Illustrative rates and transit estimates. Final shipping cost and dates depend on confirmed packed weight/volume, freight quote and destination.</p>
-</div></section>`+'<section class="detail-section" id="specificationSection"><h2>Specifications:</h2>'+specs+'</section><section class="detail-section"><h2>Customer reviews</h2><div class="review-empty">Reviews will appear here when verified customer-review data is available. No ratings or reviews are fabricated.</div></section><section class="detail-section" id="relatedSection"><h2>Similar products</h2><div id="relatedProducts" class="related-grid"><div class="muted">Loading related products…</div></div></section></div><div class="sticky-select"><div><strong id="stickyPrice">'+esc(initialProductPriceText)+'</strong><small id="stickySelection">Choose a size/colour for the exact price</small></div><button type="button" id="stickyChoose">Choose options</button></div>';
+</div></section>`+'<section class="detail-section" id="specificationSection"><h2>Specifications:</h2>'+specs+'</section>'+quantityTierMarkup+'<section class="detail-section"><h2>Customer reviews</h2><div class="review-empty">Reviews will appear here when verified customer-review data is available. No ratings or reviews are fabricated.</div></section><section class="detail-section" id="relatedSection"><h2>Similar products</h2><div id="relatedProducts" class="related-grid"><div class="muted">Loading related products…</div></div></section></div><div class="sticky-select"><div><strong id="stickyPrice">'+esc(initialProductPriceText)+'</strong><small id="stickySelection">Choose a size/colour for the exact price</small></div><button type="button" id="stickyChoose">Choose options</button></div>';
     if(p.source==="gsubz"){
       const shippingSection=root.querySelector("#shippingSection");
       if(shippingSection){
