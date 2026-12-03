@@ -214,6 +214,138 @@ async function ensureCategory(name, token) {
     slug, name: clean, is_active: true, sort_order: 500
   }, token);
 }
+
+function inferGSubzCategory(title) {
+  const value = String(title || "").toLowerCase();
+  if (/\\b(watch|watches|jewell?ery|necklace|bracelet|earring|ring)\\b/.test(value)) return "Watches & jewellery";
+  if (/\\b(baby|infant|newborn|toddler|diaper|nappy|stroller|crib)\\b/.test(value)) return "Baby products";
+  if (/\\b(makeup|cosmetic|skin care|skincare|lipstick|perfume|beauty|hair care)\\b/.test(value)) return "Beauty";
+  if (/\\b(solar|rechargeable|power bank|portable power|inverter)\\b/.test(value)) return "Solar & rechargeable";
+  if (/\\b(washing machine|refrigerator|fridge|freezer|air fryer|microwave|blender|rice cooker|vacuum cleaner|electric kettle)\\b/.test(value)) return "Home appliances";
+  if (/\\b(phone case|phone cover|screen protector|charger|charging cable|earphone|earbud|headphone|phone holder|mobile phone accessory)\\b/.test(value)) return "Phone accessories";
+  if (/\\b(keyboard|computer mouse|computer bag|laptop stand|monitor|ssd|hard drive|usb hub|webcam|computer accessory)\\b/.test(value)) return "Computer accessories";
+  if (/\\b(shirt|t-shirt|dress|jeans|trouser|shorts|sneaker|shoe|clothing|jacket|handbag|backpack|fashion|skirt|hoodie)\\b/.test(value)) return "Fashion";
+  if (/\\b(phone|iphone|samsung|tablet|laptop|camera|speaker|television|tv|router|projector|electronic)\\b/.test(value)) return "Electronics";
+  return "Other";
+}
+async function syncCachedProducts(token) {
+  const cacheRows = await db("gsubz_search_cache?select=scope,page,response,cached_at&order=cached_at.desc&limit=500", "GET", null, token);
+  const byId = new Map();
+  let skipped = 0;
+  (Array.isArray(cacheRows) ? cacheRows : []).forEach(row => {
+    const items = row && row.response && Array.isArray(row.response.items) ? row.response.items : [];
+    items.forEach(item => {
+      const id = String(item && item.id || "").trim();
+      const title = String(item && (item.fullTitle || item.title) || "").trim().slice(0, 240);
+      const price = numberOrNull(item && item.priceNgn);
+      const image = safeMediaUrl(item && item.image);
+      if (!/^[a-zA-Z0-9_-]{3,100}$/.test(id) || !title || /[\\u3400-\\u4dbf\\u4e00-\\u9fff\\uf900-\\ufaff]/.test(title) || !(price > 0) || !image) {
+        skipped++;
+        return;
+      }
+      if (!byId.has(id)) byId.set(id, { item, id, title, price: Math.round(price * 100) / 100, image, cachedAt: row.cached_at });
+    });
+  });
+  const entries = Array.from(byId.values());
+  if (!entries.length) return { published_count: 0, already_published_count: 0, skipped_count: skipped, cached_products_found: 0 };
+
+  const existingById = new Map();
+  for (let i = 0; i < entries.length; i += 100) {
+    const ids = entries.slice(i, i + 100).map(entry => entry.id);
+    const filter = "in.(" + ids.join(",") + ")";
+    const rows = await db("products?select=slug,supplier_product_id,status&source=eq.gsubz&supplier_product_id=" + filter + "&limit=1000", "GET", null, token);
+    (Array.isArray(rows) ? rows : []).forEach(row => {
+      if (row && row.supplier_product_id) existingById.set(String(row.supplier_product_id), row);
+    });
+  }
+
+  let alreadyPublished = 0;
+  let updatedDrafts = 0;
+  const now = new Date().toISOString();
+  for (const entry of entries) {
+    const existing = existingById.get(entry.id);
+    if (!existing) continue;
+    if (existing.status === "draft") {
+      await db("products?slug=eq." + encodeURIComponent(existing.slug), "PATCH", { status: "published", updated_at: now }, token);
+      updatedDrafts++;
+    } else {
+      alreadyPublished++;
+    }
+  }
+
+  const newRows = entries.filter(entry => !existingById.has(entry.id)).map(entry => {
+    const idPart = entry.id.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(-55);
+    const category = inferGSubzCategory(entry.title);
+    const skuId = "gsubz-default-" + idPart;
+    return {
+      slug: "gsubz-" + idPart,
+      source: "gsubz",
+      supplier_url: null,
+      supplier_offer_id: null,
+      supplier_product_id: entry.id,
+      title: entry.title,
+      image_url: entry.image,
+      gallery_urls: [],
+      video_urls: [],
+      description: String(entry.item.description || entry.item.fullTitle || entry.item.title || entry.title).trim().slice(0, 20000),
+      category,
+      variants: [{
+        sku_id: skuId,
+        attributes: [{ name: "Product variation", value: "Standard" }],
+        price_ngn: entry.price,
+        stock: null,
+        image_url: entry.image,
+        weight_kg: null,
+        length_cm: null,
+        width_cm: null,
+        height_cm: null
+      }],
+      supplier_shop_name: null,
+      minimum_order_quantity: Number.isInteger(Number(entry.item.moq)) && Number(entry.item.moq) > 0 ? Number(entry.item.moq) : null,
+      package_weight_kg: null,
+      package_length_cm: null,
+      package_width_cm: null,
+      package_height_cm: null,
+      package_weight_source: null,
+      package_weight_confirmed: false,
+      package_weight_confirmed_at: null,
+      package_weight_confirmation_note: null,
+      quality_checked: false,
+      quality_checked_at: null,
+      product_quality_notes: null,
+      supplier_quality_data: {},
+      supplier_price_rmb: null,
+      exchange_rate_ngn_per_rmb: null,
+      supplier_price_ngn: entry.price,
+      product_price_ngn: entry.price,
+      currency: "NGN",
+      specifications: {},
+      price_tiers: [],
+      source_payload: entry.item,
+      gsubz_shipping_data: { supplier_listing_free_shipping: entry.item.freeShipping === true },
+      status: "published",
+      source_checked_at: entry.cachedAt || now,
+      last_supplier_sync_at: entry.cachedAt || now
+    };
+  });
+
+  const categories = [...new Set(newRows.map(row => row.category))];
+  for (const category of categories) await ensureCategory(category, token);
+  let created = 0;
+  for (let i = 0; i < newRows.length; i += 50) {
+    const saved = await db("products?on_conflict=slug", "POST", newRows.slice(i, i + 50), token);
+    created += Array.isArray(saved) ? saved.length : 0;
+  }
+  return {
+    published_count: created + updatedDrafts,
+    newly_published_count: created,
+    drafts_published_count: updatedDrafts,
+    already_published_count: alreadyPublished,
+    skipped_count: skipped,
+    cached_products_found: entries.length
+  };
+}
+
 async function importProduct(body, token) {
   const id = String(body.id || "").trim();
   if (!id) throw new Error("Choose a GSubz product before importing.");
@@ -305,9 +437,6 @@ async function importProduct(body, token) {
   const publish = body.publish === true;
   const weight = numberOrNull(body.package_weight_kg);
   const qualityNotes = String(body.product_quality_notes || "").trim().slice(0, 5000);
-  if (publish && (!(weight > 0) || body.package_weight_confirmed !== true || body.quality_checked !== true || qualityNotes.length < 12)) {
-    throw new Error("To publish, enter a confirmed packed weight and complete the quality check with notes of at least 12 characters. You can import this product as a draft first.");
-  }
   if (!imageUrl) throw new Error("GSubz did not return a usable product image. This product needs a photo before import.");
   await ensureCategory(category, token);
   const now = new Date().toISOString();
@@ -329,17 +458,17 @@ async function importProduct(body, token) {
     variants,
     supplier_shop_name: null,
     minimum_order_quantity: Number.isInteger(Number(source.moq)) && Number(source.moq) > 0 ? Number(source.moq) : null,
-    package_weight_kg: publish ? weight : null,
+    package_weight_kg: weight > 0 ? weight : null,
     package_length_cm: numberOrNull(body.package_length_cm),
     package_width_cm: numberOrNull(body.package_width_cm),
     package_height_cm: numberOrNull(body.package_height_cm),
-    package_weight_source: publish ? "GSubz item information; packed weight confirmed by Marketplace admin" : null,
-    package_weight_confirmed: publish && body.package_weight_confirmed === true,
-    package_weight_confirmed_at: publish ? now : null,
-    package_weight_confirmation_note: publish ? String(body.package_weight_confirmation_note || "").trim().slice(0, 2000) : null,
-    quality_checked: publish && body.quality_checked === true,
-    quality_checked_at: publish ? now : null,
-    product_quality_notes: publish ? qualityNotes : null,
+    package_weight_source: weight > 0 && body.package_weight_confirmed === true ? "Packed weight confirmed by TheSparkle admin" : null,
+    package_weight_confirmed: weight > 0 && body.package_weight_confirmed === true,
+    package_weight_confirmed_at: weight > 0 && body.package_weight_confirmed === true ? now : null,
+    package_weight_confirmation_note: weight > 0 && body.package_weight_confirmed === true ? String(body.package_weight_confirmation_note || "").trim().slice(0, 2000) : null,
+    quality_checked: body.quality_checked === true && qualityNotes.length >= 12,
+    quality_checked_at: body.quality_checked === true && qualityNotes.length >= 12 ? now : null,
+    product_quality_notes: body.quality_checked === true && qualityNotes.length >= 12 ? qualityNotes : null,
     supplier_quality_data: {},
     supplier_price_rmb: null,
     exchange_rate_ngn_per_rmb: null,
@@ -388,6 +517,10 @@ module.exports = async function handler(req, res) {
     }
     if (req.method === "POST") {
       const body = req.body || {};
+      if (body.action === "sync_cached") {
+        const result = await syncCachedProducts(token);
+        return res.status(200).json(result);
+      }
       if (body.action !== "import") return res.status(400).json({ error: "Unknown Marketplace GSubz action." });
       const result = await importProduct(body, token);
       return res.status(201).json(result);
