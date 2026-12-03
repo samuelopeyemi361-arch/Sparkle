@@ -247,6 +247,7 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
 
  function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
  let selected1688=null;
+let editingProduct=null;
  let savedRate=null;
  function normalizeImageUrl(value){
   if(typeof value!=="string")return "";
@@ -634,6 +635,14 @@ const editFields={
  package_weight_source:"editProductWeightSource",package_weight_confirmation_note:"editProductWeightNote",
  image_url:"editProductImage",product_quality_notes:"editProductQualityNotes"
 };
+function renderGsubzEditVariants(product){
+ const rows=Array.isArray(product.variants)?product.variants:[];
+ $("editGsubzVariants").innerHTML=rows.length?rows.map((variant,index)=>{
+  const label=(Array.isArray(variant.attributes)?variant.attributes:[]).map(a=>String(a.name||"Option")+": "+String(a.value||"")).join(" · ")||"Product variation "+(index+1);
+  const image=String(variant.image_url||"");
+  return '<div class="gsubz-sku">'+(image?'<img src="'+esc(image)+'" alt="" loading="lazy">':'')+'<strong>'+esc(label)+'</strong><small>SKU: '+esc(variant.sku_id||"—")+' · Current price: '+esc(money(variant.price_ngn))+'</small><div><label>Customer selling price (₦)</label><input type="number" min="0.01" step="0.01" data-edit-gsubz-price="'+index+'" value="'+esc(variant.price_ngn??"")+'"></div><div><label>Available stock</label><input type="number" min="0" step="1" data-edit-gsubz-stock="'+index+'" value="'+esc(variant.stock??"")+'" placeholder="Not provided"></div></div>';
+ }).join(""):'<div class="empty">No product variations were saved.</div>';
+}
 async function openProductEditor(slug){
  const panel=$("editProductPanel");panel.hidden=false;panel.scrollIntoView({behavior:"smooth",block:"start"});
  $("editProductSlug").value=slug;setEditStatus("Loading saved product details…");
@@ -642,15 +651,28 @@ async function openProductEditor(slug){
   const response=await fetch("/api/marketplace/product?slug="+encodeURIComponent(slug)+"&admin=1");
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not load product for editing.");
   const product=data.product;
+  editingProduct=product;
+  const isGsubz=product.source==="gsubz";
   Object.entries(editFields).forEach(([field,id])=>$(id).value=product[field]??"");
-  $("editProductSource").value=product.source==="1688"?"1688 supplier product":(product.source==="gsubz"?"GSubz catalogue product":"Manual product");
+  $("editProductSource").value=product.source==="1688"?"1688 supplier product":(isGsubz?"GSubz catalogue product":"Manual product");
   const supplierLink=String(product.supplier_url||"");
   let supplierParsed=null;try{supplierParsed=new URL(supplierLink)}catch(_){}
   const validSupplierLink=product.source==="1688"&&supplierParsed&&supplierParsed.protocol==="https:"&&(supplierParsed.hostname==="1688.com"||supplierParsed.hostname.endsWith(".1688.com"));
   $("editSupplierUrlWrap").hidden=!validSupplierLink;
   if(validSupplierLink){$("editSupplierUrl").href=supplierParsed.href;$("editSupplierUrl").textContent="Open 1688 offer "+String(product.supplier_offer_id||"");}
-  $("editProductVariants").value=(Array.isArray(product.variants)?product.variants:[]).map(formatImportedVariant).join("\n");
-  syncVariantBuilder("editProductVariants","editVariantBuilder");
+  $("editRmbVariantWrap").hidden=isGsubz;
+  $("editGsubzVariantWrap").hidden=!isGsubz;
+  $("editRmbPriceWrap").hidden=isGsubz;
+  $("editRmbRateWrap").hidden=isGsubz;
+  $("editProductRmb").required=!isGsubz;
+  $("editProductRate").required=!isGsubz;
+  $("editRmbMediaWrap").hidden=isGsubz;
+  $("editRmbGalleryWrap").hidden=isGsubz;
+  $("editRmbVideosWrap").hidden=isGsubz;
+  $("editGsubzMediaNote").hidden=!isGsubz;
+  $("editProductImage").required=!isGsubz;
+  if(isGsubz){renderGsubzEditVariants(product);$("editProductVariants").value="";}
+  else{$("editProductVariants").value=(Array.isArray(product.variants)?product.variants:[]).map(formatImportedVariant).join("\n");syncVariantBuilder("editProductVariants","editVariantBuilder");}
   $("editProductGallery").value=(Array.isArray(product.gallery_urls)?product.gallery_urls:[]).join("\n");
   $("editProductVideos").value=(Array.isArray(product.video_urls)?product.video_urls:[]).join("\n");
   $("editProductWeightConfirmed").checked=product.package_weight_confirmed===true;
