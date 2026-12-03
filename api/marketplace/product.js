@@ -285,7 +285,7 @@ module.exports = async function handler(req, res) {
       return res.status(404).json({ error: "Admin catalogue is available only on the protected preview." });
     }
     try {
-      const publicFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,currency,status,updated_at,product_quality_notes,quality_checked,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,source,specifications,price_tiers";
+      const publicFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,minimum_order_quantity,currency,status,updated_at,product_quality_notes,quality_checked,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,source,specifications,price_tiers";
       const adminFields = "select=slug,title,image_url,gallery_urls,video_urls,description,category,variants,product_price_ngn,supplier_price_rmb,exchange_rate_ngn_per_rmb,supplier_price_ngn,currency,status,updated_at,supplier_shop_name,supplier_offer_id,supplier_product_id,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,supplier_quality_data,source,supplier_url,source_payload,specifications,price_tiers,gsubz_shipping_data";
       const fields = adminView ? adminFields : publicFields;
       const statusFilter = adminView ? "" : "&status=eq.published";
