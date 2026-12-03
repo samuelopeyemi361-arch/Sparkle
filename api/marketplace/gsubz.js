@@ -272,7 +272,6 @@ async function importProduct(body, token) {
       sku_id: "gsubz-default-" + idPart,
       attributes: [{ name: "Product variation", value: "Default" }],
       price_ngn: Math.round(baseSupplierPrice * uplift * 100) / 100,
-      supplier_price_ngn: baseSupplierPrice,
       stock: null,
       image_url: null,
       weight_kg: null,
