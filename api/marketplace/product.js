@@ -78,6 +78,45 @@ function canonicalizeVariants(input) {
 }
 
 
+function canonicalizeNgnVariants(input) {
+  const errors = [];
+  if (!Array.isArray(input)) return { variants: [], errors: ["Product variations must be a list."] };
+  const variants = input.slice(0, 100).map((raw, index) => {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      errors.push("Variation " + (index + 1) + " is invalid.");
+      return null;
+    }
+    const sourceAttributes = raw.attributes || [];
+    const attributes = (Array.isArray(sourceAttributes) ? sourceAttributes : []).map((attribute, attributeIndex) => {
+      if (typeof attribute === "string") return { name: "Option " + (attributeIndex + 1), value: attribute.trim() };
+      if (!attribute || typeof attribute !== "object") return null;
+      return {
+        name: String(attribute.name || attribute.attributeName || "Option " + (attributeIndex + 1)).trim(),
+        value: String(attribute.value || attribute.attributeValue || "").trim()
+      };
+    }).filter(attribute => attribute && attribute.name && attribute.value);
+    if (!attributes.length) errors.push("Variation " + (index + 1) + " needs a name and value.");
+    const price = Number(raw.price_ngn ?? raw.priceNgn);
+    if (!Number.isFinite(price) || price <= 0) errors.push("Variation " + (index + 1) + " needs a positive Naira selling price.");
+    const stock = raw.stock == null || raw.stock === "" ? null : Number(raw.stock);
+    if (stock !== null && (!Number.isInteger(stock) || stock < 0)) errors.push("Variation " + (index + 1) + " has invalid stock.");
+    const identity = String(raw.sku_id || raw.skuId || "gsubz-variant-" + (index + 1)).trim();
+    return {
+      ...raw,
+      sku_id: identity,
+      attributes,
+      price_ngn: Number.isFinite(price) && price > 0 ? Math.round(price * 100) / 100 : null,
+      stock: stock !== null && Number.isInteger(stock) && stock >= 0 ? stock : null
+    };
+  }).filter(Boolean);
+  const seen = new Set();
+  variants.forEach((variant, index) => {
+    if (seen.has(variant.sku_id)) errors.push("Duplicate product variation at row " + (index + 1) + ".");
+    seen.add(variant.sku_id);
+  });
+  return { variants, errors: [...new Set(errors)] };
+}
+
 function withVariantStartingPrice(product) {
   if (!product || typeof product !== "object") return product;
   const rate = Number(product.exchange_rate_ngn_per_rmb);
@@ -100,7 +139,8 @@ function withVariantStartingPrice(product) {
 
 function publicationBlockers(product) {
   const errors = [];
-  if (!["1688", "manual"].includes(product.source)) errors.push("Choose a supported supplier source.");
+  if (!["1688", "manual", "gsubz"].includes(product.source)) errors.push("Choose a supported supplier source.");
+  if (product.source === "gsubz" && !String(product.supplier_product_id || "").trim()) errors.push("A GSubz product ID is required.");
   if (product.source === "1688") {
     let supplierUrl;
     try { supplierUrl = new URL(String(product.supplier_url || "")); } catch (_) {}
@@ -119,7 +159,9 @@ function publicationBlockers(product) {
     errors.push("Product quality must be checked and recorded in English before publishing.");
   }
   if (Array.isArray(product.variants) && product.variants.length) {
-    const checkedVariants = canonicalizeVariants(product.variants);
+    const checkedVariants = product.source === "gsubz"
+      ? canonicalizeNgnVariants(product.variants)
+      : canonicalizeVariants(product.variants);
     errors.push(...checkedVariants.errors);
   }
   if (hasChinese(product.title) || hasChinese(product.description) ||
@@ -381,7 +423,7 @@ module.exports = async function handler(req, res) {
 
     try {
       const existing = await db(
-        "products?select=source,supplier_url,supplier_offer_id,supplier_price_rmb,exchange_rate_ngn_per_rmb,product_price_ngn,image_url,gallery_urls,video_urls,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,title,description,category,variants,status&slug=eq." + encodeURIComponent(slug) + "&limit=1",
+        "products?select=source,supplier_url,supplier_offer_id,supplier_product_id,supplier_price_rmb,supplier_price_ngn,exchange_rate_ngn_per_rmb,product_price_ngn,image_url,gallery_urls,video_urls,minimum_order_quantity,package_weight_kg,package_length_cm,package_width_cm,package_height_cm,package_weight_source,package_weight_confirmed,package_weight_confirmation_note,quality_checked,product_quality_notes,title,description,category,variants,status&slug=eq." + encodeURIComponent(slug) + "&limit=1",
         "GET", null, expected
       );
       if (!existing || !existing.length) return res.status(404).json({ error: "Product not found." });
@@ -424,7 +466,9 @@ module.exports = async function handler(req, res) {
         }
         if (u.variants !== undefined) {
           if (!Array.isArray(u.variants) || u.variants.length > 100) return res.status(400).json({ error: "Product variants must be a list of up to 100 entries." });
-          const normalized = canonicalizeVariants(u.variants);
+          const normalized = existing[0].source === "gsubz"
+            ? canonicalizeNgnVariants(u.variants)
+            : canonicalizeVariants(u.variants);
           if (normalized.errors.length) return res.status(400).json({ error: normalized.errors.join(" ") });
           update.variants = normalized.variants;
         }
@@ -480,25 +524,45 @@ module.exports = async function handler(req, res) {
           }
         }
         if (u.package_weight_source !== undefined) update.package_weight_source = String(u.package_weight_source || "").trim().slice(0, 100) || null;
-        if (u.supplier_price_rmb !== undefined || u.exchange_rate_ngn_per_rmb !== undefined) {
-          const rmb = u.supplier_price_rmb !== undefined ? Number(u.supplier_price_rmb) : Number(existing[0].supplier_price_rmb);
-          const rate = u.exchange_rate_ngn_per_rmb !== undefined ? Number(u.exchange_rate_ngn_per_rmb) : Number(existing[0].exchange_rate_ngn_per_rmb);
-          if (!Number.isFinite(rmb) || rmb <= 0 || !Number.isFinite(rate) || rate <= 0) {
-            return res.status(400).json({ error: "Valid RMB price and positive exchange rate are required." });
+        if (existing[0].source === "gsubz") {
+          if (u.supplier_price_ngn !== undefined) {
+            const supplierNgn = Number(u.supplier_price_ngn);
+            if (!Number.isFinite(supplierNgn) || supplierNgn < 0) return res.status(400).json({ error: "Enter a valid supplier reference price in Naira." });
+            update.supplier_price_ngn = supplierNgn;
           }
-          update.supplier_price_rmb = rmb;
-          update.exchange_rate_ngn_per_rmb = rate;
-        }
-        if (u.variants !== undefined || u.supplier_price_rmb !== undefined || u.exchange_rate_ngn_per_rmb !== undefined) {
-          const rmb = Number(update.supplier_price_rmb ?? existing[0].supplier_price_rmb);
-          const rate = Number(update.exchange_rate_ngn_per_rmb ?? existing[0].exchange_rate_ngn_per_rmb);
-          const variants = Array.isArray(update.variants) ? update.variants : existing[0].variants;
-          const variantPrices = (Array.isArray(variants) ? variants : [])
-            .filter(variant => variant && (variant.stock == null || Number(variant.stock) > 0))
-            .map(variant => Number(variant.price_rmb))
-            .filter(price => Number.isFinite(price) && price > 0);
-          const startingRmb = variantPrices.length ? Math.min(...variantPrices) : rmb;
-          update.product_price_ngn = Math.round(startingRmb * rate * 100) / 100;
+          if (u.product_price_ngn !== undefined) {
+            const sellingNgn = Number(u.product_price_ngn);
+            if (!Number.isFinite(sellingNgn) || sellingNgn <= 0) return res.status(400).json({ error: "Enter a positive Sparkle selling price in Naira." });
+            update.product_price_ngn = Math.round(sellingNgn * 100) / 100;
+          } else if (u.variants !== undefined) {
+            const variants = Array.isArray(update.variants) ? update.variants : existing[0].variants;
+            const variantPrices = (Array.isArray(variants) ? variants : [])
+              .filter(variant => variant && (variant.stock == null || Number(variant.stock) > 0))
+              .map(variant => Number(variant.price_ngn))
+              .filter(price => Number.isFinite(price) && price > 0);
+            if (variantPrices.length) update.product_price_ngn = Math.round(Math.min(...variantPrices) * 100) / 100;
+          }
+        } else {
+          if (u.supplier_price_rmb !== undefined || u.exchange_rate_ngn_per_rmb !== undefined) {
+            const rmb = u.supplier_price_rmb !== undefined ? Number(u.supplier_price_rmb) : Number(existing[0].supplier_price_rmb);
+            const rate = u.exchange_rate_ngn_per_rmb !== undefined ? Number(u.exchange_rate_ngn_per_rmb) : Number(existing[0].exchange_rate_ngn_per_rmb);
+            if (!Number.isFinite(rmb) || rmb <= 0 || !Number.isFinite(rate) || rate <= 0) {
+              return res.status(400).json({ error: "Valid RMB price and positive exchange rate are required." });
+            }
+            update.supplier_price_rmb = rmb;
+            update.exchange_rate_ngn_per_rmb = rate;
+          }
+          if (u.variants !== undefined || u.supplier_price_rmb !== undefined || u.exchange_rate_ngn_per_rmb !== undefined) {
+            const rmb = Number(update.supplier_price_rmb ?? existing[0].supplier_price_rmb);
+            const rate = Number(update.exchange_rate_ngn_per_rmb ?? existing[0].exchange_rate_ngn_per_rmb);
+            const variants = Array.isArray(update.variants) ? update.variants : existing[0].variants;
+            const variantPrices = (Array.isArray(variants) ? variants : [])
+              .filter(variant => variant && (variant.stock == null || Number(variant.stock) > 0))
+              .map(variant => Number(variant.price_rmb))
+              .filter(price => Number.isFinite(price) && price > 0);
+            const startingRmb = variantPrices.length ? Math.min(...variantPrices) : rmb;
+            update.product_price_ngn = Math.round(startingRmb * rate * 100) / 100;
+          }
         }
         if (u.package_weight_kg !== undefined) {
           const n = Number(u.package_weight_kg);
