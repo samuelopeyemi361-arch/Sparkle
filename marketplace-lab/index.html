@@ -692,16 +692,16 @@ async function saveProductEdits(event){
   setEditStatus("Confirm that you rechecked the current 1688 listing before saving supplier-product changes.","error");return;
  }
  const nullable=id=>$(id).value.trim()===""?null:Number($(id).value);
+ const isGsubz=!!(editingProduct&&editingProduct.source==="gsubz");
  const gallery=$("editProductGallery").value.split(/\n+/).map(value=>value.trim()).filter(Boolean);
  const videos=$("editProductVideos").value.split(/\n+/).map(value=>value.trim()).filter(Boolean);
- const variantError=validateVariantPrices($("editProductVariants").value);if(variantError){setEditStatus(variantError,"error");return;}
+ if(!isGsubz){
+  const variantError=validateVariantPrices($("editProductVariants").value);if(variantError){setEditStatus(variantError,"error");return;}
+ }
  const updates={
   title:$("editProductTitle").value.trim(),
   description:$("editProductDescription").value,
   category:$("editProductCategory").value.trim(),
-  variants:parseSkuEditor($("editProductVariants").value),
-  supplier_price_rmb:Number($("editProductRmb").value),
-  exchange_rate_ngn_per_rmb:Number($("editProductRate").value),
   minimum_order_quantity:nullable("editProductMoq"),
   package_weight_kg:Number($("editProductWeight").value),
   package_length_cm:nullable("editProductLength"),
@@ -711,13 +711,36 @@ async function saveProductEdits(event){
   package_weight_confirmed:$("editProductWeightConfirmed").checked,
   package_weight_confirmation_note:$("editProductWeightNote").value,
   quality_checked:$("editProductQualityChecked").checked,
-  product_quality_notes:$("editProductQualityNotes").value,
-  image_url:$("editProductImage").value.trim(),
-  gallery_urls:gallery,
-  video_urls:videos
+  product_quality_notes:$("editProductQualityNotes").value
  };
- if(!(updates.supplier_price_rmb>0)||!(updates.exchange_rate_ngn_per_rmb>0)||!(updates.package_weight_kg>0)){
-  setEditStatus("Enter a positive supplier price, exchange rate and packed weight.","error");return;
+ if(isGsubz){
+  const variants=(Array.isArray(editingProduct.variants)?editingProduct.variants:[]).map((variant,index)=>{
+   const priceInput=document.querySelector('[data-edit-gsubz-price="'+index+'"]');
+   const stockInput=document.querySelector('[data-edit-gsubz-stock="'+index+'"]');
+   const price=Number(priceInput&&priceInput.value);
+   const stockText=String(stockInput&&stockInput.value||"").trim();
+   const stock=stockText===""?null:Number(stockText);
+   if(!Number.isFinite(price)||price<=0)throw new Error("Enter a positive Naira selling price for variation "+(index+1)+".");
+   if(stock!==null&&(!Number.isInteger(stock)||stock<0))throw new Error("Enter a valid whole-number stock value for variation "+(index+1)+".");
+   return {...variant,price_ngn:Math.round(price*100)/100,stock};
+  });
+  if(!variants.length){setEditStatus("This GSubz product has no saved variations to update.","error");return;}
+  updates.variants=variants;
+  const prices=variants.filter(v=>v.stock==null||v.stock>0).map(v=>Number(v.price_ngn)).filter(v=>v>0);
+  updates.product_price_ngn=prices.length?Math.min(...prices):Math.min(...variants.map(v=>Number(v.price_ngn)));
+ }else{
+  updates.variants=parseSkuEditor($("editProductVariants").value);
+  updates.supplier_price_rmb=Number($("editProductRmb").value);
+  updates.exchange_rate_ngn_per_rmb=Number($("editProductRate").value);
+  updates.image_url=$("editProductImage").value.trim();
+  updates.gallery_urls=gallery;
+  updates.video_urls=videos;
+  if(!(updates.supplier_price_rmb>0)||!(updates.exchange_rate_ngn_per_rmb>0)){
+   setEditStatus("Enter a positive supplier price and exchange rate.","error");return;
+  }
+ }
+ if(!(updates.package_weight_kg>0)){
+  setEditStatus("Enter a positive packed weight.","error");return;
  }
  button.disabled=true;button.textContent="Saving changes…";setEditStatus("Saving your product updates…");
  try{
