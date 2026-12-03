@@ -77,7 +77,14 @@
       latestSearch = data;
       renderResults(data);
       const paid = Number(data.amountPaid) || 0;
-      status((data.cached ? "Loaded saved catalogue results; no repeat API charge." : "GSubz search completed.") + (paid > 0 ? " GSubz charged " + money(paid) + "." : " No search charge reported.") + " Page " + page + ".", "ok");
+      const synced = await request("/api/marketplace/gsubz", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "sync_cached" })
+      });
+      status((data.cached ? "Loaded saved catalogue results; no repeat API search charge." : "GSubz search completed.") +
+        (paid > 0 ? " GSubz charged " + money(paid) + "." : " No search charge reported.") +
+        " " + Number(synced.published_count || 0) + " new product(s) published automatically from saved catalogue results. Page " + page + ".", "ok");
     } catch (error) {
       $("gsubzResults").innerHTML = '<div class="empty">' + esc(error.message) + '</div>';
       $("gsubzResultCount").textContent = "";
@@ -205,20 +212,10 @@
     if (!selectedProduct) return;
     const button = publish ? $("gsubzPublishButton") : $("gsubzImportDraftButton");
     const markup = Number($("gsubzMarkup").value) || 0;
-    if (publish) {
-      if (!(Number($("gsubzPackageWeight").value) > 0) || !$("gsubzWeightConfirmed").checked) {
-        reviewStatus("To publish, enter the packed weight for your own shipping and confirm it. You can import it as a draft now.", "error");
-        return;
-      }
-      if (!$("gsubzQualityChecked").checked || $("gsubzQualityNotes").value.trim().length < 12) {
-        reviewStatus("To publish, complete the product quality check and add at least 12 characters of notes. You can import it as a draft now.", "error");
-        return;
-      }
-    }
     button.disabled = true;
     const original = button.textContent;
     button.textContent = publish ? "Publishing…" : "Importing…";
-    reviewStatus(publish ? "Checking publication requirements…" : "Saving product details to the Marketplace catalogue…");
+    reviewStatus(publish ? "Publishing product to the Marketplace catalogue…" : "Saving product details to the Marketplace catalogue…");
     try {
       const body = {
         action: "import",
@@ -243,7 +240,7 @@
         body: JSON.stringify(body)
       });
       const product = result.product || {};
-      reviewStatus("Product imported successfully as " + result.imported_as + ". The GSubz supplier price, all returned SKU variations, media, specifications and Naira price tiers have been saved. " + (publish ? "It is published in the Marketplace." : "It is private until you finish the checks and publish it."), "ok");
+      reviewStatus("Product imported successfully as " + result.imported_as + ". The GSubz supplier price, all returned SKU variations, media, specifications and Naira price tiers have been saved. " + (publish ? "It is published in the Marketplace. Shipping quotes remain unavailable until packed weight and carton dimensions are confirmed." : "It is private until you publish it."), "ok");
       status("Imported " + (product.title || selectedProduct.title) + " into the existing Marketplace.", "ok");
       if (publish && result.share_path) {
         const url = new URL(result.share_path, location.origin).href;
@@ -266,4 +263,20 @@
   $("gsubzImportDraftButton").addEventListener("click", () => importProduct(false));
   $("gsubzPublishButton").addEventListener("click", () => importProduct(true));
   $("gsubzCloseReview").addEventListener("click", () => { $("gsubzReviewPanel").hidden = true; selectedProduct = null; });
+
+  // On opening the protected importer, publish any products already present in
+  // the local GSubz search cache. This makes the public catalogue self-filling
+  // without fetching paid product-detail records.
+  request("/api/marketplace/gsubz", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "sync_cached" })
+  }).then(result => {
+    const count = Number(result.published_count || 0);
+    status(count
+      ? count + " GSubz product(s) published automatically. Shipping prices still need confirmed packed weight/dimensions."
+      : "GSubz catalogue is up to date. Products from new search pages will publish automatically.", "ok");
+  }).catch(error => {
+    status("Automatic GSubz publishing could not complete: " + error.message, "error");
+  });
 })();
