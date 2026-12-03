@@ -103,17 +103,17 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
      <div class="full"><label>Product variations and supplier prices</label><div id="gsubzVariantPreview" class="draftlist"></div><p class="hint">All GSubz SKU labels, images, stock values, unit weights and variant prices are retained. Each published variant uses its own Naira selling price.</p></div>
      <div class="full"><label>GSubz quantity price tiers</label><div id="gsubzTierPreview" class="detailgrid"></div></div>
      <div class="full"><label>Specifications</label><div id="gsubzSpecsPreview" class="detailgrid"></div></div>
-     <div><label for="gsubzPackageWeight">Packed weight confirmed by you (kg)</label><input id="gsubzPackageWeight" type="number" min="0.001" step="0.001" placeholder="Required to publish"></div>
+     <div><label for="gsubzPackageWeight">Confirmed packed weight (kg) · optional</label><input id="gsubzPackageWeight" type="number" min="0.001" step="0.001" placeholder="Add when confirmed"></div>
      <div><label for="gsubzPackageLength">Packed length (cm)</label><input id="gsubzPackageLength" type="number" min="0.1" step="0.1"></div>
      <div><label for="gsubzPackageWidth">Packed width (cm)</label><input id="gsubzPackageWidth" type="number" min="0.1" step="0.1"></div>
      <div><label for="gsubzPackageHeight">Packed height (cm)</label><input id="gsubzPackageHeight" type="number" min="0.1" step="0.1"></div>
-     <div class="full"><label class="checkline"><input id="gsubzWeightConfirmed" type="checkbox"> I confirmed the packed weight for TheSparkle's own shipping arrangements.</label></div>
-     <div class="full"><label for="gsubzQualityNotes">Quality / material check notes</label><textarea id="gsubzQualityNotes" maxlength="5000" placeholder="Record what you checked before approving this product."></textarea></div>
-     <div class="full"><label class="checkline"><input id="gsubzQualityChecked" type="checkbox"> I checked the product quality and material information before publishing.</label></div>
+     <div class="full"><label class="checkline"><input id="gsubzWeightConfirmed" type="checkbox"> I have confirmed this packed weight for freight estimates.</label></div>
+     <div class="full"><label for="gsubzQualityNotes">Quality / material notes · optional</label><textarea id="gsubzQualityNotes" maxlength="5000" placeholder="Optional internal notes. These are not required to publish."></textarea></div>
+     <div class="full"><label class="checkline"><input id="gsubzQualityChecked" type="checkbox"> Quality information checked (optional).</label></div>
     </div>
-    <div class="status" id="gsubzReviewStatus">Review the listing. You can save it as a private draft now, or publish it after the packed-weight and quality checks are complete.</div>
+    <div class="status" id="gsubzReviewStatus">Publishing is immediate; no admin approval is required. Add only confirmed packed weight or carton dimensions to enable air/sea freight estimates. Do not guess measurements.</div>
     <div class="actions" style="margin-top:12px">
-     <button class="secondary" id="gsubzImportDraftButton" type="button" style="flex:1">Import as draft</button>
+     <button class="secondary" id="gsubzImportDraftButton" type="button" style="flex:1">Save private draft</button>
      <button class="primary" id="gsubzPublishButton" type="button" style="flex:1">Publish to Marketplace</button>
      <button class="secondary" id="gsubzCloseReview" type="button">Close</button>
     </div>
