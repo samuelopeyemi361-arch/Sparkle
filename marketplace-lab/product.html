@@ -157,6 +157,9 @@
     const quantityTierMarkup=quantityTiers.length
       ? '<section class="detail-section"><h2>Quantity pricing</h2><p class="muted">Bulk price tiers provided for this product. Prices are displayed in Nigerian Naira.</p><div class="spec-list">'+quantityTiers.map(tier=>'<div class="spec-row"><div class="spec-label">From '+esc(tier.minQty)+' pieces</div><div class="spec-value">'+esc(money(tier.price_ngn))+' each</div></div>').join('')+'</div></section>'
       : '';
+    const moqMarkup=Number(p.minimum_order_quantity)>1
+      ? '<div class="muted">Minimum order quantity: '+esc(p.minimum_order_quantity)+' pieces</div>'
+      : '';
     const visualCount="";
     root.innerHTML=visual+'<section class="details" id="productSection"><div class="product-topline"><span class="product-tag">'+esc(p.category||"Marketplace product")+'</span>'+visualCount+'</div><h1>'+esc(p.title)+'</h1><div class="price" id="productPriceDisplay">'+esc(initialProductPriceText)+'</div><div class="muted" id="productPriceNote">'+esc(initialProductPriceNote)+'</div>'+quality+'<div class="variant-panel" id="variationsSection" style="margin-top:20px">'+variantMarkup+'</div><button class="share" id="share">Share product</button><div class="shareurl">'+esc(location.href)+'</div></section><div class="detail-sections"><section class="detail-section" id="shippingSection"><div class="ship-estimator">'+`
   <h2>Shipping to Nigeria</h2>
