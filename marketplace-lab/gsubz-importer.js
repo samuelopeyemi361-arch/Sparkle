@@ -53,11 +53,10 @@
   async function searchProducts(nextPage) {
     const selectedScope = $("gsubzScope").value;
     const query = $("gsubzQuery").value.trim();
-    if (selectedScope === "market" && !query) {
-      status("Enter a keyword before searching the full GSubz marketplace.", "error");
+    if (selectedScope === "market") {
+      status("Full paid-market search is disabled to protect your wallet. Only free Trending and Official Store feeds are available.", "error");
       return;
     }
-    if (selectedScope === "market" && !window.confirm("GSubz charges ₦2 for this full-market search if it returns products. Cached results will not be charged again. Continue?")) return;
     if (selectedScope === "trending" && query) {
       status("Trending search does not filter by keyword. Choose Official Store or Full marketplace to search for a named product.", "error");
       return;
@@ -195,7 +194,9 @@
   }
   async function openDetails(id) {
     if (!id) return;
-    if (!String(id).startsWith("g") && !window.confirm("GSubz charges ₦2 for non-Official product details when the item is not already cached. If this item is cached there is no repeat charge. Continue?")) return;
+    if (!String(id).startsWith("g")) {
+      status("Paid product details are disabled to protect your wallet. This item can only open if its details are already cached.", "error");
+    }
     status("Loading complete product details for " + id + "…");
     try {
       const params = new URLSearchParams({ action: "details", id });
