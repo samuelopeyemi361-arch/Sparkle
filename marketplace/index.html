@@ -132,9 +132,13 @@ function productPriceLabel(product){
 const rate=Number(product&&product.exchange_rate_ngn_per_rmb);
 const prices=(Array.isArray(product&&product.variants)?product.variants:[])
 .filter(variant=>variant&&(variant.stock==null||Number(variant.stock)>0))
-.map(variant=>Number(variant.price_rmb??variant.priceRmb??variant.price??0))
-.filter(price=>Number.isFinite(price)&&price>0&&rate>0)
-.map(price=>price*rate);
+.map(variant=>{
+const direct=Number(variant.price_ngn);
+if(Number.isFinite(direct)&&direct>0)return direct;
+const rmb=Number(variant.price_rmb??variant.priceRmb??variant.price??0);
+return Number.isFinite(rmb)&&rmb>0&&rate>0?Math.round(rmb*rate*100)/100:null;
+})
+.filter(price=>Number.isFinite(price)&&price>0);
 if(!prices.length)return money(product&&product.product_price_ngn);
 const min=Math.min(...prices),max=Math.max(...prices);
 return min===max?money(min):money(min)+" – "+money(max);
