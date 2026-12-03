@@ -227,7 +227,7 @@ async function importProduct(body, token) {
     throw error;
   }
   const source = safeJson(cached.product_data);
-  const title = String(source.fullTitle || source.title || "").trim().slice(0, 240);
+  const title = String(body.title || source.fullTitle || source.title || "").trim().slice(0, 240);
   const idPart = id.toLowerCase().replace(/[^a-z0-9]+/g, "").slice(-18);
   if (!title || !idPart) throw new Error("The GSubz product is missing a valid title or product ID.");
   const supplierPrice = numberOrNull(source.minPriceNgn);
@@ -259,7 +259,6 @@ async function importProduct(body, token) {
       sku_id: String(sku.skuId || "gsubz-sku-" + (index + 1)).slice(0, 120),
       attributes: attributesFromLabel(sku.label),
       price_ngn: skuPrice !== null && skuPrice > 0 ? Math.round(skuPrice * uplift * 100) / 100 : null,
-      supplier_price_ngn: skuPrice !== null && skuPrice > 0 ? skuPrice : null,
       stock: sku.stock !== null && sku.stock !== undefined && sku.stock !== "" && Number.isInteger(Number(sku.stock)) && Number(sku.stock) >= 0 ? Number(sku.stock) : null,
       image_url: image || null,
       weight_kg: numberOrNull(sku.weightKg),
@@ -287,14 +286,15 @@ async function importProduct(body, token) {
     return {
       minQty: numberOrNull(tier.minQty),
       price_ngn: price !== null ? Math.round(price * uplift * 100) / 100 : null,
-      supplier_price_ngn: price
     };
   });
   const specs = safeJson(source.specs);
   const category = String(body.category || "Other").trim().slice(0, 120) || "Other";
   const imageUrl = imageUrls[0] || (variants.find(v => v.image_url) || {}).image_url || null;
   const gallery = imageUrls.filter(url => url !== imageUrl).slice(0, 11);
-  const description = formatDescription(source, specs);
+  const description = String(body.description || "").trim()
+    ? String(body.description).trim().slice(0, 20000)
+    : formatDescription(source, specs);
   const publish = body.publish === true;
   const weight = numberOrNull(body.package_weight_kg);
   const qualityNotes = String(body.product_quality_notes || "").trim().slice(0, 5000);
