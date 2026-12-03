@@ -182,8 +182,8 @@ async function searchProducts(query, token) {
   const cached = await getCachedSearch(cacheKey, token);
   if (cached) return { ...cached.response, cached: true, cached_at: cached.cached_at, cache_key: cacheKey };
   const paid = scope === "market";
-  if (paid && query.allow_paid !== "1") {
-    const error = new Error("This full-market search costs ₦2 when it returns products. Confirm the charge to continue.");
+  if (paid) {
+    const error = new Error("Paid GSubz full-market searches are disabled for this importer. No wallet charges are permitted.");
     error.statusCode = 402;
     throw error;
   }
@@ -197,8 +197,8 @@ async function getProductDetails(id, query, token) {
   const cached = await getProductCache(productId, token);
   if (cached && query.refresh !== "1") return { code: 200, status: "successful", product: cached.product_data, cached: true, amountPaid: 0, fetched_at: cached.fetched_at };
   const paid = !productId.startsWith("g");
-  if (paid && query.allow_paid !== "1") {
-    const error = new Error("This product detail lookup costs ₦2 (official-store products beginning with “g” are free). Confirm the charge to continue.");
+  if (paid) {
+    const error = new Error("Paid GSubz product-detail lookups are disabled. Only already-cached details or free Official Store details can be opened.");
     error.statusCode = 402;
     throw error;
   }
