@@ -102,7 +102,7 @@
 
     const pricedVariantAmounts=rows
       .filter(sku=>sku.stock===null||sku.stock>0)
-      .map(sku=>sku.priceRmb>0&&Number(p.exchange_rate_ngn_per_rmb)>0?Math.round(sku.priceRmb*Number(p.exchange_rate_ngn_per_rmb)*100)/100:null)
+      .map(sku=>sku.priceNgn>0?Math.round(sku.priceNgn*100)/100:(sku.priceRmb>0&&Number(p.exchange_rate_ngn_per_rmb)>0?Math.round(sku.priceRmb*Number(p.exchange_rate_ngn_per_rmb)*100)/100:null))
       .filter(value=>value!==null&&Number.isFinite(value)&&value>0);
     const minimumVariantPrice=pricedVariantAmounts.length?Math.min(...pricedVariantAmounts):null;
     const maximumVariantPrice=pricedVariantAmounts.length?Math.max(...pricedVariantAmounts):null;
@@ -122,7 +122,7 @@
           const photoUrl=sku.imageUrl||(photoIndex>=0?images[photoIndex]:"");
           const photoMarkup=photoUrl?'<button type="button" class="sku-photo-button" data-show-sku-photo="'+i+'" aria-label="View photo for '+esc(label)+'"><img class="sku-variant-photo" src="'+esc(photoUrl)+'" alt="'+esc(label)+'" loading="lazy"></button>':'<span class="sku-photo-empty" aria-label="No variation photo assigned">Photo<br>not set</span>';
           const rate=Number(p.exchange_rate_ngn_per_rmb);
-          const ngn=sku.priceRmb>0&&rate>0?Math.round(sku.priceRmb*rate*100)/100:null;
+          const ngn=sku.priceNgn>0?Math.round(sku.priceNgn*100)/100:(sku.priceRmb>0&&rate>0?Math.round(sku.priceRmb*rate*100)/100:null);
           const price=ngn!==null?money(ngn):"Variant price not confirmed";
           const stock=sku.stock!==null?"Stock: "+sku.stock:"Stock to be reconfirmed";
           const unavailable=sku.stock===0||ngn===null;
@@ -285,8 +285,8 @@
         if(!Number.isInteger(amount)||amount<1){alert("Enter a whole-number quantity of at least 1.");return}
         const nextQuantity=(existing?existing.quantity:0)+amount;
         if(sku.stock!==null&&nextQuantity>sku.stock){alert("The selected quantity is higher than the supplier's listed stock for this option.");return}
-        const unitPrice=sku.priceRmb>0&&Number(p.exchange_rate_ngn_per_rmb)>0
-          ? Math.round(sku.priceRmb*Number(p.exchange_rate_ngn_per_rmb)*100)/100 : null;
+        const unitPrice=sku.priceNgn>0?Math.round(sku.priceNgn*100)/100:(sku.priceRmb>0&&Number(p.exchange_rate_ngn_per_rmb)>0
+          ? Math.round(sku.priceRmb*Number(p.exchange_rate_ngn_per_rmb)*100)/100 : null);
         if(unitPrice===null){alert("This option has no confirmed supplier price yet.");return}
         const cart=readMarketplaceCart();
         const cartKey=p.slug+"::"+key;
@@ -295,7 +295,7 @@
         if(sku.stock!==null&&cartQuantity>sku.stock){alert("The cart quantity is higher than the supplier's listed stock for this option.");return}
         const cartItem={
           cart_key:cartKey,product_slug:p.slug,product_title:p.title,image_url:sku.imageUrl||(sku.imageIndex>0?images[sku.imageIndex-1]:"")||p.image_url||"",
-          sku_id:sku.skuId||key,attributes:sku.attributes,price_rmb:sku.priceRmb,
+          sku_id:sku.skuId||key,attributes:sku.attributes,price_rmb:sku.priceRmb,price_ngn:sku.priceNgn,
           exchange_rate_ngn_per_rmb:Number(p.exchange_rate_ngn_per_rmb),unit_price_ngn:unitPrice,
           package_weight_kg:Number(p.package_weight_kg)||null,
           package_length_cm:Number(p.package_length_cm)||null,
@@ -328,8 +328,8 @@
       target.className="";
       target.innerHTML=entries.map(([key,item])=>{
         const label=item.sku.attributes.map(a=>a.name+": "+a.value).join(" · ");
-        const unitPrice=item.sku.priceRmb>0&&Number(product.exchange_rate_ngn_per_rmb)>0
-          ? Math.round(item.sku.priceRmb*Number(product.exchange_rate_ngn_per_rmb)*100)/100 : 0;
+        const unitPrice=item.sku.priceNgn>0?Math.round(item.sku.priceNgn*100)/100:(item.sku.priceRmb>0&&Number(product.exchange_rate_ngn_per_rmb)>0
+          ? Math.round(item.sku.priceRmb*Number(product.exchange_rate_ngn_per_rmb)*100)/100 : 0);
         return '<div class="selected-line"><span>'+esc(label)+' × '+item.quantity+'<small style="display:block;color:#718096;font-weight:600">'+money(unitPrice)+' each · '+money(unitPrice*item.quantity)+' total</small></span><button type="button" class="remove-line" data-remove-sku="'+esc(key)+'">Remove</button></div>';
       }).join("");
       target.querySelectorAll("[data-remove-sku]").forEach(button=>button.addEventListener("click",()=>{
@@ -341,9 +341,8 @@
         renderSelections(product);
       }));
       const total=entries.reduce((sum,[,item])=>{
-        const unit=item.sku.priceRmb>0&&Number(product.exchange_rate_ngn_per_rmb)>0
-          ? Math.round(item.sku.priceRmb*Number(product.exchange_rate_ngn_per_rmb)*100)/100
-          : 0;
+        const unit=item.sku.priceNgn>0?Math.round(item.sku.priceNgn*100)/100:(item.sku.priceRmb>0&&Number(product.exchange_rate_ngn_per_rmb)>0
+          ? Math.round(item.sku.priceRmb*Number(product.exchange_rate_ngn_per_rmb)*100)/100 : 0);
         return sum+unit*item.quantity;
       },0);
       totalNode.textContent="Estimated selected product total: "+money(total);
@@ -390,15 +389,19 @@ function normalizeSku(v){
     if(!a||typeof a!=="object")return null;
     return {name:String(a.name||a.attributeName||a.attrName||a.label||"Option "+(i+1)),value:String(a.value||a.attributeValue||a.valueName||"")};
   }).filter(a=>a&&a.value);
-  return {skuId:String(v.sku_id||v.skuId||""),attributes,priceRmb:Number(v.price_rmb??v.priceRmb??v.price??0),stock:v.stock==null?null:Number(v.stock),imageIndex:Number(v.image_index??v.imageIndex??v.photo_index??v.photoIndex??0),imageUrl:String(v.image_url||v.imageUrl||v.image||"")};
+  return {skuId:String(v.sku_id||v.skuId||""),attributes,priceRmb:Number(v.price_rmb??v.priceRmb??v.price??0),priceNgn:Number(v.price_ngn??v.priceNgn??0),stock:v.stock==null?null:Number(v.stock),imageIndex:Number(v.image_index??v.imageIndex??v.photo_index??v.photoIndex??0),imageUrl:String(v.image_url||v.imageUrl||v.image||"")};
 }
 function productPriceLabel(product){
   const rate=Number(product&&product.exchange_rate_ngn_per_rmb);
   const prices=(Array.isArray(product&&product.variants)?product.variants:[])
     .filter(variant=>variant&&(variant.stock==null||Number(variant.stock)>0))
-    .map(variant=>Number(variant.price_rmb??variant.priceRmb??variant.price??0))
-    .filter(price=>Number.isFinite(price)&&price>0&&rate>0)
-    .map(price=>Math.round(price*rate*100)/100);
+    .map(variant=>{
+      const direct=Number(variant.price_ngn??variant.priceNgn??0);
+      if(Number.isFinite(direct)&&direct>0)return direct;
+      const rmb=Number(variant.price_rmb??variant.priceRmb??variant.price??0);
+      return Number.isFinite(rmb)&&rmb>0&&rate>0?Math.round(rmb*rate*100)/100:null;
+    })
+    .filter(price=>Number.isFinite(price)&&price>0);
   if(!prices.length)return money(Number(product&&product.product_price_ngn)||0);
   const min=Math.min(...prices),max=Math.max(...prices);
   return min===max?money(min):money(min)+" – "+money(max);
