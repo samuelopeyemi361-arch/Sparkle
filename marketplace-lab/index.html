@@ -34,14 +34,40 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
 
 @media(max-width:760px){.layout{grid-template-columns:1fr}main{margin:19px auto}.intro h1{font-size:23px}}
 @media(max-width:430px){.formgrid{grid-template-columns:1fr}.full{grid-column:auto}.draftrow{align-items:flex-start;flex-direction:column}}
-.variant-builder{display:grid;gap:10px;margin-top:8px}.variant-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcff}.variant-card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.variant-card-head b{font-size:12px}.variant-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}.variant-fields label{margin:8px 0 5px}.variant-add{margin-top:8px}.variant-price{border-color:#9bbcff!important;background:#f5f8ff!important}.variant-remove{background:#fff0ef;color:#a12d27;border-radius:8px;padding:7px 10px;font-size:11px;font-weight:800}.photo-index-preview{display:flex;gap:8px;overflow-x:auto;padding:9px 0}.photo-index-item{flex:0 0 76px;width:76px;text-align:center;font-size:10px;color:#64748b}.photo-index-item img{display:block;width:68px;height:68px;object-fit:cover;border:1px solid var(--line);border-radius:9px;margin:0 auto 4px;background:#f4f7fc}@media(max-width:430px){.variant-fields{grid-template-columns:1fr}}</style>
+.variant-builder{display:grid;gap:10px;margin-top:8px}.variant-card{border:1px solid var(--line);border-radius:12px;padding:12px;background:#fbfcff}.variant-card-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}.variant-card-head b{font-size:12px}.variant-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}.variant-fields label{margin:8px 0 5px}.variant-add{margin-top:8px}.variant-price{border-color:#9bbcff!important;background:#f5f8ff!important}.variant-remove{background:#fff0ef;color:#a12d27;border-radius:8px;padding:7px 10px;font-size:11px;font-weight:800}.photo-index-preview{display:flex;gap:8px;overflow-x:auto;padding:9px 0}.photo-index-item{flex:0 0 76px;width:76px;text-align:center;font-size:10px;color:#64748b}.photo-index-item img{display:block;width:68px;height:68px;object-fit:cover;border:1px solid var(--line);border-radius:9px;margin:0 auto 4px;background:#f4f7fc}@media(max-width:430px){.variant-fields{grid-template-columns:1fr}}.gsubz-product-row{display:grid;grid-template-columns:68px 1fr;gap:10px;align-items:start;border:1px solid var(--line);border-radius:11px;padding:9px}.gsubz-product-row img{width:68px;height:68px;object-fit:contain;border-radius:8px;background:#f7f9fc}.gsubz-product-row b{display:block;font-size:12px}.gsubz-product-row small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.gsubz-product-row .actions{margin-top:7px}.gsubz-media{display:flex;gap:8px;overflow-x:auto;padding:8px 0}.gsubz-media img,.gsubz-media video{width:116px;height:116px;object-fit:contain;background:#f7f9fc;border:1px solid var(--line);border-radius:9px;flex:0 0 116px}.gsubz-sku{border:1px solid var(--line);border-radius:9px;padding:9px}.gsubz-sku img{width:48px;height:48px;object-fit:contain;float:right;border-radius:7px}.gsubz-sku strong{font-size:12px}.gsubz-sku small{display:block;color:var(--muted);font-size:11px}.category-chip{font-size:10px;padding:7px;border:1px solid var(--line);border-radius:9px;background:#f9fbff;color:#314361}.pricebox{min-width:0}
+</style>
 </head>
 <body>
 <header><div class="brand">TheSparkle <small>MARKETPLACE · PRIVATE BUILD LAB</small></div></header>
 <main>
- <section class="intro"><h1>TheSparkle Marketplace</h1><p>Add your product details and photos manually, then publish it to the customer catalogue.</p></section>
+ <section class="intro"><h1>TheSparkle Marketplace</h1><p>Manage 1688 products and import GSubz product information into the same customer store.</p></section>
  <div class="layout">
   <div>
+   <section class="panel" id="gsubzImporterPanel">
+    <div class="topline"><h2>GSubz product catalogue</h2><span class="count">Products only</span></div>
+    <p class="hint">Search GSubz products, inspect all available product details, then import them into this same Marketplace. Customers pay TheSparkle; you purchase and arrange fulfilment manually. No GSubz order is placed.</p>
+    <div class="status" id="gsubzStatus">Connect the approved GSubz Store API key to the protected preview environment to start browsing products.</div>
+    <label for="gsubzScope">Catalogue</label>
+    <select id="gsubzScope">
+     <option value="trending">Trending products · Free search</option>
+     <option value="official">GSubz Official Store · Free search</option>
+     <option value="market">Full GSubz marketplace · ₦2 when results are returned</option>
+    </select>
+    <label for="gsubzQuery">Product keyword / category</label>
+    <input id="gsubzQuery" maxlength="100" placeholder="e.g. wireless earbuds, handbags, shoes">
+    <div class="actions" style="margin-top:10px">
+     <button class="primary" id="gsubzSearchButton" type="button" style="width:auto;flex:1">Search products</button>
+     <button class="secondary" id="gsubzCategoriesButton" type="button">Load categories</button>
+    </div>
+    <div id="gsubzCategories" class="categories" aria-label="GSubz product categories"></div>
+    <div class="topline" style="margin-top:14px"><b>Search results</b><span class="count" id="gsubzResultCount"></span></div>
+    <div id="gsubzResults" class="draftlist"><div class="empty">Search GSubz to see products here.</div></div>
+    <div class="actions" style="margin-top:10px">
+     <button class="secondary" id="gsubzPrevPage" type="button" disabled>Previous</button>
+     <button class="secondary" id="gsubzNextPage" type="button" disabled>Next page</button>
+    </div>
+    <p class="notice">Trending and Official Store searches are free. Full-market search costs ₦2 per successful search. Product detail lookups cost ₦2 each for non-Official products; IDs starting with “g” are free. Results and details are cached to avoid repeat charges. Image search and all GSubz order/payment endpoints are disabled.</p>
+   </section>
    <section class="panel" hidden>
     <div class="topline"><h2>Import from a 1688 product link</h2><span class="count">No API key</span></div>
     <div class="status ok" id="importerStatus">Paste a product link copied from 1688. The reader will try to fill the details automatically.</div>
@@ -63,6 +89,35 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
 
   </div>
   <div>
+   <section class="panel" id="gsubzReviewPanel" hidden>
+    <div class="topline"><h2>Review GSubz product</h2><span class="count" id="gsubzReviewId"></span></div>
+    <div id="gsubzReviewMedia" class="detailphotos"></div>
+    <label for="gsubzReviewTitle">Product name</label>
+    <input id="gsubzReviewTitle" maxlength="240">
+    <label for="gsubzReviewDescription">Full description and specifications</label>
+    <textarea id="gsubzReviewDescription" maxlength="20000"></textarea>
+    <div class="formgrid">
+     <div class="full"><label for="gsubzReviewCategory">TheSparkle category</label><input id="gsubzReviewCategory" maxlength="120" placeholder="Choose a category"></div>
+     <div><label for="gsubzMarkup">Sparkle price adjustment (%)</label><input id="gsubzMarkup" type="number" min="0" max="500" step="0.5" value="0"><p class="hint">The GSubz Naira price is the reference. This percentage is added to create the initial Sparkle selling prices.</p></div>
+     <div><label>Customer price preview</label><div class="pricebox"><strong id="gsubzSellingPrice">₦ —</strong><div class="hint" id="gsubzTierPricePreview">Includes variant and quantity prices where supplied.</div></div></div>
+     <div class="full"><label>Product variations and supplier prices</label><div id="gsubzVariantPreview" class="draftlist"></div><p class="hint">All GSubz SKU labels, images, stock values, unit weights and variant prices are retained. Each published variant uses its own Naira selling price.</p></div>
+     <div class="full"><label>GSubz quantity price tiers</label><div id="gsubzTierPreview" class="detailgrid"></div></div>
+     <div class="full"><label>Specifications</label><div id="gsubzSpecsPreview" class="detailgrid"></div></div>
+     <div><label for="gsubzPackageWeight">Packed weight confirmed by you (kg)</label><input id="gsubzPackageWeight" type="number" min="0.001" step="0.001" placeholder="Required to publish"></div>
+     <div><label for="gsubzPackageLength">Packed length (cm)</label><input id="gsubzPackageLength" type="number" min="0.1" step="0.1"></div>
+     <div><label for="gsubzPackageWidth">Packed width (cm)</label><input id="gsubzPackageWidth" type="number" min="0.1" step="0.1"></div>
+     <div><label for="gsubzPackageHeight">Packed height (cm)</label><input id="gsubzPackageHeight" type="number" min="0.1" step="0.1"></div>
+     <div class="full"><label class="checkline"><input id="gsubzWeightConfirmed" type="checkbox"> I confirmed the packed weight for TheSparkle's own shipping arrangements.</label></div>
+     <div class="full"><label for="gsubzQualityNotes">Quality / material check notes</label><textarea id="gsubzQualityNotes" maxlength="5000" placeholder="Record what you checked before approving this product."></textarea></div>
+     <div class="full"><label class="checkline"><input id="gsubzQualityChecked" type="checkbox"> I checked the product quality and material information before publishing.</label></div>
+    </div>
+    <div class="status" id="gsubzReviewStatus">Review the listing. You can save it as a private draft now, or publish it after the packed-weight and quality checks are complete.</div>
+    <div class="actions" style="margin-top:12px">
+     <button class="secondary" id="gsubzImportDraftButton" type="button" style="flex:1">Import as draft</button>
+     <button class="primary" id="gsubzPublishButton" type="button" style="flex:1">Publish to Marketplace</button>
+     <button class="secondary" id="gsubzCloseReview" type="button">Close</button>
+    </div>
+   </section>
    <section class="panel" id="importDetailPanel" hidden>
     <div class="topline"><h2>Review product details</h2><span class="count" id="detailOfferId"></span></div>
     <div id="importDetail" class="empty">Paste a 1688 link and read the product details.</div>
@@ -671,5 +726,6 @@ async function deletePublishedProduct(slug,button){
  loadRate();loadCatalogue();
 })();
 </script>
+<script src="/marketplace-lab/gsubz-importer.js" defer></script>
 </body>
 </html>
