@@ -176,9 +176,13 @@ button{font:inherit;cursor:pointer;border:0}.primary{width:100%;margin-top:13px;
   const rate=Number(product&&product.exchange_rate_ngn_per_rmb);
   const prices=(Array.isArray(product&&product.variants)?product.variants:[])
    .filter(variant=>variant&&(variant.stock==null||Number(variant.stock)>0))
-   .map(variant=>Number(variant.price_rmb??variant.priceRmb??variant.price??0))
-   .filter(price=>Number.isFinite(price)&&price>0&&rate>0)
-   .map(price=>Math.round(price*rate*100)/100);
+   .map(variant=>{
+    const direct=Number(variant.price_ngn);
+    if(Number.isFinite(direct)&&direct>0)return direct;
+    const rmb=Number(variant.price_rmb??variant.priceRmb??variant.price??0);
+    return Number.isFinite(rmb)&&rmb>0&&rate>0?Math.round(rmb*rate*100)/100:null;
+   })
+   .filter(price=>Number.isFinite(price)&&price>0);
   if(!prices.length)return money(Number(product&&product.product_price_ngn)||0);
   const min=Math.min(...prices),max=Math.max(...prices);
   return min===max?money(min):money(min)+" – "+money(max);
@@ -582,7 +586,7 @@ async function openProductEditor(slug){
   const data=await response.json();if(!response.ok)throw new Error(data.error||"Could not load product for editing.");
   const product=data.product;
   Object.entries(editFields).forEach(([field,id])=>$(id).value=product[field]??"");
-  $("editProductSource").value=product.source==="1688"?"1688 supplier product":"Manual product";
+  $("editProductSource").value=product.source==="1688"?"1688 supplier product":(product.source==="gsubz"?"GSubz catalogue product":"Manual product");
   const supplierLink=String(product.supplier_url||"");
   let supplierParsed=null;try{supplierParsed=new URL(supplierLink)}catch(_){}
   const validSupplierLink=product.source==="1688"&&supplierParsed&&supplierParsed.protocol==="https:"&&(supplierParsed.hostname==="1688.com"||supplierParsed.hostname.endsWith(".1688.com"));
