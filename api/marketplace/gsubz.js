@@ -46,27 +46,30 @@ async function db(path, method, body, token) {
   }
   return raw ? JSON.parse(raw) : null;
 }
-function gsubzKey() {
-  const key = String(process.env.GSUBZ_STORE_API_KEY || "").trim();
-  if (!key) throw new Error("GSubz product API is not connected yet. Add GSUBZ_STORE_API_KEY to the protected Marketplace preview environment.");
-  return key;
+function sparkleProxyConfig() {
+  const url = String(process.env.SPARKLE_SUPABASE_URL || "https://dcuvhtpqwyljsudzirxg.supabase.co").replace(/\/$/, "");
+  const key = String(process.env.SPARKLE_SUPABASE_ANON_KEY || "").trim();
+  if (!key) throw new Error("The protected Sparkle catalogue connection is not configured for this preview.");
+  return { url, key };
 }
 async function upstream(path) {
-  const response = await fetch(API_BASE + path, {
+  const c = sparkleProxyConfig();
+  const endpoint = new URL(c.url + "/functions/v1/gsubz-store-catalog");
+  endpoint.searchParams.set("path", path);
+  const response = await fetch(endpoint.toString(), {
     method: "GET",
-    headers: {
-      Authorization: "Bearer " + gsubzKey(),
-      Accept: "application/json"
-    },
+    headers: { apikey: c.key, Authorization: "Bearer " + c.key, Accept: "application/json" },
     redirect: "error",
     signal: AbortSignal.timeout(30000)
   });
   const raw = await response.text();
   let data;
-  try { data = raw ? JSON.parse(raw) : {}; } catch (_) { throw new Error("GSubz returned an unreadable product response."); }
+  try { data = raw ? JSON.parse(raw) : {}; } catch (_) { throw new Error("Sparkle could not read the GSubz catalogue response."); }
   if (!response.ok || (data && data.status && String(data.status).toLowerCase() === "failed")) {
-    const message = data.description || data.api_response || data.message || "GSubz product request failed.";
-    throw new Error("GSubz: " + String(message).slice(0, 220));
+    const message = data.description || data.api_response || data.message || data.error || "GSubz product request failed.";
+    const error = new Error("GSubz: " + String(message).slice(0, 220));
+    error.statusCode = response.status;
+    throw error;
   }
   return data;
 }
