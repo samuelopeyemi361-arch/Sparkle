@@ -264,19 +264,56 @@
   $("gsubzPublishButton").addEventListener("click", () => importProduct(true));
   $("gsubzCloseReview").addEventListener("click", () => { $("gsubzReviewPanel").hidden = true; selectedProduct = null; });
 
-  // On opening the protected importer, publish any products already present in
-  // the local GSubz search cache. This makes the public catalogue self-filling
-  // without fetching paid product-detail records.
-  request("/api/marketplace/gsubz", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action: "sync_cached" })
-  }).then(result => {
-    const count = Number(result.published_count || 0);
-    status(count
-      ? count + " GSubz product(s) published automatically. Shipping prices still need confirmed packed weight/dimensions."
-      : "GSubz catalogue is up to date. Products from new search pages will publish automatically.", "ok");
-  }).catch(error => {
-    status("Automatic GSubz publishing could not complete: " + error.message, "error");
+  // On opening the protected importer, exhaust the FREE GSubz feeds only.
+  // Trending and Official Store requests are free; this deliberately never
+  // calls the paid Full Marketplace search or paid product-detail endpoint.
+  async function harvestFreeCatalogues() {
+    const scopes = ["trending", "official"];
+    let pagesFetched = 0;
+    let pagesWithItems = 0;
+    const feedErrors = [];
+    for (const scope of scopes) {
+      for (let currentPage = 1; currentPage <= 80; currentPage++) {
+        try {
+          const params = new URLSearchParams({
+            action: "search",
+            scope,
+            page: String(currentPage)
+          });
+          const data = await request("/api/marketplace/gsubz?" + params.toString());
+          pagesFetched++;
+          const items = Array.isArray(data.items) ? data.items : [];
+          if (items.length) pagesWithItems++;
+          if (!items.length) break;
+          if (data.hasMore !== true) break;
+        } catch (error) {
+          feedErrors.push(scope + " page " + currentPage + ": " + error.message);
+          break;
+        }
+      }
+    }
+    const synced = await request("/api/marketplace/gsubz", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "sync_cached" })
+    });
+    const added = Number(synced.published_count || 0);
+    const already = Number(synced.already_published_count || 0);
+    const skipped = Number(synced.skipped_count || 0);
+    const summary = pagesFetched + " free catalogue page(s) checked (" +
+      pagesWithItems + " contained products). " + added +
+      " newly published; " + already + " already published.";
+    if (feedErrors.length) {
+      status(summary + " Some free pages could not be loaded: " + feedErrors.join(" | ") +
+        ". No paid GSubz requests were made.", "error");
+    } else {
+      status(summary + (skipped ? " " + skipped + " incomplete listing(s) skipped." : "") +
+        " No paid GSubz requests were made. Shipping quotes remain unavailable until packed weight and dimensions are confirmed.", "ok");
+    }
+  }
+
+  harvestFreeCatalogues().catch(error => {
+    status("Free GSubz catalogue sync could not complete: " + error.message +
+      ". No paid GSubz requests were made.", "error");
   });
 })();
