@@ -82,7 +82,7 @@
   function isGiftLine(line) {
     var reqs = Array.isArray(line.requirements) ? line.requirements : [];
     var products = Array.isArray(line.products) ? line.products : [];
-    return reqs.length === 0 && products.some(function (item) {
+    return reqs.length === 0 && products.length > 0 && products.every(function (item) {
       return String(item.kind || "").toLowerCase() === "pack";
     });
   }
@@ -224,8 +224,9 @@
       '<div class="sag-product-grid">' + products.map(function (product) {
         var stock = statusInfo(product);
         var sell = sparklePrice(product.price);
+        var kindLabel = mode === "giftCards" ? "Gift card" : (String(product.kind || "").toLowerCase() === "amount" ? "Top-up" : "Game pack");
         return '<article class="sag-product-card ' + stock.css + '">' +
-          '<div class="sag-product-top"><span class="sag-stock ' + stock.css + '">' + stock.label + '</span><span class="sag-product-kind">' + escapeHtml(product.kind || "product") + '</span></div>' +
+          '<div class="sag-product-top"><span class="sag-stock ' + stock.css + '">' + stock.label + '</span><span class="sag-product-kind">' + kindLabel + '</span></div>' +
           '<h4>' + escapeHtml(product.name || product.productID || "Product") + '</h4>' +
           '<div class="sag-product-price">' + (sell == null ? 'Price unavailable' : formatNaira(sell)) + '</div>' +
           '<div class="sag-product-meta">GSubz listed price</div>' +
