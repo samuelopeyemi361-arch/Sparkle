@@ -52,6 +52,28 @@ def main():
         if result.returncode:
             raise SystemExit(f"Inline script {index} failed syntax check:\n{result.stderr}")
         checked += 1
+    feature_script = ROOT / "games-app-gift-cards.js"
+    if 'src="/games-app-gift-cards.js"' in html:
+        if not feature_script.is_file():
+            raise SystemExit("Games & Gift Cards frontend script is missing")
+        result = subprocess.run(["node", "--check", str(feature_script)], text=True, capture_output=True)
+        if result.returncode:
+            raise SystemExit(f"Games & Gift Cards JavaScript failed syntax check:\n{result.stderr}")
+        feature_source = feature_script.read_text(encoding="utf-8")
+        if "gsubz-games-catalog" not in feature_source or "https://api.gsubz.com" in feature_source:
+            raise SystemExit("Games & Gift Cards must use the server-side catalogue proxy, not call GSubz from the browser")
+
+    feature_function = ROOT / "supabase/functions/gsubz-games-catalog/index.ts"
+    if feature_script.is_file() and not feature_function.is_file():
+        raise SystemExit("Read-only GSubz games catalogue Edge Function source is missing")
+    if feature_function.is_file():
+        function_source = feature_function.read_text(encoding="utf-8")
+        for marker in ('"/api/games/list/"', '"/api/games/products/"', 'req.method !== "POST"', 'method: "GET"'):
+            if marker not in function_source:
+                raise SystemExit(f"Games catalogue proxy guardrail is missing: {marker}")
+        if "GSUBZ_API_KEY" in function_source or "/api/games/buy/" in function_source:
+            raise SystemExit("Read-only games catalogue proxy must not use purchase credentials or purchase endpoints")
+
     with (ROOT / "vercel.json").open(encoding="utf-8") as f:
         json.load(f)
     ET.parse(ROOT / "sitemap.xml")
