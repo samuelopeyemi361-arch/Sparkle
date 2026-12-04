@@ -49,7 +49,7 @@
   async function gsubzGet(action, gameID) {
     var payload = action === "products"
       ? { action: "products", gameID: String(gameID || "") }
-      : { action: "list" };
+      : (action === "catalogue" ? { action: "catalogue" } : { action: "list" });
     var result = await supabaseClient.functions.invoke("gsubz-games-catalog", { body: payload });
     if (result.error) {
       var message = "GSubz catalogue is temporarily unavailable.";
@@ -114,87 +114,29 @@
   }
 
   async function loadCatalogue(force, mode) {
-    // Share one scan between both sections and keep a useful cache so navigation
-    // between Games and Gift Cards does not repeatedly hit the public GSubz API.
+    // One browser request asks the Edge Function to build the full catalogue.
+    // The server serializes the GSubz lookups and caches the combined response.
     if (cataloguePromise) return cataloguePromise;
     if (!force && catalogueCache && Date.now() < catalogueCache.expiresAt) {
       return catalogueCache.games;
     }
 
     cataloguePromise = (async function () {
-      var listData = await gsubzGet("list");
-      var games = Array.isArray(listData.games) ? listData.games : [];
-      var detailed = new Array(games.length);
-      var rateLimited = false;
-
-      for (var index = 0; index < games.length; index++) {
-        var game = games[index];
-        var productsData = null;
-        var lastError = null;
-        try {
-          productsData = await gsubzGet("products", game.gameID);
-        } catch (error) {
-          lastError = error;
-          var is429 = Number(error && error.status) === 429 ||
-            /429|rate.?limit|too many requests|too_many_requests/i.test(error && error.message ? error.message : "");
-          if (is429) {
-            // GSubz documents a one-minute cool-off after a 429. Respect it,
-            // retry only once, and stop the scan if the supplier still refuses.
-            var retrySeconds = Number(error && error.retryAfterSeconds);
-            if (!Number.isFinite(retrySeconds) || retrySeconds < 1) retrySeconds = 60;
-            retrySeconds = Math.min(60, Math.max(1, retrySeconds));
-            if (mode) setStatus(mode, "GSubz rate limit reached. Pausing for " + retrySeconds + " seconds before one safe retry…", "info");
-            await wait(retrySeconds * 1000);
-            try {
-              productsData = await gsubzGet("products", game.gameID);
-              lastError = null;
-            } catch (retryError) {
-              lastError = retryError;
-              rateLimited = Number(retryError && retryError.status) === 429 ||
-                /429|rate.?limit|too many requests|too_many_requests/i.test(retryError && retryError.message ? retryError.message : "");
-            }
-          }
-        }
-
-        if (productsData) {
-          detailed[index] = Object.assign({}, game, {
-            lines: Array.isArray(productsData.lines) ? productsData.lines : [],
-            catalogueLoaded: true
-          });
-        } else {
-          detailed[index] = Object.assign({}, game, {
-            lines: [],
-            catalogueLoaded: false,
-            catalogueError: lastError && lastError.message ? lastError.message : "Catalogue unavailable"
-          });
-        }
-
-        if (mode) setStatus(mode, "Checking GSubz catalogue: " + (index + 1) + " of " + games.length + " brands…", "info");
-
-        // Never continue firing requests after GSubz has repeated a rate limit.
-        if (rateLimited) {
-          for (var remaining = index + 1; remaining < games.length; remaining++) {
-            detailed[remaining] = Object.assign({}, games[remaining], {
-              lines: [],
-              catalogueLoaded: false,
-              catalogueError: "GSubz rate limit; retry after the supplier cool-off."
-            });
-          }
-          break;
-        }
-
-        // Keep product-detail lookups below a burst rate, including when users
-        // open either section repeatedly or multiple sessions load at once.
-        if (index + 1 < games.length) await wait(1200);
-      }
-
-      var finalGames = detailed.filter(Boolean);
-      var hasFailures = finalGames.some(function (item) { return !item.catalogueLoaded; });
+      if (mode) setStatus(mode, "Loading the complete supplier catalogue…", "info");
+      var data = await gsubzGet("catalogue");
+      var sourceGames = Array.isArray(data.games) ? data.games : [];
+      var finalGames = sourceGames.map(function (game) {
+        return Object.assign({}, game, {
+          lines: Array.isArray(game.lines) ? game.lines : [],
+          catalogueLoaded: game.catalogueLoaded === true
+        });
+      });
+      var hasFailures = finalGames.some(function (game) { return !game.catalogueLoaded; });
       var now = Date.now();
       catalogueCache = {
         loadedAt: now,
         expiresAt: now + (hasFailures ? 60000 : CACHE_TTL_MS),
-        rateLimited: rateLimited,
+        rateLimited: data.rateLimited === true,
         games: finalGames
       };
       return catalogueCache.games;
