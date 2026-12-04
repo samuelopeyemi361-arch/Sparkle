@@ -5,6 +5,8 @@
   var CACHE_TTL_MS = 300000;
   var catalogueCache = null;
   var cataloguePromise = null;
+  var productDetailsCache = Object.create(null);
+  var productDetailsPromises = Object.create(null);
   var selectedDetails = { gamesTopup: null, giftCards: null };
 
   function escapeHtml(value) {
@@ -122,22 +124,24 @@
     }
 
     cataloguePromise = (async function () {
-      if (mode) setStatus(mode, "Loading the complete supplier catalogue…", "info");
-      var data = await gsubzGet("catalogue");
+      if (mode) setStatus(mode, "Loading available brands…", "info");
+      // Fetch only the lightweight brand list on page entry. Product details
+      // are fetched on demand when a customer opens a brand.
+      var data = await gsubzGet("list");
       var sourceGames = Array.isArray(data.games) ? data.games : [];
-      var finalGames = sourceGames.map(function (game) {
-        return Object.assign({}, game, {
-          lines: Array.isArray(game.lines) ? game.lines : [],
-          catalogueLoaded: game.catalogueLoaded === true
-        });
-      });
-      var hasFailures = finalGames.some(function (game) { return !game.catalogueLoaded; });
       var now = Date.now();
       catalogueCache = {
         loadedAt: now,
-        expiresAt: now + (hasFailures ? 60000 : CACHE_TTL_MS),
-        rateLimited: data.rateLimited === true,
-        games: finalGames
+        expiresAt: now + CACHE_TTL_MS,
+        rateLimited: false,
+        games: sourceGames.map(function (game) {
+          var cached = productDetailsCache[String(game.gameID)];
+          return Object.assign({}, game, cached || {
+            lines: [],
+            catalogueLoaded: false,
+            detailsNotRequested: true
+          });
+        })
       };
       return catalogueCache.games;
     })();
@@ -179,9 +183,9 @@
       var matchesSearch = !query || String(item.game.name || "").toLowerCase().includes(query);
       // Keep failed supplier lookups visible as unverified candidates in Gift Cards.
       // Previously these brands disappeared completely when GSubz returned 429.
-      var hasVerifiedProducts = item.lines.length > 0 && item.game.catalogueLoaded;
-      var needsSupplierCheck = mode === "giftCards" && !item.game.catalogueLoaded;
-      return matchesSearch && (hasVerifiedProducts || needsSupplierCheck);
+      // Brand list is intentionally shown immediately. Gift-card eligibility
+      // is confirmed only when that brand's product lines are requested.
+      return matchesSearch;
     });
 
     if (!cards.length) {
@@ -202,9 +206,9 @@
         '<div class="sag-brand-mark">' +
         (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<span>' + escapeHtml(String(game.name || "?").slice(0, 1)) + '</span>') +
         '</div><div class="sag-brand-copy"><h3>' + escapeHtml(game.name) + '</h3>' +
-        '<p>' + (pending ? 'Supplier details not loaded yet' : regions.length + (regions.length === 1 ? ' region' : ' regions') + ' · ' + lines.reduce(function (n, line) { return n + (Array.isArray(line.products) ? line.products.length : 0); }, 0) + ' options') + '</p>' +
-        '<strong>' + (pending ? 'Awaiting supplier check' : (lowest == null ? 'No confirmed stock' : 'From ' + formatNaira(lowest))) + '</strong>' +
-        '<button type="button" class="sag-open-button" data-sag-open="' + escapeHtml(mode) + '" data-game-id="' + escapeHtml(game.gameID) + '">' + (pending ? 'View status' : 'View options') + '</button></div></article>';
+        '<p>' + (pending ? (game.detailsNotRequested ? 'Tap to check available options' : 'Supplier details not loaded') : regions.length + (regions.length === 1 ? ' region' : ' regions') + ' · ' + lines.reduce(function (n, line) { return n + (Array.isArray(line.products) ? line.products.length : 0); }, 0) + ' options') + '</p>' +
+        '<strong>' + (pending ? 'View country options' : (lowest == null ? 'No confirmed stock' : 'From ' + formatNaira(lowest))) + '</strong>' +
+        '<button type="button" class="sag-open-button" data-sag-open="' + escapeHtml(mode) + '" data-game-id="' + escapeHtml(game.gameID) + '">' + (pending ? 'View options' : 'View options') + '</button></div></article>';
     }).join("") + '</div>';
   }
 
@@ -236,28 +240,60 @@
       }).join("") + '</div></section>';
   }
 
-  function openGameDetails(mode, gameId) {
+  async function openGameDetails(mode, gameId) {
     var parts = getPageParts(mode);
     var game = catalogueCache && catalogueCache.games.find(function (item) {
       return String(item.gameID) === String(gameId);
     });
     if (!game || !parts.list || !parts.details) return;
-    var lines = categoryLines(game, mode);
     selectedDetails[mode] = String(gameId);
     parts.list.hidden = true;
     if (parts.search) parts.search.closest(".sag-search-wrap").hidden = true;
     parts.details.hidden = false;
-    var detailsHeader = '<div class="sag-details-head"><button type="button" class="sag-back-button" data-sag-back="' + mode + '">← Back to catalogue</button><div><span class="sag-kicker">' + (mode === "giftCards" ? 'GIFT CARD BRAND' : 'GAME & APP TOP-UP') + '</span><h2>' + escapeHtml(game.name) + '</h2>' +
-      '<p>' + escapeHtml(game.note || (mode === "giftCards" ? 'Choose a country and denomination.' : 'Choose your region and top-up package.')) + '</p></div></div>';
-    if (!game.catalogueLoaded) {
-      parts.details.innerHTML = detailsHeader + '<div class="sag-empty">GSubz did not return this brand’s product details. It has not been marked unavailable. Refresh the catalogue after the supplier rate limit clears.</div>';
-      return;
+
+    function header() {
+      return '<div class="sag-details-head"><button type="button" class="sag-back-button" data-sag-back="' + mode + '">← Back to catalogue</button><div><span class="sag-kicker">' + (mode === "giftCards" ? 'GIFT CARD BRAND' : 'GAME & APP TOP-UP') + '</span><h2>' + escapeHtml(game.name) + '</h2>' +
+        '<p>' + escapeHtml(game.note || (mode === "giftCards" ? 'Choose a country and denomination.' : 'Choose your region and top-up package.')) + '</p></div></div>';
     }
+
+    var cacheKey = String(gameId);
+    var detail = productDetailsCache[cacheKey];
+    if (!detail) {
+      parts.details.innerHTML = header() + '<div class="sag-loading"><span class="sag-spinner"></span><span>Loading this brand’s countries and products…</span></div>';
+      try {
+        if (!productDetailsPromises[cacheKey]) {
+          productDetailsPromises[cacheKey] = gsubzGet("products", gameId).then(function (data) {
+            var loaded = Object.assign({}, game, {
+              lines: Array.isArray(data.lines) ? data.lines : [],
+              catalogueLoaded: true,
+              detailsNotRequested: false
+            });
+            productDetailsCache[cacheKey] = loaded;
+            return loaded;
+          }).finally(function () {
+            delete productDetailsPromises[cacheKey];
+          });
+        }
+        detail = await productDetailsPromises[cacheKey];
+        var index = catalogueCache.games.findIndex(function (item) { return String(item.gameID) === cacheKey; });
+        if (index >= 0) catalogueCache.games[index] = detail;
+      } catch (error) {
+        parts.details.innerHTML = header() + '<div class="sag-empty sag-error">Could not load this brand’s options just now. The other brands remain available. Please try again shortly.</div>';
+        setStatus(mode, error && error.message ? error.message : "GSubz product details are temporarily unavailable.", "error");
+        return;
+      }
+    }
+
+    var lines = categoryLines(detail, mode);
     if (!lines.length) {
-      parts.details.innerHTML = detailsHeader + '<div class="sag-empty">GSubz returned no products for this category under this brand.</div>';
+      parts.details.innerHTML = header() + '<div class="sag-empty">' +
+        (mode === "giftCards"
+          ? 'GSubz returned no gift-card products for this brand. It may be a top-up-only brand, not a gift card.'
+          : 'GSubz returned no top-up products for this brand.') +
+        '</div>';
       return;
     }
-    parts.details.innerHTML = detailsHeader + lines.map(function (line) { return renderProductLine(mode, game, line); }).join("");
+    parts.details.innerHTML = header() + lines.map(function (line) { return renderProductLine(mode, detail, line); }).join("");
   }
 
   async function openCatalogue(mode, force) {
@@ -268,18 +304,13 @@
     parts.list.dataset.loading = "true";
     var refreshButton = document.getElementById(mode === "giftCards" ? "sagGiftRefresh" : "sagGamesRefresh");
     if (refreshButton) refreshButton.disabled = true;
-    parts.list.innerHTML = '<div class="sag-loading"><span class="sag-spinner"></span><span>Checking GSubz live catalogue and regional stock…</span></div>';
+    parts.list.innerHTML = '<div class="sag-loading"><span class="sag-spinner"></span><span>Loading gift-card and game brands…</span></div>';
     setStatus(mode, "Refreshing supplier availability. Catalogue checks do not make purchases or deduct money.", "info");
     try {
       await loadCatalogue(!!force, mode);
       renderBrandCards(mode);
       parts.list.dataset.loaded = "true";
-      var failedDetails = catalogueCache.games.filter(function (game) { return !game.catalogueLoaded; }).length;
-      setStatus(mode, failedDetails
-        ? (catalogueCache.rateLimited
-          ? "GSubz temporarily rate-limited the catalogue. " + failedDetails + " brand checks are still pending and remain visible; refresh after the supplier cool-off."
-          : "Some supplier details could not be loaded (" + failedDetails + " brands). They remain visible as unverified; refresh to retry.")
-        : "All supplier brand details loaded. Countries/regions and denominations are shown separately; unavailable and unknown stock cannot be purchased.", failedDetails ? "info" : "success");
+      setStatus(mode, "Brand list loaded. Country, region and denomination details load only when you open a brand.", "success");
     } catch (error) {
       parts.list.innerHTML = '<div class="sag-empty sag-error">Could not load the GSubz catalogue. Please refresh and try again.</div>';
       setStatus(mode, error && error.message ? error.message : "GSubz catalogue is temporarily unavailable.", "error");
