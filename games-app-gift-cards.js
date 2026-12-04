@@ -102,12 +102,10 @@
   function isGiftLine(line) {
     var reqs = Array.isArray(line.requirements) ? line.requirements : [];
     var products = Array.isArray(line.products) ? line.products : [];
-    // GSubz identifies gift-card lines by having no player requirements.
-    // A pack is one of GSubz's allowed gift-card product kinds; do not require
-    // every product in the line to be a pack or a mixed line gets hidden.
-    return reqs.length === 0 && products.some(function (item) {
-      return String(item.kind || "").toLowerCase() === "pack";
-    });
+    // GSubz's catalogue contract identifies gift-card lines by the absence
+    // of player requirements. Do not filter by product kind: GSubz can return
+    // pack/amount variations, and a kind filter can hide a valid country line.
+    return reqs.length === 0 && products.length > 0;
   }
 
   function isTopupLine(line) {
