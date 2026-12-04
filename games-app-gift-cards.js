@@ -131,17 +131,17 @@
   }
 
   function isGiftLine(line) {
-    var reqs = Array.isArray(line.requirements) ? line.requirements : [];
+    // GSubz documents gift-card lines with an explicit empty requirements array.
+    // Missing or malformed requirements are unknown and must not become gift cards.
+    if (!line || !Array.isArray(line.requirements)) return false;
     var products = Array.isArray(line.products) ? line.products : [];
-    // GSubz's catalogue contract identifies gift-card lines by the absence
-    // of player requirements. Do not filter by product kind: GSubz can return
-    // pack/amount variations, and a kind filter can hide a valid country line.
-    return reqs.length === 0 && products.length > 0;
+    return line.requirements.length === 0 && products.length > 0;
   }
 
   function isTopupLine(line) {
-    var reqs = Array.isArray(line.requirements) ? line.requirements : [];
-    return reqs.length > 0 && Array.isArray(line.products) && line.products.length > 0;
+    // Top-ups must explicitly list the player/account fields required by GSubz.
+    if (!line || !Array.isArray(line.requirements)) return false;
+    return line.requirements.length > 0 && Array.isArray(line.products) && line.products.length > 0;
   }
 
   async function loadCatalogue(force, mode) {
