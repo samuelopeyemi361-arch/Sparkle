@@ -202,6 +202,58 @@
     }
   }
 
+  function ensureGameDetails(game, gameId) {
+    var cacheKey = String(gameId);
+    var saved = productDetailsCache[cacheKey] || readPersistentCache("products:" + cacheKey);
+    if (saved) {
+      productDetailsCache[cacheKey] = saved;
+      var savedIndex = catalogueCache ? catalogueCache.games.findIndex(function (item) {
+        return String(item.gameID) === cacheKey;
+      }) : -1;
+      if (savedIndex >= 0) catalogueCache.games[savedIndex] = saved;
+      return Promise.resolve(saved);
+    }
+
+    if (!productDetailsPromises[cacheKey]) {
+      productDetailsPromises[cacheKey] = gsubzGet("products", gameId).then(function (data) {
+        var loaded = Object.assign({}, game, {
+          lines: Array.isArray(data.lines) ? data.lines : [],
+          catalogueLoaded: true,
+          detailsNotRequested: false
+        });
+        productDetailsCache[cacheKey] = loaded;
+        writePersistentCache("products:" + cacheKey, loaded, CACHE_TTL_MS);
+        if (catalogueCache) {
+          var index = catalogueCache.games.findIndex(function (item) { return String(item.gameID) === cacheKey; });
+          if (index >= 0) catalogueCache.games[index] = loaded;
+        }
+        return loaded;
+      }).finally(function () {
+        delete productDetailsPromises[cacheKey];
+      });
+    }
+    return productDetailsPromises[cacheKey];
+  }
+
+  // Warm only the first two visible brands so their product cards are ready
+  // when customers open them. This avoids fetching the entire supplier catalogue
+  // and limits background traffic to GSubz.
+  function prefetchInitialProducts(mode) {
+    var parts = getPageParts(mode);
+    if (!parts.list || !catalogueCache) return;
+    var buttons = Array.prototype.slice.call(parts.list.querySelectorAll("button[data-sag-open]"));
+    buttons.slice(0, 2).forEach(function (button, index) {
+      var gameId = button.getAttribute("data-game-id");
+      var game = catalogueCache.games.find(function (item) { return String(item.gameID) === String(gameId); });
+      if (!game) return;
+      window.setTimeout(function () {
+        ensureGameDetails(game, gameId).catch(function () {
+          // A failed background prefetch is retried when the customer opens the brand.
+        });
+      }, index * 900);
+    });
+  }
+
   function categoryLines(game, mode) {
     var lines = Array.isArray(game.lines) ? game.lines : [];
     return lines.filter(function (line) {
@@ -307,31 +359,11 @@
 
     var cacheKey = String(gameId);
     var detail = productDetailsCache[cacheKey] || readPersistentCache("products:" + cacheKey);
-    if (detail && !productDetailsCache[cacheKey]) {
-      productDetailsCache[cacheKey] = detail;
-      var savedIndex = catalogueCache.games.findIndex(function (item) { return String(item.gameID) === cacheKey; });
-      if (savedIndex >= 0) catalogueCache.games[savedIndex] = detail;
-    }
+    if (detail && !productDetailsCache[cacheKey]) productDetailsCache[cacheKey] = detail;
     if (!detail) {
       parts.details.innerHTML = header() + '<div class="sag-loading"><span class="sag-spinner"></span><span>Loading this brand’s countries and products…</span></div>';
       try {
-        if (!productDetailsPromises[cacheKey]) {
-          productDetailsPromises[cacheKey] = gsubzGet("products", gameId).then(function (data) {
-            var loaded = Object.assign({}, game, {
-              lines: Array.isArray(data.lines) ? data.lines : [],
-              catalogueLoaded: true,
-              detailsNotRequested: false
-            });
-            productDetailsCache[cacheKey] = loaded;
-            writePersistentCache("products:" + cacheKey, loaded, CACHE_TTL_MS);
-            return loaded;
-          }).finally(function () {
-            delete productDetailsPromises[cacheKey];
-          });
-        }
-        detail = await productDetailsPromises[cacheKey];
-        var index = catalogueCache.games.findIndex(function (item) { return String(item.gameID) === cacheKey; });
-        if (index >= 0) catalogueCache.games[index] = detail;
+        detail = await ensureGameDetails(game, gameId);
       } catch (error) {
         parts.details.innerHTML = header() + '<div class="sag-empty sag-error">Could not load this brand’s options just now. The other brands remain available. Please try again shortly.</div>';
         setStatus(mode, error && error.message ? error.message : "GSubz product details are temporarily unavailable.", "error");
@@ -365,7 +397,8 @@
       await loadCatalogue(!!force, mode);
       renderBrandCards(mode);
       parts.list.dataset.loaded = "true";
-      setStatus(mode, "Brand list loaded. Country, region and denomination details load only when you open a brand.", "success");
+      prefetchInitialProducts(mode);
+      setStatus(mode, "Brand list loaded. The first visible brand options are being prepared in the background.", "success");
     } catch (error) {
       parts.list.innerHTML = '<div class="sag-empty sag-error">Could not load the GSubz catalogue. Please refresh and try again.</div>';
       setStatus(mode, error && error.message ? error.message : "GSubz catalogue is temporarily unavailable.", "error");
