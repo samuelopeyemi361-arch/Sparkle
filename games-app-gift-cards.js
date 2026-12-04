@@ -141,6 +141,7 @@
     var prices = [];
     lines.forEach(function (line) {
       (Array.isArray(line.products) ? line.products : []).forEach(function (product) {
+        if (product.inStock !== true) return;
         var price = sparklePrice(product.price);
         if (price != null) prices.push(price);
       });
@@ -177,7 +178,7 @@
         (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<div class="sag-brand-fallback">✦</div>') +
         '<div class="sag-brand-copy"><h3>' + escapeHtml(game.name) + '</h3>' +
         '<p>' + regions.length + (regions.length === 1 ? ' region' : ' regions') + ' · ' + lines.reduce(function (n, line) { return n + (Array.isArray(line.products) ? line.products.length : 0); }, 0) + ' options</p>' +
-        '<strong>' + (lowest == null ? 'See options' : 'From ' + formatNaira(lowest)) + '</strong>' +
+        '<strong>' + (lowest == null ? 'No confirmed in-stock options' : 'From ' + formatNaira(lowest)) + '</strong>' +
         '<button type="button" class="sag-open-button" data-sag-open="' + escapeHtml(mode) + '" data-game-id="' + escapeHtml(game.gameID) + '">View ' + (mode === "giftCards" ? 'gift cards' : 'top-ups') + '</button></div></article>';
     }).join("") + '</div>';
   }
@@ -228,7 +229,8 @@
   async function openCatalogue(mode, force) {
     var parts = getPageParts(mode);
     if (!parts.list) return;
-    if (parts.list.dataset.loaded === "true" && !force) return;
+    if (parts.list.dataset.loaded === "true" && !force && catalogueCache &&
+        Date.now() - catalogueCache.loadedAt < CACHE_TTL_MS) return;
     parts.list.innerHTML = '<div class="sag-loading"><span class="sag-spinner"></span><span>Checking GSubz live catalogue and regional stock…</span></div>';
     setStatus(mode, "Refreshing supplier availability. Catalogue checks do not make purchases or deduct money.", "info");
     try {
@@ -376,6 +378,8 @@
     if (typeof originalOpenServicePage === "function" && !originalOpenServicePage.__sagWrapped) {
       var wrappedOpenServicePage = function (service) {
         originalOpenServicePage.apply(this, arguments);
+        var targetPage = document.getElementById(String(service || "") + "Page");
+        if (!targetPage || !targetPage.classList.contains("active")) return;
         if (service === "gamesTopup") openCatalogue("gamesTopup", false);
         if (service === "giftCards") openCatalogue("giftCards", false);
       };
