@@ -44,21 +44,31 @@
     parts.status.textContent = message || "";
   }
 
-  async function gsubzGet(path) {
-    var response = await fetch(API_BASE + path, {
-      method: "GET",
-      headers: { Accept: "application/json" },
-      cache: "no-store",
-      signal: AbortSignal.timeout(15000)
-    });
-    var data;
-    try {
-      data = await response.json();
-    } catch (_) {
-      throw new Error("GSubz returned an unreadable catalogue response.");
+  async function gsubzGet(action, gameID) {
+    var payload = action === "products"
+      ? { action: "products", gameID: String(gameID || "") }
+      : { action: "list" };
+    var result = await supabaseClient.functions.invoke("gsubz-games-catalog", { body: payload });
+    if (result.error) {
+      var message = "GSubz catalogue is temporarily unavailable.";
+      try {
+        var context = result.error.context;
+        if (context && typeof context.clone === "function") {
+          var response = context.clone();
+          var raw = await response.text();
+          try {
+            var parsed = JSON.parse(raw);
+            message = parsed.message || parsed.error || message;
+          } catch (_) {
+            if (raw) message = raw.slice(0, 240);
+          }
+        }
+      } catch (_) {}
+      throw new Error(message);
     }
-    if (!response.ok || String(data.status || "").toLowerCase() !== "successful") {
-      throw new Error(data.description || data.api_response || "GSubz catalogue is temporarily unavailable.");
+    var data = result.data || {};
+    if (String(data.status || "").toLowerCase() !== "successful") {
+      throw new Error(data.description || data.api_response || data.error || "GSubz catalogue is temporarily unavailable.");
     }
     return data;
   }
@@ -83,7 +93,7 @@
     if (!force && cataloguePromise) return cataloguePromise;
 
     cataloguePromise = (async function () {
-      var listData = await gsubzGet("/api/games/list/");
+      var listData = await gsubzGet("list");
       var games = Array.isArray(listData.games) ? listData.games : [];
       var detailed = new Array(games.length);
       var next = 0;
@@ -94,7 +104,7 @@
           var index = next++;
           var game = games[index];
           try {
-            var productsData = await gsubzGet("/api/games/products/?gameID=" + encodeURIComponent(game.gameID));
+            var productsData = await gsubzGet("products", game.gameID);
             detailed[index] = Object.assign({}, game, {
               lines: Array.isArray(productsData.lines) ? productsData.lines : [],
               catalogueLoaded: true
