@@ -2,7 +2,6 @@
   "use strict";
 
   // Read-only GSubz catalogue integration. No supplier purchase endpoint is called here.
-  var MARGIN_RATE = 0.10;
   var CACHE_TTL_MS = 60000;
   var catalogueCache = null;
   var cataloguePromise = null;
@@ -22,7 +21,7 @@
 
   function sparklePrice(cost) {
     var amount = Number(cost);
-    return Number.isFinite(amount) && amount > 0 ? Math.ceil(amount * (1 + MARGIN_RATE)) : null;
+    return Number.isFinite(amount) && amount > 0 ? Math.ceil(amount) : null;
   }
 
   function getPageParts(mode) {
@@ -175,11 +174,12 @@
       var lowest = getLowestPrice(lines);
       var image = /^https:\/\//i.test(String(game.image || "")) ? game.image : "";
       return '<article class="sag-brand-card">' +
-        (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<div class="sag-brand-fallback">✦</div>') +
-        '<div class="sag-brand-copy"><h3>' + escapeHtml(game.name) + '</h3>' +
+        '<div class="sag-brand-mark">' +
+        (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<span>' + escapeHtml(String(game.name || "?").slice(0, 1)) + '</span>') +
+        '</div><div class="sag-brand-copy"><h3>' + escapeHtml(game.name) + '</h3>' +
         '<p>' + regions.length + (regions.length === 1 ? ' region' : ' regions') + ' · ' + lines.reduce(function (n, line) { return n + (Array.isArray(line.products) ? line.products.length : 0); }, 0) + ' options</p>' +
-        '<strong>' + (lowest == null ? 'No confirmed in-stock options' : 'From ' + formatNaira(lowest)) + '</strong>' +
-        '<button type="button" class="sag-open-button" data-sag-open="' + escapeHtml(mode) + '" data-game-id="' + escapeHtml(game.gameID) + '">View ' + (mode === "giftCards" ? 'gift cards' : 'top-ups') + '</button></div></article>';
+        '<strong>' + (lowest == null ? 'No confirmed stock' : 'From ' + formatNaira(lowest)) + '</strong>' +
+        '<button type="button" class="sag-open-button" data-sag-open="' + escapeHtml(mode) + '" data-game-id="' + escapeHtml(game.gameID) + '">View options</button></div></article>';
     }).join("") + '</div>';
   }
 
@@ -204,8 +204,8 @@
           '<div class="sag-product-top"><span class="sag-stock ' + stock.css + '">' + stock.label + '</span><span class="sag-product-kind">' + escapeHtml(product.kind || "product") + '</span></div>' +
           '<h4>' + escapeHtml(product.name || product.productID || "Product") + '</h4>' +
           '<div class="sag-product-price">' + (sell == null ? 'Price unavailable' : formatNaira(sell)) + '</div>' +
-          '<div class="sag-product-meta">Includes 10% Sparkle margin</div>' +
-          '<button type="button" class="sag-disabled-buy" disabled>' + (product.inStock === true ? 'Checkout not enabled yet' : stock.label) + '</button>' +
+          '<div class="sag-product-meta">GSubz listed price</div>' +
+          '<button type="button" class="sag-disabled-buy" disabled>' + (product.inStock === true ? 'Checkout coming soon' : stock.label) + '</button>' +
           '</article>';
       }).join("") + '</div></section>';
   }
@@ -272,8 +272,8 @@
     }
 
     var pagesHtml = [
-      '<section class="page" id="gamesTopupPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" onclick="showDashPage(\'home\',document.querySelector(\'.nav-item\'))">‹</button><h1>Games &amp; App Top Up</h1></div><div class="sag-hero sag-games-hero"><div><span class="sag-kicker">GAMES &amp; APPS</span><h2>Top up and keep playing.</h2><p>Browse live GSubz game and app packages, including account details and regional options.</p></div><span class="sag-hero-art" aria-hidden="true">🎮</span></div><div class="sag-toolbar"><div class="sag-search-wrap"><input id="sagGamesSearch" class="sag-search" type="search" placeholder="Search games and apps" autocomplete="off"></div><button type="button" class="sag-refresh" id="sagGamesRefresh">↻ Refresh</button></div><div id="sagGamesStatus" class="sag-status" aria-live="polite"></div><div id="sagGamesList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGamesDetails" hidden></div><div class="sag-catalogue-foot">Provider stock only. Customer checkout will be enabled after the separate secure wallet, PIN and refund flow is completed and tested.</div></div></section>',
-      '<section class="page" id="giftCardsPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" onclick="showDashPage(\'home\',document.querySelector(\'.nav-item\'))">‹</button><h1>Gift Cards</h1></div><div class="sag-hero sag-gift-hero"><div><span class="sag-kicker">DIGITAL GIFT CARDS</span><h2>Choose the right region.</h2><p>Gift cards are listed by brand, country/region, currency and denomination.</p></div><span class="sag-hero-art" aria-hidden="true">🎁</span></div><div class="sag-toolbar"><div class="sag-search-wrap"><input id="sagGiftSearch" class="sag-search" type="search" placeholder="Search gift-card brands" autocomplete="off"></div><button type="button" class="sag-refresh" id="sagGiftRefresh">↻ Refresh</button></div><div id="sagGiftStatus" class="sag-status" aria-live="polite"></div><div id="sagGiftList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGiftDetails" hidden></div><div class="sag-catalogue-foot">A card is available only when that exact country/region and denomination is in stock. Checkout will be enabled after the separate secure wallet, PIN and refund flow is completed and tested.</div></div></section>'
+      '<section class="page" id="gamesTopupPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" onclick="showDashPage(\'home\',document.querySelector(\'.nav-item\'))">‹</button><h1>Games &amp; App Top Up</h1></div><p class="sag-page-intro">Choose a game or app to view the available top-up options and supported regions.</p><div class="sag-toolbar"><div class="sag-search-wrap"><input id="sagGamesSearch" class="sag-search" type="search" placeholder="Search games and apps" autocomplete="off"></div><button type="button" class="sag-refresh" id="sagGamesRefresh">↻ Refresh</button></div><div id="sagGamesStatus" class="sag-status" aria-live="polite"></div><div id="sagGamesList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGamesDetails" hidden></div><div class="sag-catalogue-foot">Provider stock only. Customer checkout will be enabled after the separate secure wallet, PIN and refund flow is completed and tested.</div></div></section>',
+      '<section class="page" id="giftCardsPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" onclick="showDashPage(\'home\',document.querySelector(\'.nav-item\'))">‹</button><h1>Gift Cards</h1></div><p class="sag-page-intro">Choose a gift-card brand, then select the exact country or region and denomination.</p><div class="sag-toolbar"><div class="sag-search-wrap"><input id="sagGiftSearch" class="sag-search" type="search" placeholder="Search gift-card brands" autocomplete="off"></div><button type="button" class="sag-refresh" id="sagGiftRefresh">↻ Refresh</button></div><div id="sagGiftStatus" class="sag-status" aria-live="polite"></div><div id="sagGiftList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGiftDetails" hidden></div><div class="sag-catalogue-foot">A card is available only when that exact country/region and denomination is in stock. Checkout will be enabled after the separate secure wallet, PIN and refund flow is completed and tested.</div></div></section>'
     ];
     pagesHtml.forEach(function (html) {
       var holder = document.createElement("div");
@@ -285,64 +285,59 @@
     var style = document.createElement("style");
     style.id = "sparkle-games-app-gift-cards-style";
     style.textContent = [
-      "#dashboard .sag-page{max-width:980px;margin:0 auto;padding-bottom:28px}",
-      "#dashboard .sag-hero{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:22px;border-radius:22px;color:#fff;margin:7px 0 16px;overflow:hidden;min-height:132px}",
-      "#dashboard .sag-games-hero{background:linear-gradient(120deg,#0a2f9f,#126ff4 64%,#32c4f1)}",
-      "#dashboard .sag-gift-hero{background:linear-gradient(120deg,#25117e,#5c43dc 64%,#9a83ff)}",
-      "#dashboard .sag-hero .sag-kicker{color:#d5e8ff}",
-      "#dashboard .sag-hero h2{font-size:23px;line-height:1.15;margin:6px 0 7px;color:#fff}",
-      "#dashboard .sag-hero p{font-size:12px;line-height:1.55;max-width:470px;color:rgba(255,255,255,.9);margin:0}",
-      "#dashboard .sag-hero-art{font-size:54px;filter:drop-shadow(0 10px 12px rgba(0,0,0,.18));flex:none}",
-      "#dashboard .sag-toolbar{display:flex;gap:9px;align-items:center;margin:12px 0 5px}",
+      "#dashboard .sag-page{max-width:860px;margin:0 auto;padding:0 0 24px}",
+      "#dashboard .sag-page-intro{font-size:12px;line-height:1.55;color:#667085;margin:0 0 12px;font-weight:600}",
+      "#dashboard .sag-toolbar{display:flex;gap:8px;align-items:center;margin:8px 0 4px}",
       "#dashboard .sag-search-wrap{flex:1;min-width:0}",
-      "#dashboard .sag-search{width:100%;height:44px;border:1px solid #dce5f4;border-radius:13px;padding:0 13px;font-size:13px;background:#fff;color:#17233c;box-sizing:border-box}",
-      "#dashboard .sag-refresh,.sag-back-button{border:1px solid #dce5f4;border-radius:12px;background:#f6f9ff;color:#1747ad;padding:11px 13px;font-weight:800;font-size:12px;cursor:pointer;white-space:nowrap}",
-      "#dashboard .sag-status{font-size:11px;color:#64748b;min-height:19px;margin:7px 0 12px;line-height:1.5}",
+      "#dashboard .sag-search{width:100%;height:42px;border:1px solid #e1e6ee;border-radius:11px;padding:0 12px;font-size:13px;background:#fff;color:#17233c;box-sizing:border-box}",
+      "#dashboard .sag-refresh,#dashboard .sag-back-button{border:1px solid #e1e6ee;border-radius:10px;background:#fff;color:#1558c8;padding:10px 12px;font-weight:850;font-size:11px;cursor:pointer;white-space:nowrap}",
+      "#dashboard .sag-status{font-size:11px;color:#667085;min-height:18px;margin:6px 0 10px;line-height:1.5}",
       "#dashboard .sag-status.is-success{color:#087443}#dashboard .sag-status.is-error{color:#b42318}#dashboard .sag-status.is-info{color:#536987}",
-      "#dashboard .sag-brand-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}",
-      "#dashboard .sag-brand-card{border:1px solid #e3eaf5;border-radius:17px;background:#fff;overflow:hidden;min-width:0;box-shadow:0 5px 18px rgba(20,53,104,.045)}",
-      "#dashboard .sag-brand-image,#dashboard .sag-brand-fallback{width:100%;height:105px;object-fit:contain;background:#f7f9fd;display:grid;place-items:center}",
-      "#dashboard .sag-brand-fallback{font-size:37px;color:#2766cf}",
-      "#dashboard .sag-brand-copy{padding:12px}",
-      "#dashboard .sag-brand-copy h3{font-size:14px;margin:0;color:#172b4d;line-height:1.35}",
-      "#dashboard .sag-brand-copy p{font-size:11px;color:#77849a;margin:5px 0 9px}",
-      "#dashboard .sag-brand-copy strong{font-size:13px;color:#1558c8;display:block;margin-bottom:10px}",
-      "#dashboard .sag-open-button{width:100%;border:0;border-radius:10px;background:#125fe8;color:#fff;font-size:11px;font-weight:850;padding:10px;cursor:pointer}",
-      "#dashboard .sag-empty,#dashboard .sag-loading{padding:25px 16px;text-align:center;border:1px dashed #d8e2f0;border-radius:15px;color:#64748b;font-size:12px;background:#fbfcff;display:flex;justify-content:center;align-items:center;gap:10px}",
+      "#dashboard .sag-brand-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}",
+      "#dashboard .sag-brand-card{display:flex;align-items:center;gap:10px;border:1px solid #e3e8ef;border-radius:13px;background:#fff;padding:10px;min-width:0;box-shadow:0 2px 8px rgba(15,23,42,.025)}",
+      "#dashboard .sag-brand-mark{width:48px;height:48px;flex:0 0 48px;border-radius:11px;background:#f7f9fc;display:grid;place-items:center;overflow:hidden}",
+      "#dashboard .sag-brand-image{width:100%;height:100%;object-fit:contain;background:#fff}",
+      "#dashboard .sag-brand-mark>span{font-size:17px;font-weight:900;color:#1558c8}",
+      "#dashboard .sag-brand-copy{min-width:0;flex:1}",
+      "#dashboard .sag-brand-copy h3{font-size:12px;margin:0;color:#172b4d;line-height:1.35;overflow-wrap:anywhere}",
+      "#dashboard .sag-brand-copy p{font-size:9px;color:#77849a;margin:3px 0 5px}",
+      "#dashboard .sag-brand-copy strong{font-size:11px;color:#1558c8;display:block;margin-bottom:6px}",
+      "#dashboard .sag-open-button{border:0;border-radius:8px;background:#125fe8;color:#fff;font-size:10px;font-weight:850;padding:8px 10px;cursor:pointer}",
+      "#dashboard .sag-empty,#dashboard .sag-loading{padding:20px 14px;text-align:center;border:1px solid #e7eaf0;border-radius:13px;color:#667085;font-size:12px;background:#fff;display:flex;justify-content:center;align-items:center;gap:9px}",
       "#dashboard .sag-error{color:#b42318}",
-      "#dashboard .sag-spinner{width:17px;height:17px;border:2px solid #dbe7f8;border-top-color:#1768ed;border-radius:50%;animation:sag-spin .8s linear infinite;display:inline-block}",
+      "#dashboard .sag-spinner{width:16px;height:16px;border:2px solid #dbe7f8;border-top-color:#1768ed;border-radius:50%;animation:sag-spin .8s linear infinite;display:inline-block}",
       "@keyframes sag-spin{to{transform:rotate(360deg)}}",
-      "#dashboard .sag-details-head{display:flex;align-items:flex-start;gap:13px;margin:12px 0 16px}",
-      "#dashboard .sag-details-head>div{min-width:0}#dashboard .sag-details-head h2{font-size:20px;color:#172b4d;margin:5px 0}#dashboard .sag-details-head p{font-size:12px;color:#6d7b93;margin:0;line-height:1.5}",
-      "#dashboard .sag-back-button{align-self:flex-start}",
-      "#dashboard .sag-kicker{font-size:9px;font-weight:900;letter-spacing:.13em;color:#2462c2}",
-      "#dashboard .sag-line-card{border:1px solid #e0e8f4;border-radius:16px;background:#fff;padding:13px;margin:0 0 13px}",
-      "#dashboard .sag-line-heading{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px}",
-      "#dashboard .sag-line-heading h3{font-size:15px;color:#172b4d;margin:3px 0}",
-      "#dashboard .sag-line-heading p{font-size:10px;color:#8390a5;margin:0}",
-      "#dashboard .sag-region-pill{background:#edf4ff;color:#2057ac;padding:7px 9px;border-radius:20px;font-size:10px;font-weight:850}",
-      "#dashboard .sag-requirements{font-size:11px;color:#536783;background:#f6f9ff;padding:9px 10px;border-radius:10px;margin-bottom:10px}",
-      "#dashboard .sag-product-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}",
-      "#dashboard .sag-product-card{border:1px solid #e4eaf3;border-radius:13px;padding:11px;min-width:0;background:#fff}",
+      "#dashboard .sag-details-head{display:flex;align-items:flex-start;gap:11px;margin:10px 0 13px}",
+      "#dashboard .sag-details-head>div{min-width:0}#dashboard .sag-details-head h2{font-size:17px;color:#172b4d;margin:3px 0}#dashboard .sag-details-head p{font-size:11px;color:#6d7b93;margin:0;line-height:1.45}",
+      "#dashboard .sag-back-button{align-self:flex-start;padding:9px 10px}",
+      "#dashboard .sag-kicker{font-size:9px;font-weight:900;letter-spacing:.1em;color:#2462c2}",
+      "#dashboard .sag-line-card{border:1px solid #e1e6ee;border-radius:13px;background:#fff;padding:12px;margin:0 0 10px}",
+      "#dashboard .sag-line-heading{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:9px}",
+      "#dashboard .sag-line-heading h3{font-size:13px;color:#172b4d;margin:3px 0}",
+      "#dashboard .sag-line-heading p{font-size:9px;color:#8390a5;margin:0}",
+      "#dashboard .sag-region-pill{background:#edf4ff;color:#2057ac;padding:6px 8px;border-radius:18px;font-size:9px;font-weight:850}",
+      "#dashboard .sag-requirements{font-size:10px;color:#536783;background:#f6f9ff;padding:8px 9px;border-radius:9px;margin-bottom:9px}",
+      "#dashboard .sag-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}",
+      "#dashboard .sag-product-card{border:1px solid #e4eaf3;border-radius:11px;padding:9px;min-width:0;background:#fff}",
       "#dashboard .sag-product-card.unavailable{background:#f7f8fa;border-color:#eceff3}",
       "#dashboard .sag-product-card.unknown{background:#fffbf1;border-color:#f4dfad}",
       "#dashboard .sag-product-top{display:flex;justify-content:space-between;gap:5px;align-items:center}",
-      "#dashboard .sag-stock{font-size:9px;font-weight:900;border-radius:20px;padding:5px 7px;background:#e7f8ef;color:#087443}",
+      "#dashboard .sag-stock{font-size:8px;font-weight:900;border-radius:18px;padding:4px 6px;background:#e7f8ef;color:#087443}",
       "#dashboard .sag-stock.unavailable{background:#eceff3;color:#667085}#dashboard .sag-stock.unknown{background:#fff0c2;color:#8a5700}",
-      "#dashboard .sag-product-kind{font-size:9px;color:#8793a6;text-transform:capitalize}",
-      "#dashboard .sag-product-card h4{font-size:12px;line-height:1.4;color:#243755;margin:10px 0 7px;min-height:32px}",
-      "#dashboard .sag-product-price{font-size:17px;font-weight:950;color:#1558c8}",
-      "#dashboard .sag-product-meta{font-size:9px;color:#8a96a8;margin:3px 0 10px}",
-      "#dashboard .sag-disabled-buy{width:100%;border:1px solid #e1e7ef;background:#f2f4f7;color:#8490a0;border-radius:9px;padding:8px 5px;font-size:9px;font-weight:850;cursor:not-allowed}",
-      "#dashboard .sag-catalogue-foot{font-size:10px;line-height:1.6;color:#7a8799;margin-top:15px;padding:10px 12px;background:#f7f9fc;border-radius:12px}",
-      "@media(max-width:700px){#dashboard .sag-brand-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#dashboard .sag-product-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#dashboard .sag-brand-image,#dashboard .sag-brand-fallback{height:88px}}",
-      "@media(max-width:400px){#dashboard .sag-hero{padding:17px}#dashboard .sag-hero h2{font-size:20px}#dashboard .sag-hero-art{font-size:42px}#dashboard .sag-brand-copy{padding:10px}#dashboard .sag-brand-copy h3{font-size:12px}#dashboard .sag-toolbar{gap:6px}#dashboard .sag-refresh{padding:10px;font-size:10px}}",
+      "#dashboard .sag-product-kind{font-size:8px;color:#8793a6;text-transform:capitalize}",
+      "#dashboard .sag-product-card h4{font-size:11px;line-height:1.35;color:#243755;margin:8px 0 5px;min-height:28px;overflow-wrap:anywhere}",
+      "#dashboard .sag-product-price{font-size:14px;font-weight:950;color:#1558c8}",
+      "#dashboard .sag-product-meta{font-size:8px;color:#8a96a8;margin:2px 0 7px}",
+      "#dashboard .sag-disabled-buy{width:100%;border:1px solid #e1e7ef;background:#f2f4f7;color:#8490a0;border-radius:8px;padding:7px 5px;font-size:9px;font-weight:850;cursor:not-allowed}",
+      "#dashboard .sag-catalogue-foot{font-size:10px;line-height:1.5;color:#7a8799;margin-top:11px;padding:9px 10px;background:#f7f9fc;border-radius:10px}",
+      "@media(max-width:430px){#dashboard .sag-brand-grid{grid-template-columns:1fr}#dashboard .sag-product-grid{grid-template-columns:1fr 1fr}#dashboard .sag-brand-mark{width:43px;height:43px;flex-basis:43px}#dashboard .sag-toolbar{gap:6px}#dashboard .sag-refresh{padding:9px;font-size:10px}}",
       "body.dark-mode #dashboard .sag-brand-card,body.dark-mode #dashboard .sag-line-card,body.dark-mode #dashboard .sag-product-card{background:#10213a;border-color:#273b59}",
       "body.dark-mode #dashboard .sag-brand-copy h3,body.dark-mode #dashboard .sag-line-heading h3,body.dark-mode #dashboard .sag-details-head h2,body.dark-mode #dashboard .sag-product-card h4{color:#e5edfc}",
-      "body.dark-mode #dashboard .sag-brand-image,body.dark-mode #dashboard .sag-brand-fallback,body.dark-mode #dashboard .sag-empty,body.dark-mode #dashboard .sag-loading,body.dark-mode #dashboard .sag-catalogue-foot{background:#0d1c30;color:#a8b7cc;border-color:#273b59}",
+      "body.dark-mode #dashboard .sag-brand-mark,body.dark-mode #dashboard .sag-brand-image,body.dark-mode #dashboard .sag-empty,body.dark-mode #dashboard .sag-loading,body.dark-mode #dashboard .sag-catalogue-foot{background:#0d1c30;color:#a8b7cc;border-color:#273b59}",
       "body.dark-mode #dashboard .sag-search{background:#0f2036;color:#e5edfc;border-color:#30445f}",
       "body.dark-mode #dashboard .sag-product-card.unavailable{background:#142238}body.dark-mode #dashboard .sag-product-card.unknown{background:#2a2618}"
     ].join("\n");
+
     document.head.appendChild(style);
   }
 
