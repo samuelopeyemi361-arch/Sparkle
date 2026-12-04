@@ -9,6 +9,34 @@
   var productDetailsPromises = Object.create(null);
   var selectedDetails = { gamesTopup: null, giftCards: null };
 
+  var STORAGE_PREFIX = "thesparkle:gsubz-games:v1:";
+
+  function readPersistentCache(key) {
+    try {
+      var raw = window.localStorage.getItem(STORAGE_PREFIX + key);
+      if (!raw) return null;
+      var entry = JSON.parse(raw);
+      if (!entry || typeof entry.expiresAt !== "number" || entry.expiresAt <= Date.now()) {
+        window.localStorage.removeItem(STORAGE_PREFIX + key);
+        return null;
+      }
+      return entry.value == null ? null : entry.value;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writePersistentCache(key, value, ttl) {
+    try {
+      window.localStorage.setItem(STORAGE_PREFIX + key, JSON.stringify({
+        expiresAt: Date.now() + ttl,
+        value: value
+      }));
+    } catch (_) {
+      // Private browsing or full storage must never break catalogue loading.
+    }
+  }
+
   function escapeHtml(value) {
     return String(value == null ? "" : value).replace(/[&<>"']/g, function (ch) {
       return ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch];
@@ -122,6 +150,26 @@
     if (!force && catalogueCache && Date.now() < catalogueCache.expiresAt) {
       return catalogueCache.games;
     }
+    if (!force) {
+      var savedGames = readPersistentCache("list");
+      if (Array.isArray(savedGames)) {
+        var cachedAt = Date.now();
+        catalogueCache = {
+          loadedAt: cachedAt,
+          expiresAt: cachedAt + CACHE_TTL_MS,
+          rateLimited: false,
+          games: savedGames.map(function (game) {
+            var cached = productDetailsCache[String(game.gameID)];
+            return Object.assign({}, game, cached || {
+              lines: [],
+              catalogueLoaded: false,
+              detailsNotRequested: true
+            });
+          })
+        };
+        return catalogueCache.games;
+      }
+    }
 
     cataloguePromise = (async function () {
       if (mode) setStatus(mode, "Loading available brands…", "info");
@@ -129,6 +177,7 @@
       // are fetched on demand when a customer opens a brand.
       var data = await gsubzGet("list");
       var sourceGames = Array.isArray(data.games) ? data.games : [];
+      writePersistentCache("list", sourceGames, CACHE_TTL_MS);
       var now = Date.now();
       catalogueCache = {
         loadedAt: now,
@@ -257,7 +306,12 @@
     }
 
     var cacheKey = String(gameId);
-    var detail = productDetailsCache[cacheKey];
+    var detail = productDetailsCache[cacheKey] || readPersistentCache("products:" + cacheKey);
+    if (detail && !productDetailsCache[cacheKey]) {
+      productDetailsCache[cacheKey] = detail;
+      var savedIndex = catalogueCache.games.findIndex(function (item) { return String(item.gameID) === cacheKey; });
+      if (savedIndex >= 0) catalogueCache.games[savedIndex] = detail;
+    }
     if (!detail) {
       parts.details.innerHTML = header() + '<div class="sag-loading"><span class="sag-spinner"></span><span>Loading this brand’s countries and products…</span></div>';
       try {
@@ -269,6 +323,7 @@
               detailsNotRequested: false
             });
             productDetailsCache[cacheKey] = loaded;
+            writePersistentCache("products:" + cacheKey, loaded, CACHE_TTL_MS);
             return loaded;
           }).finally(function () {
             delete productDetailsPromises[cacheKey];
