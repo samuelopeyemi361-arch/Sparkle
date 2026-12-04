@@ -2,7 +2,7 @@
   "use strict";
 
   // Read-only GSubz catalogue integration. No supplier purchase endpoint is called here.
-  var CACHE_TTL_MS = 60000;
+  var CACHE_TTL_MS = 300000;
   var catalogueCache = null;
   var cataloguePromise = null;
   var selectedDetails = { gamesTopup: null, giftCards: null };
@@ -53,15 +53,29 @@
     var result = await supabaseClient.functions.invoke("gsubz-games-catalog", { body: payload });
     if (result.error) {
       var message = "GSubz catalogue is temporarily unavailable.";
+      var responseStatus = null;
+      var retryAfterSeconds = null;
       try {
         var context = result.error.context;
         if (context && typeof context.clone === "function") {
           var response = context.clone();
+          responseStatus = response.status;
+          var retryHeader = response.headers && response.headers.get("retry-after");
+          if (retryHeader) {
+            var retryNumber = Number(retryHeader);
+            if (Number.isFinite(retryNumber)) retryAfterSeconds = retryNumber;
+            else {
+              var retryDate = Date.parse(retryHeader);
+              if (Number.isFinite(retryDate)) retryAfterSeconds = Math.max(1, Math.ceil((retryDate - Date.now()) / 1000));
+            }
+          }
           var raw = await response.text();
           try {
             var parsed = JSON.parse(raw);
-            if (response.status === 429 || Number(parsed.code) === 429) {
-              message = "GSubz catalogue is rate-limited (429).";
+            if (response.status === 429 || Number(parsed.code) === 429 ||
+                String(parsed.description || "").toUpperCase() === "TOO_MANY_REQUESTS") {
+              message = "GSubz rate limit reached (429).";
+              if (!retryAfterSeconds && Number(parsed.retryAfterSeconds) > 0) retryAfterSeconds = Number(parsed.retryAfterSeconds);
             } else {
               message = parsed.message || parsed.error || parsed.description || parsed.api_response || message;
             }
@@ -70,11 +84,17 @@
           }
         }
       } catch (_) {}
-      throw new Error(message);
+      var requestError = new Error(message);
+      requestError.status = responseStatus;
+      requestError.retryAfterSeconds = retryAfterSeconds;
+      throw requestError;
     }
     var data = result.data || {};
     if (String(data.status || "").toLowerCase() !== "successful") {
-      throw new Error(data.description || data.api_response || data.error || "GSubz catalogue is temporarily unavailable.");
+      var dataError = new Error(data.description || data.api_response || data.error || "GSubz catalogue is temporarily unavailable.");
+      dataError.status = Number(data.code) || null;
+      dataError.retryAfterSeconds = Number(data.retryAfterSeconds) || null;
+      throw dataError;
     }
     return data;
   }
@@ -82,7 +102,10 @@
   function isGiftLine(line) {
     var reqs = Array.isArray(line.requirements) ? line.requirements : [];
     var products = Array.isArray(line.products) ? line.products : [];
-    return reqs.length === 0 && products.length > 0 && products.every(function (item) {
+    // GSubz identifies gift-card lines by having no player requirements.
+    // A pack is one of GSubz's allowed gift-card product kinds; do not require
+    // every product in the line to be a pack or a mixed line gets hidden.
+    return reqs.length === 0 && products.some(function (item) {
       return String(item.kind || "").toLowerCase() === "pack";
     });
   }
@@ -92,11 +115,11 @@
     return reqs.length > 0 && Array.isArray(line.products) && line.products.length > 0;
   }
 
-  async function loadCatalogue(force) {
-    // Never start a second full catalogue scan while one is already in flight,
-    // including when the user taps Refresh repeatedly.
+  async function loadCatalogue(force, mode) {
+    // Share one scan between both sections and keep a useful cache so navigation
+    // between Games and Gift Cards does not repeatedly hit the public GSubz API.
     if (cataloguePromise) return cataloguePromise;
-    if (!force && catalogueCache && Date.now() - catalogueCache.loadedAt < CACHE_TTL_MS) {
+    if (!force && catalogueCache && Date.now() < catalogueCache.expiresAt) {
       return catalogueCache.games;
     }
 
@@ -104,47 +127,78 @@
       var listData = await gsubzGet("list");
       var games = Array.isArray(listData.games) ? listData.games : [];
       var detailed = new Array(games.length);
-      var next = 0;
-      // GSubz rate-limits bursts. Fetch product details sequentially and retry 429 responses.
-      var workerCount = games.length ? 1 : 0;
+      var rateLimited = false;
 
-      async function worker() {
-        while (next < games.length) {
-          var index = next++;
-          var game = games[index];
-          var productsData = null;
-          var lastError = null;
-          for (var attempt = 0; attempt < 4; attempt++) {
+      for (var index = 0; index < games.length; index++) {
+        var game = games[index];
+        var productsData = null;
+        var lastError = null;
+        try {
+          productsData = await gsubzGet("products", game.gameID);
+        } catch (error) {
+          lastError = error;
+          var is429 = Number(error && error.status) === 429 ||
+            /429|rate.?limit|too many requests|too_many_requests/i.test(error && error.message ? error.message : "");
+          if (is429) {
+            // GSubz documents a one-minute cool-off after a 429. Respect it,
+            // retry only once, and stop the scan if the supplier still refuses.
+            var retrySeconds = Number(error && error.retryAfterSeconds);
+            if (!Number.isFinite(retrySeconds) || retrySeconds < 1) retrySeconds = 60;
+            retrySeconds = Math.min(60, Math.max(1, retrySeconds));
+            if (mode) setStatus(mode, "GSubz rate limit reached. Pausing for " + retrySeconds + " seconds before one safe retry…", "info");
+            await wait(retrySeconds * 1000);
             try {
               productsData = await gsubzGet("products", game.gameID);
               lastError = null;
-              break;
-            } catch (error) {
-              lastError = error;
-              var message = error && error.message ? error.message : String(error || "Catalogue unavailable");
-              if (!/429|rate.?limit|too many requests/i.test(message) || attempt === 3) break;
-              await wait(900 * (attempt + 1));
+            } catch (retryError) {
+              lastError = retryError;
+              rateLimited = Number(retryError && retryError.status) === 429 ||
+                /429|rate.?limit|too many requests|too_many_requests/i.test(retryError && retryError.message ? retryError.message : "");
             }
           }
-          if (productsData) {
-            detailed[index] = Object.assign({}, game, {
-              lines: Array.isArray(productsData.lines) ? productsData.lines : [],
-              catalogueLoaded: true
-            });
-          } else {
-            detailed[index] = Object.assign({}, game, {
+        }
+
+        if (productsData) {
+          detailed[index] = Object.assign({}, game, {
+            lines: Array.isArray(productsData.lines) ? productsData.lines : [],
+            catalogueLoaded: true
+          });
+        } else {
+          detailed[index] = Object.assign({}, game, {
+            lines: [],
+            catalogueLoaded: false,
+            catalogueError: lastError && lastError.message ? lastError.message : "Catalogue unavailable"
+          });
+        }
+
+        if (mode) setStatus(mode, "Checking GSubz catalogue: " + (index + 1) + " of " + games.length + " brands…", "info");
+
+        // Never continue firing requests after GSubz has repeated a rate limit.
+        if (rateLimited) {
+          for (var remaining = index + 1; remaining < games.length; remaining++) {
+            detailed[remaining] = Object.assign({}, games[remaining], {
               lines: [],
               catalogueLoaded: false,
-              catalogueError: lastError && lastError.message ? lastError.message : "Catalogue unavailable"
+              catalogueError: "GSubz rate limit; retry after the supplier cool-off."
             });
           }
-          // Small gap between brands prevents another burst at the supplier.
-          if (next < games.length) await wait(300);
+          break;
         }
+
+        // Keep product-detail lookups below a burst rate, including when users
+        // open either section repeatedly or multiple sessions load at once.
+        if (index + 1 < games.length) await wait(1200);
       }
 
-      await Promise.all(Array.from({ length: workerCount }, worker));
-      catalogueCache = { loadedAt: Date.now(), games: detailed.filter(Boolean) };
+      var finalGames = detailed.filter(Boolean);
+      var hasFailures = finalGames.some(function (item) { return !item.catalogueLoaded; });
+      var now = Date.now();
+      catalogueCache = {
+        loadedAt: now,
+        expiresAt: now + (hasFailures ? 60000 : CACHE_TTL_MS),
+        rateLimited: rateLimited,
+        games: finalGames
+      };
       return catalogueCache.games;
     })();
 
@@ -182,8 +236,12 @@
       var lines = categoryLines(game, mode);
       return { game: game, lines: lines };
     }).filter(function (item) {
-      return item.lines.length > 0 && item.game.catalogueLoaded &&
-        (!query || String(item.game.name || "").toLowerCase().includes(query));
+      var matchesSearch = !query || String(item.game.name || "").toLowerCase().includes(query);
+      // Keep failed supplier lookups visible as unverified candidates in Gift Cards.
+      // Previously these brands disappeared completely when GSubz returned 429.
+      var hasVerifiedProducts = item.lines.length > 0 && item.game.catalogueLoaded;
+      var needsSupplierCheck = mode === "giftCards" && !item.game.catalogueLoaded;
+      return matchesSearch && (hasVerifiedProducts || needsSupplierCheck);
     });
 
     if (!cards.length) {
@@ -198,14 +256,15 @@
         return String(line.region || line.name || "Other region");
       })));
       var lowest = getLowestPrice(lines);
+      var pending = !game.catalogueLoaded;
       var image = /^https:\/\//i.test(String(game.image || "")) ? game.image : "";
       return '<article class="sag-brand-card">' +
         '<div class="sag-brand-mark">' +
         (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<span>' + escapeHtml(String(game.name || "?").slice(0, 1)) + '</span>') +
         '</div><div class="sag-brand-copy"><h3>' + escapeHtml(game.name) + '</h3>' +
-        '<p>' + regions.length + (regions.length === 1 ? ' region' : ' regions') + ' · ' + lines.reduce(function (n, line) { return n + (Array.isArray(line.products) ? line.products.length : 0); }, 0) + ' options</p>' +
-        '<strong>' + (lowest == null ? 'No confirmed stock' : 'From ' + formatNaira(lowest)) + '</strong>' +
-        '<button type="button" class="sag-open-button" data-sag-open="' + escapeHtml(mode) + '" data-game-id="' + escapeHtml(game.gameID) + '">View options</button></div></article>';
+        '<p>' + (pending ? 'Supplier details not loaded yet' : regions.length + (regions.length === 1 ? ' region' : ' regions') + ' · ' + lines.reduce(function (n, line) { return n + (Array.isArray(line.products) ? line.products.length : 0); }, 0) + ' options') + '</p>' +
+        '<strong>' + (pending ? 'Awaiting supplier check' : (lowest == null ? 'No confirmed stock' : 'From ' + formatNaira(lowest))) + '</strong>' +
+        '<button type="button" class="sag-open-button" data-sag-open="' + escapeHtml(mode) + '" data-game-id="' + escapeHtml(game.gameID) + '">' + (pending ? 'View status' : 'View options') + '</button></div></article>';
     }).join("") + '</div>';
   }
 
@@ -248,9 +307,17 @@
     parts.list.hidden = true;
     if (parts.search) parts.search.closest(".sag-search-wrap").hidden = true;
     parts.details.hidden = false;
-    parts.details.innerHTML = '<div class="sag-details-head"><button type="button" class="sag-back-button" data-sag-back="' + mode + '">← Back to catalogue</button><div><span class="sag-kicker">' + (mode === "giftCards" ? 'GIFT CARD BRAND' : 'GAME & APP TOP-UP') + '</span><h2>' + escapeHtml(game.name) + '</h2>' +
-      '<p>' + escapeHtml(game.note || (mode === "giftCards" ? 'Choose a country and denomination.' : 'Choose your region and top-up package.')) + '</p></div></div>' +
-      lines.map(function (line) { return renderProductLine(mode, game, line); }).join("");
+    var detailsHeader = '<div class="sag-details-head"><button type="button" class="sag-back-button" data-sag-back="' + mode + '">← Back to catalogue</button><div><span class="sag-kicker">' + (mode === "giftCards" ? 'GIFT CARD BRAND' : 'GAME & APP TOP-UP') + '</span><h2>' + escapeHtml(game.name) + '</h2>' +
+      '<p>' + escapeHtml(game.note || (mode === "giftCards" ? 'Choose a country and denomination.' : 'Choose your region and top-up package.')) + '</p></div></div>';
+    if (!game.catalogueLoaded) {
+      parts.details.innerHTML = detailsHeader + '<div class="sag-empty">GSubz did not return this brand’s product details. It has not been marked unavailable. Refresh the catalogue after the supplier rate limit clears.</div>';
+      return;
+    }
+    if (!lines.length) {
+      parts.details.innerHTML = detailsHeader + '<div class="sag-empty">GSubz returned no products for this category under this brand.</div>';
+      return;
+    }
+    parts.details.innerHTML = detailsHeader + lines.map(function (line) { return renderProductLine(mode, game, line); }).join("");
   }
 
   async function openCatalogue(mode, force) {
@@ -264,12 +331,14 @@
     parts.list.innerHTML = '<div class="sag-loading"><span class="sag-spinner"></span><span>Checking GSubz live catalogue and regional stock…</span></div>';
     setStatus(mode, "Refreshing supplier availability. Catalogue checks do not make purchases or deduct money.", "info");
     try {
-      await loadCatalogue(!!force);
+      await loadCatalogue(!!force, mode);
       renderBrandCards(mode);
       parts.list.dataset.loaded = "true";
       var failedDetails = catalogueCache.games.filter(function (game) { return !game.catalogueLoaded; }).length;
       setStatus(mode, failedDetails
-        ? "Some supplier details could not be loaded (" + failedDetails + " brands). Tap Refresh to retry. Available regions and denominations are shown separately."
+        ? (catalogueCache.rateLimited
+          ? "GSubz temporarily rate-limited the catalogue. " + failedDetails + " brand checks are still pending and remain visible; refresh after the supplier cool-off."
+          : "Some supplier details could not be loaded (" + failedDetails + " brands). They remain visible as unverified; refresh to retry.")
         : "All supplier brand details loaded. Countries/regions and denominations are shown separately; unavailable and unknown stock cannot be purchased.", failedDetails ? "info" : "success");
     } catch (error) {
       parts.list.innerHTML = '<div class="sag-empty sag-error">Could not load the GSubz catalogue. Please refresh and try again.</div>';
