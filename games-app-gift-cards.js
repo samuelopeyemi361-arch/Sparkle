@@ -93,10 +93,12 @@
   }
 
   async function loadCatalogue(force) {
+    // Never start a second full catalogue scan while one is already in flight,
+    // including when the user taps Refresh repeatedly.
+    if (cataloguePromise) return cataloguePromise;
     if (!force && catalogueCache && Date.now() - catalogueCache.loadedAt < CACHE_TTL_MS) {
       return catalogueCache.games;
     }
-    if (!force && cataloguePromise) return cataloguePromise;
 
     cataloguePromise = (async function () {
       var listData = await gsubzGet("list");
@@ -253,9 +255,12 @@
 
   async function openCatalogue(mode, force) {
     var parts = getPageParts(mode);
-    if (!parts.list) return;
+    if (!parts.list || parts.list.dataset.loading === "true") return;
     if (parts.list.dataset.loaded === "true" && !force && catalogueCache &&
         Date.now() - catalogueCache.loadedAt < CACHE_TTL_MS) return;
+    parts.list.dataset.loading = "true";
+    var refreshButton = document.getElementById(mode === "giftCards" ? "sagGiftRefresh" : "sagGamesRefresh");
+    if (refreshButton) refreshButton.disabled = true;
     parts.list.innerHTML = '<div class="sag-loading"><span class="sag-spinner"></span><span>Checking GSubz live catalogue and regional stock…</span></div>';
     setStatus(mode, "Refreshing supplier availability. Catalogue checks do not make purchases or deduct money.", "info");
     try {
@@ -269,6 +274,9 @@
     } catch (error) {
       parts.list.innerHTML = '<div class="sag-empty sag-error">Could not load the GSubz catalogue. Please refresh and try again.</div>';
       setStatus(mode, error && error.message ? error.message : "GSubz catalogue is temporarily unavailable.", "error");
+    } finally {
+      parts.list.dataset.loading = "false";
+      if (refreshButton) refreshButton.disabled = false;
     }
   }
 
