@@ -335,6 +335,39 @@
     return productDetailsPromises[cacheKey];
   }
 
+  // Fetch one complete, read-only supplier snapshot and share it between both pages.
+  // GSubz exposes one combined games/gift-card list, so classify its product lines
+  // before rendering either destination.
+  function loadCompleteCatalogue() {
+    if (catalogueClassificationPromise) return catalogueClassificationPromise;
+    catalogueClassificationPromise = gsubzGet("catalogue").then(function (data) {
+      var sourceGames = Array.isArray(data.games) ? data.games : [];
+      var games = sourceGames.map(function (game) {
+        var loaded = Object.assign({}, game, {
+          lines: Array.isArray(game.lines) ? game.lines : [],
+          catalogueLoaded: game.catalogueLoaded === true
+        });
+        if (loaded.catalogueLoaded) {
+          productDetailsCache[String(loaded.gameID)] = loaded;
+          writePersistentCache("products:" + String(loaded.gameID), loaded, CACHE_TTL_MS);
+        }
+        return loaded;
+      });
+      catalogueCache = {
+        loadedAt: Date.now(),
+        expiresAt: Date.now() + CACHE_TTL_MS,
+        partial: data.partial === true || games.some(function (game) { return game.catalogueLoaded !== true; }),
+        rateLimited: data.rateLimited === true,
+        games: games
+      };
+      writePersistentCache("catalogue", { games: games }, CACHE_TTL_MS);
+      return games;
+    }).finally(function () {
+      catalogueClassificationPromise = null;
+    });
+    return catalogueClassificationPromise;
+  }
+
   // Determine each brand's real product type using GSubz requirements.
   // A small worker pool progressively fills the separate category lists.
   function classifyCatalogueProducts(mode) {
@@ -394,17 +427,13 @@
 
     var cards = allGames.map(function (game) {
       var lines = categoryLines(game, mode);
-      var name = String(game && game.name || "");
-      var giftCandidate = GIFT_CARD_BRAND_PATTERN.test(name);
-      // Show supplier-listed brand candidates immediately. A brand's actual
-      // countries, denominations and stock are verified only when opened.
-      // This avoids serially probing dozens of GSubz products before showing UI.
-      var candidate = mode === "giftCards" ? giftCandidate : !giftCandidate;
-      return { game: game, lines: lines, candidate: candidate };
+      return { game: game, lines: lines };
     }).filter(function (item) {
       var matchesSearch = !query || brandTitle(item.game, mode).toLowerCase().includes(query) ||
         String(item.game.name || "").toLowerCase().includes(query);
-      return matchesSearch && (item.lines.length > 0 || (item.candidate && item.game.catalogueLoaded !== true));
+      // Never show an unverified brand in either category. This prevents game
+      // brands being guessed into Gift Cards by their names.
+      return matchesSearch && item.lines.length > 0;
     });
 
     if (mode === "giftCards") {
@@ -540,32 +569,15 @@
     parts.list.dataset.loading = "true";
     var refreshButton = document.getElementById(mode === "giftCards" ? "sagGiftRefresh" : "sagGamesRefresh");
     if (refreshButton) refreshButton.disabled = true;
-    parts.list.innerHTML = '<div class="sag-loading"><span class="sag-spinner"></span><span>Loading GSubz brand list…</span></div>';
-    setStatus(mode, "Fetching the supplier brand list. Product details are checked in small batches only.", "info");
+    parts.list.innerHTML = '<div class="sag-loading"><span class="sag-spinner"></span><span>Loading and separating the full GSubz catalogue…</span></div>';
+    setStatus(mode, "Checking supplier product details so Gift Cards and Games are separated correctly.", "info");
     try {
-      if (force && catalogueCache) {
-        catalogueCache.rateLimited = false;
-        catalogueCache.games.forEach(function (game) {
-          if (game && game.catalogueLoaded !== true) {
-            delete game.catalogueAttemptAt;
-            delete game.catalogueError;
-          }
-        });
-        catalogueScanCursor[mode] = 0;
-      }
-      await loadCatalogue(!!force, mode);
-      // Show the page as soon as the lightweight brand-list request completes.
-      // Product classification continues in the background so the screen is not
-      // held hostage by several serial GSubz requests.
+      // Both destinations use the same complete supplier snapshot. No brand-name
+      // guessing and no manual "load next brand" batches.
+      await loadCompleteCatalogue();
       renderBrandCards(mode);
       parts.list.dataset.loaded = "true";
       classifyCatalogueProducts(mode);
-      loadNextBrandBatch(mode, CATALOGUE_BATCH_SIZE).then(function () {
-        renderBrandCards(mode);
-        classifyCatalogueProducts(mode);
-      }).catch(function (error) {
-        setStatus(mode, error && error.message ? error.message : "Some supplier brands could not be checked yet.", "error");
-      });
     } catch (error) {
       parts.list.innerHTML = '<div class="sag-empty sag-error">Could not load the GSubz catalogue. Please refresh and try again.</div>';
       setStatus(mode, error && error.message ? error.message : "GSubz catalogue is temporarily unavailable.", "error");
