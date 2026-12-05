@@ -11,7 +11,7 @@
   var catalogueClassificationPromise = null;
   var catalogueScanCursor = { gamesTopup: 0, giftCards: 0 };
   var catalogueScanInFlight = { gamesTopup: null, giftCards: null };
-  var CATALOGUE_BATCH_SIZE = 5;
+  var CATALOGUE_BATCH_SIZE = 3;
 
   var STORAGE_PREFIX = "thesparkle:gsubz-games:v4:";
 
@@ -398,8 +398,8 @@
 
     if (mode === "giftCards") {
       cards.sort(function (a, b) {
-        var aApple = /\\bapple\\b|\\bitunes\\b/i.test(String(a.game.name || "")) ? 1 : 0;
-        var bApple = /\\bapple\\b|\\bitunes\\b/i.test(String(b.game.name || "")) ? 1 : 0;
+        var aApple = /\bapple\b|\bitunes\b/i.test(String(a.game.name || "")) ? 1 : 0;
+        var bApple = /\bapple\b|\bitunes\b/i.test(String(b.game.name || "")) ? 1 : 0;
         return bApple - aApple;
       });
     }
@@ -430,7 +430,7 @@
         return String(line.region || line.name || "Other region");
       })));
       var lowest = getLowestPrice(lines);
-      var image = /^https:\\/\\//i.test(String(game.image || "")) ? game.image : "";
+      var image = /^https:\/\/\//i.test(String(game.image || "")) ? game.image : "";
       return '<article class="sag-brand-card">' +
         '<div class="sag-brand-mark">' +
         (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<span>' + escapeHtml(String(game.name || "?").slice(0, 1)) + '</span>') +
