@@ -10,7 +10,7 @@
   var selectedDetails = { gamesTopup: null, giftCards: null };
   var catalogueClassificationPromise = null;
 
-  var STORAGE_PREFIX = "thesparkle:gsubz-games:v1:";
+  var STORAGE_PREFIX = "thesparkle:gsubz-games:v2:";
 
   function readPersistentCache(key) {
     try {
@@ -130,18 +130,37 @@
     return data;
   }
 
-  function isGiftLine(line) {
-    // GSubz documents gift-card lines with an explicit empty requirements array.
-    // Missing or malformed requirements are unknown and must not become gift cards.
-    if (!line || !Array.isArray(line.requirements)) return false;
+  var GIFT_CARD_BRAND_PATTERN = /\b(apple|itunes|app\s*store|steam|playstation|psn|xbox|google\s*play|amazon|roblox|nintendo|razer\s*gold|riot|netflix|spotify|twitch)\b/i;
+  var GIFT_CARD_PRODUCT_PATTERN = /gift[\s_-]*card|giftcard|\bcard\b|voucher|prepaid|redeem(?:able)?\s*code/i;
+
+  function isGiftProduct(product, line, game) {
+    if (!product || String(product.kind || "").toLowerCase() !== "pack") return false;
+    var productName = String(product.name || "");
+    var lineName = String(line && (line.name || line.region) || "");
+    var gameName = String(game && game.name || "");
+    // A pack alone is not proof of a gift card: GSubz also uses pack for
+    // game bundles and passes. Require a gift-card label or recognized card brand.
+    return GIFT_CARD_PRODUCT_PATTERN.test(productName) ||
+      GIFT_CARD_PRODUCT_PATTERN.test(lineName) ||
+      GIFT_CARD_BRAND_PATTERN.test(gameName);
+  }
+
+  function isGiftLine(line, game) {
+    if (!line || !Array.isArray(line.requirements) || line.requirements.length !== 0) return false;
     var products = Array.isArray(line.products) ? line.products : [];
-    return line.requirements.length === 0 && products.length > 0;
+    return products.some(function (product) { return isGiftProduct(product, line, game); });
   }
 
   function isTopupLine(line) {
-    // Top-ups must explicitly list the player/account fields required by GSubz.
-    if (!line || !Array.isArray(line.requirements)) return false;
-    return line.requirements.length > 0 && Array.isArray(line.products) && line.products.length > 0;
+    // Top-ups explicitly request player/account fields from the customer.
+    if (!line || !Array.isArray(line.requirements) || line.requirements.length === 0) return false;
+    return Array.isArray(line.products) && line.products.length > 0;
+  }
+
+  function brandTitle(game, mode) {
+    var name = String(game && game.name || "");
+    if (mode === "giftCards" && /\bapple\b|\bitunes\b/i.test(name)) return "Apple Card";
+    return name;
   }
 
   async function loadCatalogue(force, mode) {
@@ -292,9 +311,18 @@
 
   function categoryLines(game, mode) {
     var lines = Array.isArray(game.lines) ? game.lines : [];
-    return lines.filter(function (line) {
-      return mode === "giftCards" ? isGiftLine(line) : isTopupLine(line);
-    });
+    return lines.reduce(function (matched, line) {
+      if (mode === "giftCards") {
+        if (!isGiftLine(line, game)) return matched;
+        var giftProducts = (Array.isArray(line.products) ? line.products : []).filter(function (product) {
+          return isGiftProduct(product, line, game);
+        });
+        if (giftProducts.length) matched.push(Object.assign({}, line, { products: giftProducts }));
+        return matched;
+      }
+      if (isTopupLine(line)) matched.push(line);
+      return matched;
+    }, []);
   }
 
   function getLowestPrice(lines) {
@@ -319,11 +347,20 @@
     var cards = allGames.map(function (game) {
       return { game: game, lines: categoryLines(game, mode) };
     }).filter(function (item) {
-      var matchesSearch = !query || String(item.game.name || "").toLowerCase().includes(query);
+      var matchesSearch = !query || brandTitle(item.game, mode).toLowerCase().includes(query) ||
+        String(item.game.name || "").toLowerCase().includes(query);
       // A brand is shown only after its product data confirms that it belongs
       // in this section. Unknown brands are never duplicated across both tabs.
       return matchesSearch && item.lines.length > 0;
     });
+
+    if (mode === "giftCards") {
+      cards.sort(function (a, b) {
+        var aApple = /\bapple\b|\bitunes\b/i.test(String(a.game.name || "")) ? 1 : 0;
+        var bApple = /\bapple\b|\bitunes\b/i.test(String(b.game.name || "")) ? 1 : 0;
+        return bApple - aApple;
+      });
+    }
 
     if (!cards.length) {
       if (pendingCount > 0) {
@@ -349,7 +386,7 @@
       return '<article class="sag-brand-card">' +
         '<div class="sag-brand-mark">' +
         (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<span>' + escapeHtml(String(game.name || "?").slice(0, 1)) + '</span>') +
-        '</div><div class="sag-brand-copy"><h3>' + escapeHtml(game.name) + '</h3>' +
+        '</div><div class="sag-brand-copy"><h3>' + escapeHtml(brandTitle(game, mode)) + '</h3>' +
         '<p>' + regions.length + (regions.length === 1 ? ' region' : ' regions') + ' · ' + lines.reduce(function (n, line) { return n + (Array.isArray(line.products) ? line.products.length : 0); }, 0) + ' options</p>' +
         '<strong>' + (lowest == null ? 'No confirmed stock' : 'From ' + formatNaira(lowest)) + '</strong>' +
         '<button type="button" class="sag-open-button" data-sag-open="' + escapeHtml(mode) + '" data-game-id="' + escapeHtml(game.gameID) + '">View options</button></div></article>';
