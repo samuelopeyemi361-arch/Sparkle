@@ -341,8 +341,8 @@
 
     if (mode === "giftCards") {
       cards.sort(function (a, b) {
-        var aApple = /\\bapple\\b|\\bitunes\\b/i.test(String(a.game.name || "")) ? 1 : 0;
-        var bApple = /\\bapple\\b|\\bitunes\\b/i.test(String(b.game.name || "")) ? 1 : 0;
+        var aApple = /\bapple\b|\bitunes\b/i.test(String(a.game.name || "")) ? 1 : 0;
+        var bApple = /\bapple\b|\bitunes\b/i.test(String(b.game.name || "")) ? 1 : 0;
         return bApple - aApple;
       });
     }
