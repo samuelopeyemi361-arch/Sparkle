@@ -393,11 +393,18 @@
     }).length;
 
     var cards = allGames.map(function (game) {
-      return { game: game, lines: categoryLines(game, mode) };
+      var lines = categoryLines(game, mode);
+      var name = String(game && game.name || "");
+      var giftCandidate = GIFT_CARD_BRAND_PATTERN.test(name);
+      // Show supplier-listed brand candidates immediately. A brand's actual
+      // countries, denominations and stock are verified only when opened.
+      // This avoids serially probing dozens of GSubz products before showing UI.
+      var candidate = mode === "giftCards" ? giftCandidate : !giftCandidate;
+      return { game: game, lines: lines, candidate: candidate };
     }).filter(function (item) {
       var matchesSearch = !query || brandTitle(item.game, mode).toLowerCase().includes(query) ||
         String(item.game.name || "").toLowerCase().includes(query);
-      return matchesSearch && item.lines.length > 0;
+      return matchesSearch && (item.lines.length > 0 || (item.candidate && item.game.catalogueLoaded !== true));
     });
 
     if (mode === "giftCards") {
@@ -439,15 +446,19 @@
         '<div class="sag-brand-mark">' +
         (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<span>' + escapeHtml(String(game.name || "?").slice(0, 1)) + '</span>') +
         '</div><div class="sag-brand-copy"><h3>' + escapeHtml(brandTitle(game, mode)) + '</h3>' +
-        '<p>' + regions.length + (regions.length === 1 ? ' region' : ' regions') + ' · ' + lines.reduce(function (n, line) { return n + (Array.isArray(line.products) ? line.products.length : 0); }, 0) + ' options</p>' +
-        '<strong>' + (lowest == null ? 'No confirmed stock' : 'From ' + formatNaira(lowest)) + '</strong>' +
+        '<p>' + (item.game.catalogueLoaded === true
+          ? regions.length + (regions.length === 1 ? ' region' : ' regions') + ' · ' + lines.reduce(function (n, line) { return n + (Array.isArray(line.products) ? line.products.length : 0); }, 0) + ' options'
+          : 'Supplier-listed brand · options checking on selection') + '</p>' +
+        '<strong>' + (lowest == null
+          ? (item.game.catalogueLoaded === true ? 'No confirmed stock' : 'Check availability')
+          : 'From ' + formatNaira(lowest)) + '</strong>' +
         '<button type="button" class="sag-open-button" data-sag-open="' + escapeHtml(mode) + '" data-game-id="' + escapeHtml(game.gameID) + '">View options</button></div></article>';
     }).join("") + '</div>' + moreButton;
 
     if (pendingCount > 0) {
-      setStatus(mode, "Only supplier-confirmed products are shown. " + pendingCount + " brands remain unchecked.", "info");
+      setStatus(mode, "Supplier-listed brands are shown immediately. Open a brand to verify its countries, products and live stock.", "info");
     } else {
-      setStatus(mode, "Only confirmed " + (mode === "giftCards" ? "gift-card products" : "game and app top-ups") + " are shown here.", "success");
+      setStatus(mode, "Showing GSubz supplier brands with confirmed catalogue results.", "success");
     }
   }
 
