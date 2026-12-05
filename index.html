@@ -1663,7 +1663,22 @@ body.dark-mode #profilePage .profile-logout-row{background:#2b1727;border-color:
 #dashboard .wallet-card .fund-wallet-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#267cff,#075df1);color:#fff;border:0;border-radius:999px;min-height:47px;padding:12px 18px;font-size:14px;font-weight:850;white-space:nowrap;box-shadow:0 8px 18px rgba(23,104,245,.2);position:relative;z-index:1;transition:transform .16s ease,box-shadow .16s ease}
 #dashboard .wallet-card .fund-wallet-btn:hover{transform:translateY(-1px);box-shadow:0 11px 24px rgba(23,104,245,.27)}
 #dashboard .wallet-fee-note{display:block;margin:0;max-width:185px;text-align:right;font-size:10px;line-height:1.3;color:#657ca4;font-weight:550;position:relative;z-index:1}
-#dashboard #homeFundingDetails{display:none!important}
+#dashboard #homeFundingDetails{display:block!important}
+#dashboard #homeFundingDetails .dva-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+#dashboard #homeFundingDetails .dva-number-item{grid-column:1/-1;background:linear-gradient(110deg,#eef5ff 0%,#f8fbff 100%);border:1px solid #cdddf9;padding:14px 15px}
+#dashboard #homeFundingDetails .dva-number-item label{color:#52709f;font-size:9px;letter-spacing:1px}
+#dashboard #homeFundingDetails .dva-number-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#dashboard #homeFundingDetails .dva-number-row strong{color:#123b83;font-size:clamp(19px,2.8vw,25px);font-weight:950;letter-spacing:1px;line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#dashboard #homeFundingDetails .copy-account{flex:0 0 auto;min-height:38px;margin:0;padding:9px 13px;border:0;border-radius:10px;background:#1557c0;color:#fff;font-size:11px;font-weight:850;box-shadow:0 4px 10px rgba(21,87,192,.16)}
+@media(max-width:600px){
+ #dashboard #homeFundingDetails .dva-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #dashboard #homeFundingDetails .dva-number-row strong{font-size:clamp(18px,5vw,23px)}
+ #dashboard #homeFundingDetails .copy-account{padding:8px 11px}
+}
+@media(max-width:360px){
+ #dashboard #homeFundingDetails .dva-number-row{align-items:flex-start;flex-direction:column;gap:9px}
+ #dashboard #homeFundingDetails .copy-account{width:100%}
+}
 /* Five rotating promotional slides */
 #dashboard .sparkle-promo-carousel{margin:15px 0 24px;position:relative;width:100%}
 #dashboard .sparkle-promo-track{height:220px;position:relative;overflow:hidden;border-radius:23px;isolation:isolate;background:#075ef3;box-shadow:0 9px 25px rgba(22,85,201,.1)}
@@ -3447,10 +3462,9 @@ function toggleWalletBalanceVisibility(){
             </div>
             <div class="dva-grid">
               <div class="dva-item"><label>ACCOUNT NAME</label><strong id="dvaAccountName">Loading…</strong></div>
-              <div class="dva-item"><label>ACCOUNT NUMBER</label><strong id="dvaAccountNumber">Loading…</strong></div>
               <div class="dva-item"><label>BANK</label><strong id="dvaBankName">Loading…</strong></div>
+              <div class="dva-item dva-number-item"><label>ACCOUNT NUMBER</label><div class="dva-number-row"><strong id="dvaAccountNumber">Loading…</strong><button class="copy-account" type="button" onclick="copyDVA()" aria-label="Copy virtual account number">Copy</button></div></div>
             </div>
-            <button class="btn copy-account" type="button" onclick="copyDVA()">Copy Account Number</button>
           </div>
 
           <div class="sparkle-section-heading" id="quickServicesSection">
