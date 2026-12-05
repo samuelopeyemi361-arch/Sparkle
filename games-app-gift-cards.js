@@ -253,6 +253,7 @@
     catalogueScanInFlight[mode] = (async function () {
       var games = catalogueCache.games || [];
       var cursor = Math.max(0, Number(catalogueScanCursor[mode]) || 0);
+      if (cursor >= games.length) cursor = 0;
       var checked = 0;
 
       while (cursor < games.length && checked < count) {
@@ -386,7 +387,10 @@
     if (!parts.list) return;
     var query = parts.search ? parts.search.value.trim().toLowerCase() : "";
     var allGames = catalogueCache ? catalogueCache.games : [];
-    var pendingCount = allGames.filter(function (game) { return !game || game.catalogueLoaded !== true; }).length;
+    var pendingCount = allGames.filter(function (game) {
+      return (!game || game.catalogueLoaded !== true) &&
+        (!game || !game.catalogueAttemptAt || Date.now() - game.catalogueAttemptAt >= 60000);
+    }).length;
 
     var cards = allGames.map(function (game) {
       return { game: game, lines: categoryLines(game, mode) };
