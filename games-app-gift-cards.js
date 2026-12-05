@@ -8,7 +8,6 @@
   var productDetailsCache = Object.create(null);
   var productDetailsPromises = Object.create(null);
   var selectedDetails = { gamesTopup: null, giftCards: null };
-  var catalogueClassificationPromise = null;
   var catalogueScanCursor = { gamesTopup: 0, giftCards: 0 };
   var catalogueScanInFlight = { gamesTopup: null, giftCards: null };
   var catalogueAutoScanPromise = null;
@@ -461,7 +460,7 @@
         parts.list.innerHTML = '<div class="sag-empty">' +
           (catalogueCache && catalogueCache.rateLimited
             ? "GSubz temporarily limited product checks. Refresh after the supplier limit clears."
-            : "Checking a small batch of GSubz brands at a time. You do not have to wait for the full catalogue.") +
+            : "Checking GSubz products. Confirmed brands will appear here automatically.") +
           '</div>';
       } else {
         parts.list.innerHTML = '<div class="sag-empty">No ' +
