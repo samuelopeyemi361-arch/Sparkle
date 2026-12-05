@@ -1663,25 +1663,21 @@ body.dark-mode #profilePage .profile-logout-row{background:#2b1727;border-color:
 #dashboard .wallet-card .fund-wallet-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,#267cff,#075df1);color:#fff;border:0;border-radius:999px;min-height:47px;padding:12px 18px;font-size:14px;font-weight:850;white-space:nowrap;box-shadow:0 8px 18px rgba(23,104,245,.2);position:relative;z-index:1;transition:transform .16s ease,box-shadow .16s ease}
 #dashboard .wallet-card .fund-wallet-btn:hover{transform:translateY(-1px);box-shadow:0 11px 24px rgba(23,104,245,.27)}
 #dashboard .wallet-fee-note{display:block;margin:0;max-width:185px;text-align:right;font-size:10px;line-height:1.3;color:#657ca4;font-weight:550;position:relative;z-index:1}
-#dashboard #homeFundingDetails{display:block!important;box-sizing:border-box;padding:10px 12px!important;margin:0 0 12px!important;border-radius:15px!important;box-shadow:0 3px 10px rgba(21,61,125,.045)!important}
-#dashboard #homeFundingDetails .dva-head{display:flex!important;flex-direction:row!important;align-items:center!important;justify-content:space-between!important;gap:8px}
-#dashboard #homeFundingDetails .dva-title{font-size:14px;line-height:1.2;margin:0;font-weight:850}
-#dashboard #homeFundingDetails .dva-head .eyebrow{flex:0 0 auto;font-size:8px;line-height:1.2;margin:0;padding:4px 7px;border-radius:99px}
-#dashboard #homeFundingDetails .dva-grid{display:block;margin-top:7px}
-#dashboard #homeFundingDetails .dva-meta-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 13px;margin:0 0 7px}
-#dashboard #homeFundingDetails .dva-meta-item{display:inline-flex;align-items:baseline;gap:4px;min-width:0;flex-wrap:nowrap}
-#dashboard #homeFundingDetails .dva-meta-item span{color:#7285a5;font-size:8px;font-weight:750;letter-spacing:.3px;white-space:nowrap}
-#dashboard #homeFundingDetails .dva-meta-item strong{color:#30466e;font-size:10px;line-height:1.25;font-weight:800;overflow-wrap:anywhere}
-#dashboard #homeFundingDetails .dva-number-item{display:block;min-width:0;background:#f5f8ff;border:1px solid #dce7fa;border-radius:10px;padding:7px 9px}
-#dashboard #homeFundingDetails .dva-number-copy{width:100%;min-width:0}
-#dashboard #homeFundingDetails .dva-number-item label{display:block;color:#7285a5;font-size:8px;line-height:1.1;letter-spacing:.5px;margin:0 0 3px}
-#dashboard #homeFundingDetails .dva-number-row{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
-#dashboard #homeFundingDetails .dva-number-row strong{flex:0 1 auto;min-width:0;color:#123b83;font-size:17px;font-weight:850;letter-spacing:.5px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap;overflow-wrap:normal}
-#dashboard #homeFundingDetails .copy-account{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:auto!important;min-width:0;max-width:none;min-height:28px;margin:0!important;padding:0 10px;border:0;border-radius:8px;background:#1557c0;color:#fff;font-size:10px;font-weight:800;line-height:1;white-space:nowrap;box-shadow:none}
+#dashboard #homeFundingDetails{display:block!important}
+#dashboard #homeFundingDetails .dva-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+#dashboard #homeFundingDetails .dva-number-item{grid-column:1/-1;background:linear-gradient(110deg,#eef5ff 0%,#f8fbff 100%);border:1px solid #cdddf9;padding:14px 15px}
+#dashboard #homeFundingDetails .dva-number-item label{color:#52709f;font-size:9px;letter-spacing:1px}
+#dashboard #homeFundingDetails .dva-number-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#dashboard #homeFundingDetails .dva-number-row strong{color:#123b83;font-size:clamp(19px,2.8vw,25px);font-weight:950;letter-spacing:1px;line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+#dashboard #homeFundingDetails .copy-account{flex:0 0 auto;min-height:38px;margin:0;padding:9px 13px;border:0;border-radius:10px;background:#1557c0;color:#fff;font-size:11px;font-weight:850;box-shadow:0 4px 10px rgba(21,87,192,.16)}
+@media(max-width:600px){
+ #dashboard #homeFundingDetails .dva-grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ #dashboard #homeFundingDetails .dva-number-row strong{font-size:clamp(18px,5vw,23px)}
+ #dashboard #homeFundingDetails .copy-account{padding:8px 11px}
+}
 @media(max-width:360px){
- #dashboard #homeFundingDetails .dva-meta-row{gap:4px 9px}
- #dashboard #homeFundingDetails .dva-number-row strong{font-size:15px}
- #dashboard #homeFundingDetails .copy-account{padding:0 9px}
+ #dashboard #homeFundingDetails .dva-number-row{align-items:flex-start;flex-direction:column;gap:9px}
+ #dashboard #homeFundingDetails .copy-account{width:100%}
 }
 /* Five rotating promotional slides */
 #dashboard .sparkle-promo-carousel{margin:15px 0 24px;position:relative;width:100%}
@@ -3458,23 +3454,16 @@ function toggleWalletBalanceVisibility(){
                The account details remain available in the Fund Wallet modal. -->
           <div class="dva-card" id="homeFundingDetails">
             <div class="dva-head">
-              <h3 class="dva-title">Virtual Account</h3>
+              <div>
+                <h3 class="dva-title">Virtual Account</h3>
+                <p class="dva-sub">Receive bank transfers directly into your Sparkle wallet.</p>
+              </div>
               <span class="eyebrow" id="dvaStatus">Loading…</span>
             </div>
             <div class="dva-grid">
-              <div class="dva-meta-row">
-                <div class="dva-meta-item"><span>BANK</span><strong id="dvaBankName">Loading…</strong></div>
-                <div class="dva-meta-item"><span>ACCOUNT NAME</span><strong id="dvaAccountName">Loading…</strong></div>
-              </div>
-              <div class="dva-item dva-number-item">
-                <div class="dva-number-copy">
-                  <label>ACCOUNT NUMBER</label>
-                  <div class="dva-number-row">
-                    <strong id="dvaAccountNumber">Loading…</strong>
-                    <button class="copy-account" type="button" onclick="copyDVA()" aria-label="Copy virtual account number">Copy</button>
-                  </div>
-                </div>
-              </div>
+              <div class="dva-item"><label>ACCOUNT NAME</label><strong id="dvaAccountName">Loading…</strong></div>
+              <div class="dva-item"><label>BANK</label><strong id="dvaBankName">Loading…</strong></div>
+              <div class="dva-item dva-number-item"><label>ACCOUNT NUMBER</label><div class="dva-number-row"><strong id="dvaAccountNumber">Loading…</strong><button class="copy-account" type="button" onclick="copyDVA()" aria-label="Copy virtual account number">Copy</button></div></div>
             </div>
           </div>
 
@@ -5750,12 +5739,50 @@ if(sparkleWelcomeUserId&&window.__sparkleLoginWelcomeShownUserId!==sparkleWelcom
 showDashPage("home",document.querySelector('.sidebar-nav .nav-item'));
 
 
-// Render the header immediately from the restored auth session. The single profile
-// lookup below will replace this fallback with the customer's saved profile name.
-const name = String(user?.user_metadata?.first_name || user?.user_metadata?.full_name || user?.email?.split("@")?.[0] || "User").trim();
-document.getElementById("userName").textContent = name;
-document.getElementById("userEmail").textContent = user.email || "";
-document.getElementById("avatar").textContent = name.charAt(0).toUpperCase();
+let profile=null;
+try {
+  const profileResult=await supabaseClient.from("profiles")
+    .select("first_name,last_name,full_name,username,phone,email,referral_code,role")
+    .eq("id",user.id).maybeSingle();
+  profile=profileResult.data||null;
+  if(typeof sparkleAdminSetVisible === "function") sparkleAdminSetVisible(profile?.role === "admin");
+  if(profileResult.error) console.warn("Dashboard profile lookup:",profileResult.error.message);
+} catch(profileLoadError) { console.warn("Dashboard profile request failed:",profileLoadError); }
+
+
+let name;
+
+
+if(profile?.first_name){
+
+name =
+profile.first_name +
+(profile.last_name
+? " " + profile.last_name
+: "");
+
+}else{
+
+name =
+profile?.full_name ||
+user.user_metadata?.full_name ||
+user.email?.split("@")[0] ||
+"User";
+
+}
+
+
+document.getElementById("userName")
+.textContent = name;
+
+
+document.getElementById("userEmail")
+.textContent = user.email || "";
+
+
+document.getElementById("avatar")
+.textContent =
+name.charAt(0).toUpperCase();
 
 
 // Load independent dashboard sections in parallel. A failure in one request
@@ -5795,7 +5822,7 @@ const {data,error} =
 await supabaseClient
 .from("profiles")
 .select(
-"first_name,last_name,full_name,username,phone,email,referral_code,role"
+"first_name,last_name,full_name,username,phone,email,referral_code"
 )
 .eq("id",userId)
 .single();
@@ -5807,14 +5834,11 @@ console.error(
 "Profile error:",
 error
 );
-if(typeof sparkleAdminSetVisible === "function") sparkleAdminSetVisible(false);
 
 return;
 
 }
 
-
-if(typeof sparkleAdminSetVisible === "function") sparkleAdminSetVisible(data?.role === "admin");
 
 const firstName =
 data?.first_name || "";
@@ -5828,14 +5852,6 @@ const fullName =
 data?.full_name ||
 (firstName + " " + lastName).trim() ||
 "User";
-
-const headerName = firstName
-  ? firstName + (lastName ? " " + lastName : "")
-  : (data?.full_name || window.currentSparkleUser?.user_metadata?.full_name || window.currentSparkleUser?.email?.split("@")?.[0] || "User");
-const headerNameEl = document.getElementById("userName");
-if(headerNameEl) headerNameEl.textContent = headerName;
-const headerAvatarEl = document.getElementById("avatar");
-if(headerAvatarEl) headerAvatarEl.textContent = headerName.charAt(0).toUpperCase();
 
 
 document.getElementById("profileFirstName")
@@ -5889,11 +5905,8 @@ if(completionBar) completionBar.style.width = completion + "%";
 if(completionCaption) completionCaption.textContent = completion === 100 ? "Your details look complete" : "Add missing details to complete your profile";
 
 try {
-  let authUser = String(window.currentSparkleUser?.id || "") === String(userId) ? window.currentSparkleUser : null;
-  if(!authUser){
-    const {data:authData} = await supabaseClient.auth.getUser();
-    authUser = authData?.user;
-  }
+  const {data:authData} = await supabaseClient.auth.getUser();
+  const authUser = authData?.user;
   const verified = !!(authUser?.email_confirmed_at || authUser?.confirmed_at);
   const verification = document.getElementById("profileVerificationStatus");
   if(verification){
@@ -6344,11 +6357,6 @@ function openServicePage(service){
   window.scrollTo({top:0,behavior:"smooth"});
   if(bulkRows[service] && !bulkRows[service].length && document.getElementById(service+'Bulk')) addBulkRow(service);
   if(service==="education") loadEducationPlans();
-  // Fetch Cable TV plans only when the customer opens that service, not during dashboard startup.
-  if(service==="cable"){
-    const cableBox=document.getElementById("cablePlans");
-    if(cableBox && !cableBox.dataset.sparkleLoading && !Array.isArray(cableBox._plans)) void loadCablePlans();
-  }
 }
 
 let numberCountriesCache = [];
@@ -8421,8 +8429,7 @@ async function loadCablePlans(){
   const provider=document.getElementById("cableProvider")?.value||"DSTV";
   const service={DSTV:"dstv",GOtv:"gotv",Startimes:"startimes"}[provider];
   const box=document.getElementById("cablePlans");
-  if(!box || box.dataset.sparkleLoading==="true")return;
-  box.dataset.sparkleLoading="true";
+  if(!box)return;
   box.innerHTML='<div class="data-loading">Loading '+escapeHtml(provider)+' plans…</div>';
   try{
     const result=await gsubzRequest("/api/plans/?service="+encodeURIComponent(service),"GET");
@@ -8452,8 +8459,6 @@ async function loadCablePlans(){
     });
   }catch(e){
     box.innerHTML='<div class="gsubz-error">'+escapeHtml(e.message||"Unable to load cable plans.")+'</div>';
-  }finally{
-    box.dataset.sparkleLoading="false";
   }
 }
 function selectCablePlan(index,value,price,name){
@@ -10743,9 +10748,12 @@ supabaseClient.auth.onAuthStateChange((event, session)=>{
 loadUser();
 
 
-/* Prepare local network badge UI; supplier-backed Cable TV plans load only when Cable TV is opened. */
+/* Initialize live Gsubz plan screens */
 document.addEventListener("DOMContentLoaded",()=>{
-  updateNetworkBadge("data");
+  setTimeout(()=>{
+    loadCablePlans();
+    updateNetworkBadge("data");
+  },300);
 });
 </script>
 
@@ -11190,8 +11198,8 @@ chat.querySelectorAll("[data-sparkle-prompt]").forEach(button=>button.addEventLi
       const index=shown.findIndex(p=>String(p._value)===String(data.planValue||""));
       if(index>=0){const p=shown[index];if(typeof window.selectDataPlan==="function")window.selectDataPlan(index,p._value,p._price,p._name,p._duration);}
     }else if(page==="cablePage"&&extra.cable){
+      if(typeof window.loadCablePlans==="function")await window.loadCablePlans();
       const box=document.getElementById("cablePlans");
-      if(typeof window.loadCablePlans==="function" && box?.dataset.sparkleLoading!=="true" && !Array.isArray(box?._plans)) await window.loadCablePlans();
       await waitUntil(()=>!!(box&&Array.isArray(box._plans)&&box.querySelector(".data-plan-card, .gsubz-error")),55,100);
       const plans=Array.isArray(box?._plans)?box._plans:[];
       const index=plans.findIndex(p=>String(p._value)===String(extra.cable.planValue||""));
