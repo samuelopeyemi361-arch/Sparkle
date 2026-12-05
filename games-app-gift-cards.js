@@ -2,7 +2,7 @@
   "use strict";
 
   // Read-only GSubz catalogue integration. No supplier purchase endpoint is called here.
-  var CACHE_TTL_MS = 300000;
+  var CACHE_TTL_MS = 1800000;
   var catalogueCache = null;
   var cataloguePromise = null;
   var productDetailsCache = Object.create(null);
@@ -11,7 +11,7 @@
   var catalogueClassificationPromise = null;
   var catalogueScanCursor = { gamesTopup: 0, giftCards: 0 };
   var catalogueScanInFlight = { gamesTopup: null, giftCards: null };
-  var CATALOGUE_BATCH_SIZE = 3;
+  var CATALOGUE_BATCH_SIZE = 1;
 
   var STORAGE_PREFIX = "thesparkle:gsubz-games:v4:";
 
@@ -543,11 +543,18 @@
         catalogueScanCursor[mode] = 0;
       }
       await loadCatalogue(!!force, mode);
-      renderBrandCards(mode);
-      await loadNextBrandBatch(mode, CATALOGUE_BATCH_SIZE);
+      // Show the page as soon as the lightweight brand-list request completes.
+      // Product classification continues in the background so the screen is not
+      // held hostage by several serial GSubz requests.
       renderBrandCards(mode);
       parts.list.dataset.loaded = "true";
       classifyCatalogueProducts(mode);
+      loadNextBrandBatch(mode, CATALOGUE_BATCH_SIZE).then(function () {
+        renderBrandCards(mode);
+        classifyCatalogueProducts(mode);
+      }).catch(function (error) {
+        setStatus(mode, error && error.message ? error.message : "Some supplier brands could not be checked yet.", "error");
+      });
     } catch (error) {
       parts.list.innerHTML = '<div class="sag-empty sag-error">Could not load the GSubz catalogue. Please refresh and try again.</div>';
       setStatus(mode, error && error.message ? error.message : "GSubz catalogue is temporarily unavailable.", "error");
