@@ -5750,50 +5750,12 @@ if(sparkleWelcomeUserId&&window.__sparkleLoginWelcomeShownUserId!==sparkleWelcom
 showDashPage("home",document.querySelector('.sidebar-nav .nav-item'));
 
 
-let profile=null;
-try {
-  const profileResult=await supabaseClient.from("profiles")
-    .select("first_name,last_name,full_name,username,phone,email,referral_code,role")
-    .eq("id",user.id).maybeSingle();
-  profile=profileResult.data||null;
-  if(typeof sparkleAdminSetVisible === "function") sparkleAdminSetVisible(profile?.role === "admin");
-  if(profileResult.error) console.warn("Dashboard profile lookup:",profileResult.error.message);
-} catch(profileLoadError) { console.warn("Dashboard profile request failed:",profileLoadError); }
-
-
-let name;
-
-
-if(profile?.first_name){
-
-name =
-profile.first_name +
-(profile.last_name
-? " " + profile.last_name
-: "");
-
-}else{
-
-name =
-profile?.full_name ||
-user.user_metadata?.full_name ||
-user.email?.split("@")[0] ||
-"User";
-
-}
-
-
-document.getElementById("userName")
-.textContent = name;
-
-
-document.getElementById("userEmail")
-.textContent = user.email || "";
-
-
-document.getElementById("avatar")
-.textContent =
-name.charAt(0).toUpperCase();
+// Render the header immediately from the restored auth session. The single profile
+// lookup below will replace this fallback with the customer's saved profile name.
+const name = String(user?.user_metadata?.first_name || user?.user_metadata?.full_name || user?.email?.split("@")?.[0] || "User").trim();
+document.getElementById("userName").textContent = name;
+document.getElementById("userEmail").textContent = user.email || "";
+document.getElementById("avatar").textContent = name.charAt(0).toUpperCase();
 
 
 // Load independent dashboard sections in parallel. A failure in one request
@@ -5833,7 +5795,7 @@ const {data,error} =
 await supabaseClient
 .from("profiles")
 .select(
-"first_name,last_name,full_name,username,phone,email,referral_code"
+"first_name,last_name,full_name,username,phone,email,referral_code,role"
 )
 .eq("id",userId)
 .single();
@@ -5845,11 +5807,14 @@ console.error(
 "Profile error:",
 error
 );
+if(typeof sparkleAdminSetVisible === "function") sparkleAdminSetVisible(false);
 
 return;
 
 }
 
+
+if(typeof sparkleAdminSetVisible === "function") sparkleAdminSetVisible(data?.role === "admin");
 
 const firstName =
 data?.first_name || "";
@@ -5863,6 +5828,14 @@ const fullName =
 data?.full_name ||
 (firstName + " " + lastName).trim() ||
 "User";
+
+const headerName = firstName
+  ? firstName + (lastName ? " " + lastName : "")
+  : (data?.full_name || window.currentSparkleUser?.user_metadata?.full_name || window.currentSparkleUser?.email?.split("@")?.[0] || "User");
+const headerNameEl = document.getElementById("userName");
+if(headerNameEl) headerNameEl.textContent = headerName;
+const headerAvatarEl = document.getElementById("avatar");
+if(headerAvatarEl) headerAvatarEl.textContent = headerName.charAt(0).toUpperCase();
 
 
 document.getElementById("profileFirstName")
@@ -5916,8 +5889,11 @@ if(completionBar) completionBar.style.width = completion + "%";
 if(completionCaption) completionCaption.textContent = completion === 100 ? "Your details look complete" : "Add missing details to complete your profile";
 
 try {
-  const {data:authData} = await supabaseClient.auth.getUser();
-  const authUser = authData?.user;
+  let authUser = String(window.currentSparkleUser?.id || "") === String(userId) ? window.currentSparkleUser : null;
+  if(!authUser){
+    const {data:authData} = await supabaseClient.auth.getUser();
+    authUser = authData?.user;
+  }
   const verified = !!(authUser?.email_confirmed_at || authUser?.confirmed_at);
   const verification = document.getElementById("profileVerificationStatus");
   if(verification){
