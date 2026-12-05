@@ -269,7 +269,7 @@
 
   // Determine each brand's real product type using GSubz requirements.
   // A small worker pool progressively fills the separate category lists.
-  function classifyCatalogueProducts() {
+  function classifyCatalogueProducts(mode) {
     if (!catalogueCache) return Promise.resolve();
     if (catalogueClassificationPromise) return catalogueClassificationPromise;
 
