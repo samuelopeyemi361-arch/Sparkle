@@ -11,9 +11,9 @@
   var catalogueScanCursor = { gamesTopup: 0, giftCards: 0 };
   var catalogueScanInFlight = { gamesTopup: null, giftCards: null };
   var catalogueAutoScanPromise = null;
-  var CATALOGUE_BATCH_SIZE = 8;
+  var CATALOGUE_BATCH_SIZE = 9;
 
-  var STORAGE_PREFIX = "thesparkle:gsubz-games:v4:";
+  var STORAGE_PREFIX = "thesparkle:gsubz-games:v5:";
 
   function readPersistentCache(key) {
     try {
@@ -254,49 +254,48 @@
     if (!catalogueCache || catalogueCache.rateLimited) return;
     if (catalogueScanInFlight[mode]) return catalogueScanInFlight[mode];
 
-    var count = Math.max(1, Math.min(10, Number(batchSize) || CATALOGUE_BATCH_SIZE));
+    var count = Math.max(1, Math.min(12, Number(batchSize) || CATALOGUE_BATCH_SIZE));
     catalogueScanInFlight[mode] = (async function () {
       var games = catalogueCache.games || [];
       var cursor = Math.max(0, Number(catalogueScanCursor[mode]) || 0);
       if (cursor >= games.length) cursor = 0;
-      var checked = 0;
+      var batch = [];
 
-      while (cursor < games.length && checked < count) {
+      // Check small groups concurrently instead of holding the catalogue open
+      // while every brand is requested one after another.
+      while (cursor < games.length && batch.length < count) {
         var game = games[cursor];
-        if (!game || game.catalogueLoaded === true) {
-          cursor += 1;
-          catalogueScanCursor[mode] = cursor;
-          continue;
-        }
+        cursor += 1;
+        if (!game || game.catalogueLoaded === true) continue;
+        if (game.catalogueAttemptAt && Date.now() - game.catalogueAttemptAt < 60000) continue;
+        batch.push(game);
+      }
+      catalogueScanCursor[mode] = cursor;
 
-        // Skip a temporarily failed brand during this session. Refresh can retry it.
-        if (game.catalogueAttemptAt && Date.now() - game.catalogueAttemptAt < 60000) {
-          cursor += 1;
-          catalogueScanCursor[mode] = cursor;
-          continue;
-        }
-
-        try {
-          await ensureGameDetails(game, game.gameID);
-          checked += 1;
-          cursor += 1;
-          catalogueScanCursor[mode] = cursor;
-        } catch (error) {
-          game.catalogueError = error && error.message ? error.message : "Supplier product check failed.";
-          game.catalogueAttemptAt = Date.now();
-          checked += 1;
-          if (error && (error.status === 429 || /rate.?limit|429/i.test(game.catalogueError))) {
-            catalogueCache.rateLimited = true;
-            break;
+      var nextIndex = 0;
+      var stopScheduling = false;
+      async function worker() {
+        while (!stopScheduling) {
+          var index = nextIndex++;
+          if (index >= batch.length) return;
+          var game = batch[index];
+          try {
+            await ensureGameDetails(game, game.gameID);
+          } catch (error) {
+            game.catalogueError = error && error.message ? error.message : "Supplier product check failed.";
+            game.catalogueAttemptAt = Date.now();
+            if (error && (error.status === 429 || /rate.?limit|429/i.test(game.catalogueError))) {
+              catalogueCache.rateLimited = true;
+              stopScheduling = true;
+            }
           }
-          cursor += 1;
-          catalogueScanCursor[mode] = cursor;
+          renderBrandCards("giftCards");
+          renderBrandCards("gamesTopup");
         }
-
-        renderBrandCards(mode);
       }
 
-      catalogueScanCursor[mode] = cursor;
+      await Promise.all([worker(), worker(), worker()]);
+
       if (catalogueCache) {
         catalogueCache.partial = catalogueCache.games.some(function (item) {
           return !item || item.catalogueLoaded !== true;
@@ -313,7 +312,6 @@
       catalogueScanInFlight[mode] = null;
     }
   }
-
   function ensureGameDetails(game, gameId) {
     var cacheKey = String(gameId);
     var saved = productDetailsCache[cacheKey] || readPersistentCache("products:" + cacheKey);
@@ -438,8 +436,6 @@
     }).filter(function (item) {
       var matchesSearch = !query || brandTitle(item.game, mode).toLowerCase().includes(query) ||
         String(item.game.name || "").toLowerCase().includes(query);
-      // Never show an unverified brand in either category. This prevents game
-      // brands being guessed into Gift Cards by their names.
       return matchesSearch && item.lines.length > 0;
     });
 
@@ -477,18 +473,23 @@
         return String(line.region || line.name || "Other region");
       })));
       var lowest = getLowestPrice(lines);
-      var image = /^https:\/\/\//i.test(String(game.image || "")) ? game.image : "";
+      var supplierFromPrice = sparklePrice(game.fromPrice);
+      var displayPrice = lowest == null ? supplierFromPrice : lowest;
+      var image = /^https:\/\//i.test(String(game.image || "")) ? game.image : "";
+      var productCount = item.game.catalogueLoaded === true
+        ? lines.reduce(function (n, line) { return n + (Array.isArray(line.products) ? line.products.length : 0); }, 0)
+        : Number(game.products) || 0;
+      var regionCount = item.game.catalogueLoaded === true ? regions.length : (Number(game.lines) || 0);
       return '<article class="sag-brand-card">' +
         '<div class="sag-brand-mark">' +
-        (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<span>' + escapeHtml(String(game.name || "?").slice(0, 1)) + '</span>') +
+        (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="' + escapeHtml(game.name || "Brand") + '" loading="lazy" decoding="async">' : '<span>' + escapeHtml(mode === "giftCards" ? "🎁" : "🎮") + '</span>') +
         '</div><div class="sag-brand-copy"><h3>' + escapeHtml(brandTitle(game, mode)) + '</h3>' +
-        '<p>' + (item.game.catalogueLoaded === true
-          ? regions.length + (regions.length === 1 ? ' region' : ' regions') + ' · ' + lines.reduce(function (n, line) { return n + (Array.isArray(line.products) ? line.products.length : 0); }, 0) + ' options'
-          : 'Supplier-listed brand · options checking on selection') + '</p>' +
-        '<strong>' + (lowest == null
-          ? (item.game.catalogueLoaded === true ? 'No confirmed stock' : 'Check availability')
-          : 'From ' + formatNaira(lowest)) + '</strong>' +
-        '<button type="button" class="sag-open-button" data-sag-open="' + escapeHtml(mode) + '" data-game-id="' + escapeHtml(game.gameID) + '">View options</button></div></article>';
+        '<p>' + (productCount ? productCount + (productCount === 1 ? ' product' : ' products') : 'Supplier catalogue') +
+        (regionCount ? ' · ' + regionCount + (regionCount === 1 ? ' region' : ' regions') : '') + '</p>' +
+        '<strong>' + (displayPrice == null
+          ? (item.game.catalogueLoaded === true ? 'Price unavailable' : 'Checking price')
+          : 'From ' + formatNaira(displayPrice)) + '</strong>' +
+        '<button type="button" class="sag-open-button" data-sag-open="' + escapeHtml(mode) + '" data-game-id="' + escapeHtml(game.gameID) + '">View products</button></div></article>';
     }).join("") + '</div>' + progressNote;
 
     if (pendingCount > 0) {
@@ -508,6 +509,7 @@
     var products = Array.isArray(line.products) ? line.products : [];
     var requirements = Array.isArray(line.requirements) ? line.requirements : [];
     var region = line.region || line.name || "Other region";
+    var image = /^https:\/\//i.test(String(game && game.image || "")) ? game.image : "";
     return '<section class="sag-line-card">' +
       '<div class="sag-line-heading"><div><span class="sag-kicker">' + (mode === "giftCards" ? 'COUNTRY / REGION' : 'TOP-UP REGION') + '</span><h3>' + escapeHtml(region) + '</h3>' +
       '<p>' + escapeHtml(line.name || game.name || "") + '</p></div><span class="sag-region-pill">' + escapeHtml(region) + '</span></div>' +
@@ -517,12 +519,17 @@
         var sell = sparklePrice(product.price);
         var kindLabel = mode === "giftCards" ? "Gift card" : (String(product.kind || "").toLowerCase() === "amount" ? "Top-up" : "Game pack");
         return '<article class="sag-product-card ' + stock.css + '">' +
+          '<div class="sag-product-art">' +
+          (image
+            ? '<img class="sag-product-image" src="' + escapeHtml(image) + '" alt="' + escapeHtml(game.name || "Product") + '" loading="lazy" decoding="async">'
+            : '<span class="sag-product-fallback">' + (mode === "giftCards" ? '🎁' : '🎮') + '</span>') +
+          '</div><div class="sag-product-body">' +
           '<div class="sag-product-top"><span class="sag-stock ' + stock.css + '">' + stock.label + '</span><span class="sag-product-kind">' + kindLabel + '</span></div>' +
           '<h4>' + escapeHtml(product.name || product.productID || "Product") + '</h4>' +
           '<div class="sag-product-price">' + (sell == null ? 'Price unavailable' : formatNaira(sell)) + '</div>' +
           '<div class="sag-product-meta">GSubz listed price</div>' +
           '<button type="button" class="sag-disabled-buy" disabled>' + (product.inStock === true ? 'Checkout coming soon' : stock.label) + '</button>' +
-          '</article>';
+          '</div></article>';
       }).join("") + '</div></section>';
   }
 
@@ -686,16 +693,16 @@
         "#dashboard .sag-refresh,#dashboard .sag-back-button{border:1px solid #e1e6ee;border-radius:10px;background:#fff;color:#1558c8;padding:10px 12px;font-weight:850;font-size:11px;cursor:pointer;white-space:nowrap}",
         "#dashboard .sag-status{font-size:11px;color:#667085;min-height:18px;margin:6px 0 10px;line-height:1.5}",
         "#dashboard .sag-status.is-success{color:#087443}#dashboard .sag-status.is-error{color:#b42318}#dashboard .sag-status.is-info{color:#536987}",
-        "#dashboard .sag-brand-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}",
-        "#dashboard .sag-brand-card{display:flex;align-items:center;gap:10px;border:1px solid #e3e8ef;border-radius:13px;background:#fff;padding:10px;min-width:0;box-shadow:0 2px 8px rgba(15,23,42,.025)}",
-        "#dashboard .sag-brand-mark{width:48px;height:48px;flex:0 0 48px;border-radius:11px;background:#f7f9fc;display:grid;place-items:center;overflow:hidden}",
-        "#dashboard .sag-brand-image{width:100%;height:100%;object-fit:contain;background:#fff}",
-        "#dashboard .sag-brand-mark>span{font-size:17px;font-weight:900;color:#1558c8}",
-        "#dashboard .sag-brand-copy{min-width:0;flex:1}",
-        "#dashboard .sag-brand-copy h3{font-size:12px;margin:0;color:#172b4d;line-height:1.35;overflow-wrap:anywhere}",
-        "#dashboard .sag-brand-copy p{font-size:9px;color:#77849a;margin:3px 0 5px}",
-        "#dashboard .sag-brand-copy strong{font-size:11px;color:#1558c8;display:block;margin-bottom:6px}",
-        "#dashboard .sag-open-button{border:0;border-radius:8px;background:#125fe8;color:#fff;font-size:10px;font-weight:850;padding:8px 10px;cursor:pointer}",
+        "#dashboard .sag-brand-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}",
+        "#dashboard .sag-brand-card{display:flex;flex-direction:column;align-items:stretch;gap:0;border:1px solid #e3e8ef;border-radius:13px;background:#fff;padding:0;min-width:0;overflow:hidden;box-shadow:0 2px 8px rgba(15,23,42,.035)}",
+        "#dashboard .sag-brand-mark{width:100%;height:112px;flex:0 0 112px;border-radius:0;background:#f7f9fc;display:grid;place-items:center;overflow:hidden}",
+        "#dashboard .sag-brand-image{width:100%;height:100%;object-fit:contain;background:#fff;padding:12px;box-sizing:border-box}",
+        "#dashboard .sag-brand-mark>span{font-size:35px;font-weight:900;color:#1558c8}",
+        "#dashboard .sag-brand-copy{min-width:0;display:flex;flex:1;flex-direction:column;padding:10px}",
+        "#dashboard .sag-brand-copy h3{font-size:12px;margin:0;color:#172b4d;line-height:1.35;overflow-wrap:anywhere;min-height:30px}",
+        "#dashboard .sag-brand-copy p{font-size:9px;color:#77849a;margin:4px 0 7px}",
+        "#dashboard .sag-brand-copy strong{font-size:12px;color:#1558c8;display:block;margin:0 0 8px}",
+        "#dashboard .sag-open-button{width:100%;margin-top:auto;border:0;border-radius:8px;background:#125fe8;color:#fff;font-size:10px;font-weight:850;padding:9px 8px;cursor:pointer}",
         "#dashboard .sag-empty,#dashboard .sag-loading{padding:20px 14px;text-align:center;border:1px solid #e7eaf0;border-radius:13px;color:#667085;font-size:12px;background:#fff;display:flex;justify-content:center;align-items:center;gap:9px}",
         "#dashboard .sag-error{color:#b42318}",
         "#dashboard .sag-spinner{width:16px;height:16px;border:2px solid #dbe7f8;border-top-color:#1768ed;border-radius:50%;animation:sag-spin .8s linear infinite;display:inline-block}",
@@ -710,23 +717,27 @@
         "#dashboard .sag-line-heading p{font-size:9px;color:#8390a5;margin:0}",
         "#dashboard .sag-region-pill{background:#edf4ff;color:#2057ac;padding:6px 8px;border-radius:18px;font-size:9px;font-weight:850}",
         "#dashboard .sag-requirements{font-size:10px;color:#536783;background:#f6f9ff;padding:8px 9px;border-radius:9px;margin-bottom:9px}",
-        "#dashboard .sag-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}",
-        "#dashboard .sag-product-card{border:1px solid #e4eaf3;border-radius:11px;padding:9px;min-width:0;background:#fff}",
+        "#dashboard .sag-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}",
+        "#dashboard .sag-product-card{border:1px solid #e4eaf3;border-radius:12px;padding:0;min-width:0;background:#fff;overflow:hidden}",
         "#dashboard .sag-product-card.unavailable{background:#f7f8fa;border-color:#eceff3}",
         "#dashboard .sag-product-card.unknown{background:#fffbf1;border-color:#f4dfad}",
+        "#dashboard .sag-product-art{height:104px;background:#f7f9fc;display:grid;place-items:center;overflow:hidden}",
+        "#dashboard .sag-product-image{width:100%;height:100%;object-fit:contain;background:#fff;padding:11px;box-sizing:border-box}",
+        "#dashboard .sag-product-fallback{font-size:34px}",
+        "#dashboard .sag-product-body{padding:9px;min-width:0}",
         "#dashboard .sag-product-top{display:flex;justify-content:space-between;gap:5px;align-items:center}",
         "#dashboard .sag-stock{font-size:8px;font-weight:900;border-radius:18px;padding:4px 6px;background:#e7f8ef;color:#087443}",
         "#dashboard .sag-stock.unavailable{background:#eceff3;color:#667085}#dashboard .sag-stock.unknown{background:#fff0c2;color:#8a5700}",
         "#dashboard .sag-product-kind{font-size:8px;color:#8793a6;text-transform:capitalize}",
-        "#dashboard .sag-product-card h4{font-size:11px;line-height:1.35;color:#243755;margin:8px 0 5px;min-height:28px;overflow-wrap:anywhere}",
+        "#dashboard .sag-product-card h4{font-size:11px;line-height:1.35;color:#243755;margin:8px 0 5px;min-height:30px;overflow-wrap:anywhere}",
         "#dashboard .sag-product-price{font-size:14px;font-weight:950;color:#1558c8}",
         "#dashboard .sag-product-meta{font-size:8px;color:#8a96a8;margin:2px 0 7px}",
         "#dashboard .sag-disabled-buy{width:100%;border:1px solid #e1e7ef;background:#f2f4f7;color:#8490a0;border-radius:8px;padding:7px 5px;font-size:9px;font-weight:850;cursor:not-allowed}",
         "#dashboard .sag-catalogue-foot{font-size:10px;line-height:1.5;color:#7a8799;margin-top:11px;padding:9px 10px;background:#f7f9fc;border-radius:10px}",
-        "@media(max-width:430px){#dashboard .sag-brand-grid{grid-template-columns:1fr}#dashboard .sag-product-grid{grid-template-columns:1fr 1fr}#dashboard .sag-brand-mark{width:43px;height:43px;flex-basis:43px}#dashboard .sag-toolbar{gap:6px}#dashboard .sag-refresh{padding:9px;font-size:10px}}",
+        "@media(max-width:430px){#dashboard .sag-brand-grid,#dashboard .sag-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#dashboard .sag-brand-mark{height:94px;flex-basis:94px}#dashboard .sag-product-art{height:88px}#dashboard .sag-brand-copy{padding:8px}#dashboard .sag-toolbar{gap:6px}#dashboard .sag-refresh{padding:9px;font-size:10px}}",
         "body.dark-mode #dashboard .sag-brand-card,body.dark-mode #dashboard .sag-line-card,body.dark-mode #dashboard .sag-product-card{background:#10213a;border-color:#273b59}",
         "body.dark-mode #dashboard .sag-brand-copy h3,body.dark-mode #dashboard .sag-line-heading h3,body.dark-mode #dashboard .sag-details-head h2,body.dark-mode #dashboard .sag-product-card h4{color:#e5edfc}",
-        "body.dark-mode #dashboard .sag-brand-mark,body.dark-mode #dashboard .sag-brand-image,body.dark-mode #dashboard .sag-empty,body.dark-mode #dashboard .sag-loading,body.dark-mode #dashboard .sag-catalogue-foot{background:#0d1c30;color:#a8b7cc;border-color:#273b59}",
+        "body.dark-mode #dashboard .sag-brand-mark,body.dark-mode #dashboard .sag-brand-image,body.dark-mode #dashboard .sag-product-art,body.dark-mode #dashboard .sag-product-image,body.dark-mode #dashboard .sag-empty,body.dark-mode #dashboard .sag-loading,body.dark-mode #dashboard .sag-catalogue-foot{background:#0d1c30;color:#a8b7cc;border-color:#273b59}",
         "body.dark-mode #dashboard .sag-search{background:#0f2036;color:#e5edfc;border-color:#30445f}",
         "body.dark-mode #dashboard .sag-product-card.unavailable{background:#142238}body.dark-mode #dashboard .sag-product-card.unknown{background:#2a2618}"
       ].join("\n");
