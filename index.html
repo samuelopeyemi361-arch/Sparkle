@@ -3023,6 +3023,91 @@ body.dark-mode #dashboard .sparkle-bulk-total-panel,body.dark-mode #dashboard .s
 body.dark-mode #dashboard .sparkle-bulk-total strong{color:#9fc2ff}
 body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385b88;color:#b9d2ff}
 </style>
+<style id="sparkle-dashboard-compact-refresh">
+/* Dashboard-only visual refresh. Existing wallet, account, service and navigation handlers remain intact. */
+.dashnav-inner{position:relative;justify-content:center;min-height:42px}
+.dashnav-inner>.brand{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:20px;white-space:nowrap;gap:8px}
+.dashnav-inner>.brand .logo{width:34px;height:34px;border-radius:11px}
+.dash-actions{margin-left:auto;position:relative;z-index:1}
+.dashbody{padding:17px 0 28px}
+.wallet-card{padding:20px 22px;margin-bottom:14px;border-radius:20px;box-shadow:0 12px 28px rgba(11,92,255,.14)}
+.wallet-card-top{align-items:center}
+.wallet-card-label{font-size:11px;letter-spacing:1px}
+.wallet-card-icon{width:34px;height:34px;border-radius:11px}
+.wallet-balance-row{display:flex;align-items:center;gap:10px}
+.wallet-balance{font-size:clamp(29px,3.6vw,36px);margin:9px 0 0;line-height:1.1}
+.wallet-balance.is-hidden{filter:blur(8px);user-select:none}
+.wallet-balance-toggle{display:grid;place-items:center;width:32px;height:32px;margin-top:7px;padding:0;border:1px solid rgba(255,255,255,.22);border-radius:10px;background:rgba(255,255,255,.12);color:#fff}
+.wallet-balance-toggle svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.wallet-card-action{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:8px}
+.wallet-card .fund-wallet-btn{padding:11px 14px;border-radius:11px;font-size:12px}
+.wallet-history-btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;padding:9px 13px;border:1px solid rgba(255,255,255,.35);border-radius:11px;background:rgba(255,255,255,.12);color:#fff;font-size:12px;font-weight:850}
+.wallet-history-btn span{font-size:17px;line-height:1}
+.dva-card{margin:0 0 16px;padding:17px;border-radius:18px;box-shadow:0 5px 18px rgba(26,54,93,.055)}
+.dva-head{align-items:center}
+.dva-title{font-size:16px;font-weight:850;color:#142b50}
+.dva-sub{font-size:11px;line-height:1.45;margin-top:3px}
+#dvaStatus{flex:0 0 auto;padding:6px 10px;border-radius:999px;font-size:10px;font-weight:800}
+.dva-grid{grid-template-columns:1fr 1.25fr 1fr;gap:8px;margin-top:13px}
+.dva-item{min-width:0;padding:11px;border-radius:11px}
+.dva-item label{font-size:9px;letter-spacing:.45px}
+.dva-item strong{font-size:12px;line-height:1.35}
+.copy-account{min-height:38px;margin-top:10px;padding:9px 13px;border-radius:10px;font-size:11px;font-weight:850}
+#quickServicesSection{margin-top:18px}
+#quickServicesSection h2{font-size:17px;font-weight:900;letter-spacing:-.25px}
+.sparkle-home-service-grid{margin-top:9px!important}
+.sparkle-promo-carousel{margin-top:18px}
+.sparkle-transaction-section{margin-top:18px}
+@media(max-width:600px){
+  .dashnav{padding:9px 0}
+  .dashnav-inner{min-height:38px}
+  .dashnav-inner>.brand{font-size:16px;gap:6px}
+  .dashnav-inner>.brand .logo{width:29px;height:29px;border-radius:9px}
+  .dash-actions{gap:5px}
+  .dash-actions .icon-btn{width:34px;height:34px;border-radius:10px;font-size:15px}
+  .dashbody{padding:13px 0 22px}
+  .wallet-card{padding:17px 15px;margin-bottom:11px;border-radius:17px}
+  .wallet-card-top{gap:10px}
+  .wallet-card-label{gap:7px;font-size:9px;letter-spacing:.7px}
+  .wallet-card-icon{width:29px;height:29px;border-radius:9px}
+  .wallet-balance{font-size:29px;margin-top:8px}
+  .wallet-balance-toggle{width:28px;height:28px}
+  .wallet-card-action{gap:6px}
+  .wallet-card .fund-wallet-btn{padding:9px 10px;font-size:10px}
+  .wallet-history-btn{min-height:36px;padding:8px 9px;font-size:10px}
+  .dva-card{padding:14px;margin-bottom:13px;border-radius:15px}
+  .dva-title{font-size:14px}
+  .dva-sub{font-size:10px}
+  .dva-grid{grid-template-columns:1fr 1fr;gap:7px;margin-top:11px}
+  .dva-item{padding:9px}
+  .dva-item strong{font-size:11px}
+  .dva-item:last-child{grid-column:1/-1}
+  .copy-account{width:100%;margin-top:9px}
+  #quickServicesSection{margin-top:15px}
+  #quickServicesSection h2{font-size:16px}
+  .sparkle-promo-carousel{margin-top:15px}
+}
+@media(max-width:360px){
+  .dashnav-inner>.brand{font-size:14px}
+  .dashnav-inner>.brand .logo{width:26px;height:26px}
+  .dash-actions .icon-btn{width:31px;height:31px}
+  .wallet-card-top{align-items:flex-start}
+  .wallet-card-action{max-width:118px}
+  .wallet-card .fund-wallet-btn,.wallet-history-btn{width:100%;justify-content:center}
+  .wallet-balance{font-size:26px}
+}
+</style>
+<script id="sparkle-wallet-balance-visibility">
+function toggleWalletBalanceVisibility(){
+  const balance=document.getElementById("walletBalance");
+  const button=document.querySelector(".wallet-balance-toggle");
+  if(!balance||!button)return;
+  const hidden=balance.classList.toggle("is-hidden");
+  button.setAttribute("aria-pressed",hidden?"true":"false");
+  button.setAttribute("aria-label",hidden?"Show wallet balance":"Hide wallet balance");
+}
+</script>
+
 </head>
 
 <body>
@@ -3295,7 +3380,7 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
 
   <aside class="dash-sidebar">
     <div class="sidebar-brand">
-      <div class="brand"><span class="logo sparkle-logo-mark" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><path d="M32 2 40.7 23.3 62 32 40.7 40.7 32 62 23.3 40.7 2 32 23.3 23.3Z" fill="#1768f5"/><path d="M32 13 38.2 25.8 51 32 38.2 38.2 32 51 25.8 38.2 13 32 25.8 25.8Z" fill="#49a5ff" opacity=".9"/></svg></span> Sparkle</div>
+      <div class="brand"><span class="logo sparkle-logo-mark" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><path d="M32 2 40.7 23.3 62 32 40.7 40.7 32 62 23.3 40.7 2 32 23.3 23.3Z" fill="#1768f5"/><path d="M32 13 38.2 25.8 51 32 38.2 38.2 32 51 25.8 38.2 13 32 25.8 25.8Z" fill="#49a5ff" opacity=".9"/></svg></span> TheSparkle</div>
     </div>
 
     <nav class="sidebar-nav">
@@ -3314,7 +3399,7 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
     <header class="dashnav">
       <div class="wrap dashnav-inner">
         <div class="brand">
-          <span class="logo sparkle-logo-mark" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><path d="M32 2 40.7 23.3 62 32 40.7 40.7 32 62 23.3 40.7 2 32 23.3 23.3Z" fill="#1768f5"/><path d="M32 13 38.2 25.8 51 32 38.2 38.2 32 51 25.8 38.2 13 32 25.8 25.8Z" fill="#49a5ff" opacity=".9"/></svg></span> Sparkle
+          <span class="logo sparkle-logo-mark" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><path d="M32 2 40.7 23.3 62 32 40.7 40.7 32 62 23.3 40.7 2 32 23.3 23.3Z" fill="#1768f5"/><path d="M32 13 38.2 25.8 51 32 38.2 38.2 32 51 25.8 38.2 13 32 25.8 25.8Z" fill="#49a5ff" opacity=".9"/></svg></span> TheSparkle
         </div>
 
         <div class="dash-actions">
@@ -3337,18 +3422,15 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
 
         <!-- HOME: approved Sparkle blue-gradient dashboard presentation -->
         <section class="page active" id="home">
-          <h1 class="dashboard-title">Welcome back <span class="welcome-wave" aria-hidden="true">👋</span></h1>
-          <p class="dashboard-subtitle">Everything you need, in one place.</p>
-
           <div class="wallet-card">
             <div class="wallet-card-top">
               <div class="wallet-balance-block">
-                <div class="wallet-card-label"><span class="wallet-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 7.5h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12"/><path d="M16 12h5"/><circle cx="16.5" cy="12" r=".7" fill="currentColor" stroke="none"/></svg></span><span>Available Wallet Balance</span></div>
-                <div class="wallet-balance" id="walletBalance">₦0.00</div>
+                <div class="wallet-card-label"><span class="wallet-card-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 7.5h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12"/><path d="M16 12h5"/><circle cx="16.5" cy="12" r=".7" fill="currentColor" stroke="none"/></svg></span><span>MY WALLET</span></div>
+                <div class="wallet-balance-row"><div class="wallet-balance" id="walletBalance">₦0.00</div><button class="wallet-balance-toggle" type="button" onclick="toggleWalletBalanceVisibility()" aria-label="Hide wallet balance" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
               </div>
               <div class="wallet-card-action">
                 <button class="btn fund-wallet-btn" type="button" onclick="showFundWallet()"><span class="fund-button-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 7.5h15a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12"/><path d="M16 12h5"/><circle cx="16.5" cy="12" r=".7" fill="currentColor" stroke="none"/></svg></span> Fund Wallet</button>
-                
+                <button class="wallet-history-btn" type="button" onclick="showDashPage('transactionsPage')"><span aria-hidden="true">◷</span> History</button>
               </div>
             </div>
           </div>
@@ -3358,8 +3440,8 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
           <div class="dva-card" id="homeFundingDetails">
             <div class="dva-head">
               <div>
-                <h3 class="dva-title">Your Sparkle Funding Account</h3>
-                <p class="dva-sub">Fund your wallet by transferring to this dedicated account.</p>
+                <h3 class="dva-title">Virtual Account</h3>
+                <p class="dva-sub">Receive bank transfers directly into your Sparkle wallet.</p>
               </div>
               <span class="eyebrow" id="dvaStatus">Loading…</span>
             </div>
@@ -3369,6 +3451,22 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
               <div class="dva-item"><label>BANK</label><strong id="dvaBankName">Loading…</strong></div>
             </div>
             <button class="btn copy-account" type="button" onclick="copyDVA()">Copy Account Number</button>
+          </div>
+
+          <div class="sparkle-section-heading" id="quickServicesSection">
+            <h2>Quick Services</h2>
+          </div>
+          <div class="service-grid sparkle-home-service-grid" aria-label="Sparkle Quick Services">
+            <div class="service" role="button" tabindex="0" onclick="openServicePage('airtime')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('airtime')}"><span aria-hidden="true">📱</span><div>Buy Airtime</div></div>
+            <div class="service" role="button" tabindex="0" onclick="openServicePage('data')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('data')}"><span aria-hidden="true">📶</span><div>Buy Data</div></div>
+            <div class="service" role="button" tabindex="0" onclick="openServicePage('electricity')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('electricity')}"><span aria-hidden="true">💡</span><div>Electricity</div></div>
+            <div class="service" role="button" tabindex="0" onclick="openServicePage('cable')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('cable')}"><span aria-hidden="true">📺</span><div>Cable TV</div></div>
+            <div class="service" role="button" tabindex="0" onclick="openServicePage('rechargepin')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('rechargepin')}"><span aria-hidden="true">🎟️</span><div>Recharge PIN Printing</div></div>
+            <div class="service" role="button" tabindex="0" onclick="openServicePage('smsotp');loadNumberCountries()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('smsotp');loadNumberCountries()}"><span aria-hidden="true">🇺🇸</span><div>Virtual Number</div></div>
+            <div class="service" role="button" tabindex="0" onclick="openServicePage('education')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('education')}"><span aria-hidden="true">🎓</span><div>Education PIN</div></div>
+            <div class="service" role="button" tabindex="0" onclick="openServicePage('bulkSms')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('bulkSms')}"><span aria-hidden="true">✉️</span><div>Bulk SMS</div></div>
+            <div class="service" role="button" tabindex="0" onclick="openServicePage('socialMarket')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('socialMarket')}"><span aria-hidden="true">📣</span><div>Social Media Market</div></div>
+            <div class="service sparkle-crypto-home-tile" role="button" tabindex="0" onclick="openServicePage('cryptoTrade');sparkleCryptoTradeInit()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('cryptoTrade');sparkleCryptoTradeInit()}"><span aria-hidden="true">₿</span><div>Crypto Trade</div></div>
           </div>
 
           <section class="sparkle-promo-carousel" id="sparklePromoCarousel" aria-label="Sparkle promotions" aria-roledescription="carousel">
@@ -3447,21 +3545,6 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
             </div>
           </section>
 
-          <div class="sparkle-section-heading" id="quickServicesSection">
-            <h2>Quick Services</h2>
-          </div>
-          <div class="service-grid sparkle-home-service-grid" aria-label="Sparkle Quick Services">
-            <div class="service" role="button" tabindex="0" onclick="openServicePage('airtime')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('airtime')}"><span aria-hidden="true">📱</span><div>Buy Airtime</div></div>
-            <div class="service" role="button" tabindex="0" onclick="openServicePage('data')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('data')}"><span aria-hidden="true">📶</span><div>Buy Data</div></div>
-            <div class="service" role="button" tabindex="0" onclick="openServicePage('electricity')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('electricity')}"><span aria-hidden="true">💡</span><div>Electricity</div></div>
-            <div class="service" role="button" tabindex="0" onclick="openServicePage('cable')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('cable')}"><span aria-hidden="true">📺</span><div>Cable TV</div></div>
-            <div class="service" role="button" tabindex="0" onclick="openServicePage('rechargepin')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('rechargepin')}"><span aria-hidden="true">🎟️</span><div>Recharge PIN Printing</div></div>
-            <div class="service" role="button" tabindex="0" onclick="openServicePage('smsotp');loadNumberCountries()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('smsotp');loadNumberCountries()}"><span aria-hidden="true">🇺🇸</span><div>Virtual Number</div></div>
-            <div class="service" role="button" tabindex="0" onclick="openServicePage('education')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('education')}"><span aria-hidden="true">🎓</span><div>Education PIN</div></div>
-            <div class="service" role="button" tabindex="0" onclick="openServicePage('bulkSms')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('bulkSms')}"><span aria-hidden="true">✉️</span><div>Bulk SMS</div></div>
-            <div class="service" role="button" tabindex="0" onclick="openServicePage('socialMarket')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('socialMarket')}"><span aria-hidden="true">📣</span><div>Social Media Market</div></div>
-            <div class="service sparkle-crypto-home-tile" role="button" tabindex="0" onclick="openServicePage('cryptoTrade');sparkleCryptoTradeInit()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('cryptoTrade');sparkleCryptoTradeInit()}"><span aria-hidden="true">₿</span><div>Crypto Trade</div></div>
-          </div>
 
           <section class="sparkle-transaction-section">
             <div class="sparkle-section-heading">
