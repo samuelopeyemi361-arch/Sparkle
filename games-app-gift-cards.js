@@ -274,7 +274,16 @@
     if (catalogueClassificationPromise) return catalogueClassificationPromise;
 
     catalogueClassificationPromise = (async function () {
-      var queue = catalogueCache.games.slice();
+      // Put likely gift-card brands at the front when Gift Cards is opened,
+      // so customers see confirmed cards first instead of waiting for every
+      // unrelated game/app brand to be checked. The full scan continues in
+      // the background and classification still depends on GSubz product data.
+      var queue = catalogueCache.games.slice().sort(function (a, b) {
+        var aGiftCandidate = GIFT_CARD_BRAND_PATTERN.test(String(a.name || "")) ? 1 : 0;
+        var bGiftCandidate = GIFT_CARD_BRAND_PATTERN.test(String(b.name || "")) ? 1 : 0;
+        if (mode === "giftCards") return bGiftCandidate - aGiftCandidate;
+        return aGiftCandidate - bGiftCandidate;
+      });
       var total = queue.length;
       var checked = 0;
       var nextIndex = 0;
@@ -495,7 +504,7 @@
       await loadCatalogue(!!force, mode);
       renderBrandCards(mode);
       parts.list.dataset.loaded = "true";
-      classifyCatalogueProducts();
+      classifyCatalogueProducts(mode);
     } catch (error) {
       parts.list.innerHTML = '<div class="sag-empty sag-error">Could not load the GSubz catalogue. Please refresh and try again.</div>';
       setStatus(mode, error && error.message ? error.message : "GSubz catalogue is temporarily unavailable.", "error");
@@ -528,7 +537,9 @@
             window.openServicePage(item.service);
           }
         });
-        grid.appendChild(tile);
+        // Keep these two new services at the start of the service grid.
+        // With the array order above, prepend makes Gift Cards appear first.
+        grid.insertBefore(tile, grid.firstChild);
       });
     }
 
