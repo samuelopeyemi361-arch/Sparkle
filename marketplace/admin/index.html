@@ -612,7 +612,7 @@ let editingProduct=null;
    count.textContent=products.length+" products";
    if(!products.length){root.innerHTML='<div class="empty">No published products yet. Upload a verified product to publish it immediately.</div>';return}
    root.innerHTML=products.map(p=>{
-    const link="/marketplace-lab/product.html?slug="+encodeURIComponent(p.slug);
+    const link="/marketplace/product.html?slug="+encodeURIComponent(p.slug);
     return '<div class="draftrow"><div><b>'+esc(p.title)+'</b><small>'+esc(p.category||"Product")+' · '+productPriceLabel(p)+'</small></div><div class="catalogue-actions"><a class="secondary" href="'+link+'" target="_blank" rel="noopener">Open product</a><button class="secondary" data-share="'+esc(link)+'">Share link</button><button class="edit-product-button" data-edit="'+esc(p.slug)+'">Edit</button><button class="delete-product-button" data-delete="'+esc(p.slug)+'">Delete</button></div></div>';
    }).join("");
    root.querySelectorAll("[data-share]").forEach(button=>button.onclick=async()=>{
@@ -775,6 +775,6 @@ async function deletePublishedProduct(slug,button){
  loadRate();loadCatalogue();
 })();
 </script>
-<script src="/marketplace-lab/gsubz-importer.js" defer></script>
+<script src="/marketplace/admin/gsubz-importer.js" defer></script>
 </body>
 </html>

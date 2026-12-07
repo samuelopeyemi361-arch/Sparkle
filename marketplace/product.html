@@ -372,7 +372,7 @@
       fetch("/api/marketplace/product").then(response=>response.json()).then(data=>{
         const list=(Array.isArray(data.products)?data.products:[]).filter(item=>item.slug!==p.slug&&(!p.category||item.category===p.category)).slice(0,4);
         if(!list.length){relatedRoot.innerHTML='<div class="muted">More products will appear here as the catalogue grows.</div>';return}
-        relatedRoot.innerHTML=list.map(item=>'<a class="related-card" href="/marketplace-lab/product.html?slug='+encodeURIComponent(item.slug)+'"><img src="'+esc(item.image_url||"")+'" alt="'+esc(item.title)+'" loading="lazy"><div><b>'+esc(item.title)+'</b><small>'+productPriceLabel(item)+'</small></div></a>').join("");
+        relatedRoot.innerHTML=list.map(item=>'<a class="related-card" href="/marketplace/product.html?slug='+encodeURIComponent(item.slug)+'"><img src="'+esc(item.image_url||"")+'" alt="'+esc(item.title)+'" loading="lazy"><div><b>'+esc(item.title)+'</b><small>'+productPriceLabel(item)+'</small></div></a>').join("");
       }).catch(()=>{relatedRoot.innerHTML='<div class="muted">Related products are temporarily unavailable.</div>'});
     }
     updateMarketplaceCartCount();

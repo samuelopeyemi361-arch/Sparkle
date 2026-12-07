@@ -22,8 +22,9 @@ This work remains on `feature/marketplace-1688-importer`. It is not merged into 
 
 ## Preview and product links
 - Branch: `feature/marketplace-1688-importer`
-- Preview lab: `/marketplace-lab/`
-- Each published product receives a stable slug-based share link: `/marketplace-lab/product.html?slug=<slug>`.
+- 1688 importer/admin panel: `/marketplace/admin/`
+- Storefront: `/marketplace/`
+- Each published product receives a stable slug-based share link: `/marketplace/product.html?slug=<slug>`.
 - The connected catalogue and settings APIs were smoke-tested successfully (HTTP 200); the product list is currently empty and the admin RMB/NGN rate is intentionally unset.
 - The importer supports 1688 keyword search, product detail review, paginated search, and manual upload from iPhone or desktop.
 - Manual upload accepts up to 12 photos (5 MB each) and 3 videos (25 MB each), plus English product details, supplier RMB price, SKU variants, MOQ, supplier-confirmed packed weight and verified quality notes.

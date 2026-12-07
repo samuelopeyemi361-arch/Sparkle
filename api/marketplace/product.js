@@ -411,7 +411,7 @@ module.exports = async function handler(req, res) {
       const rows = await db("products?on_conflict=slug", "POST", row, expected);
       return res.status(201).json({
         product: rows && rows[0],
-        share_path: "/marketplace-lab/product.html?slug=" + encodeURIComponent(slug),
+        share_path: "/marketplace/product.html?slug=" + encodeURIComponent(slug),
         images_saved_to_storage: imagesSavedToStorage ? images.gallery_urls.length + 1 : 0
       });
     } catch (error) { return res.status(503).json({ error: error.message }); }

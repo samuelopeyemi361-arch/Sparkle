@@ -183,7 +183,7 @@ else $("products").scrollIntoView({behavior:"smooth",block:"start"});
 $("viewAll").textContent=allCategoriesVisible?"Show Less ⌃":"View All ›";
 }
 function productCard(p){
-const href="/marketplace-lab/product.html?slug="+encodeURIComponent(p.slug||"");
+const href="/marketplace/product.html?slug="+encodeURIComponent(p.slug||"");
 return '<article class="product-card"><a class="product-image" href="'+href+'"><img loading="lazy" src="'+escapeHtml(p.image_url||"")+'" alt="'+escapeHtml(p.title)+'"></a><div class="product-info"><small>'+escapeHtml(p.category||"Marketplace")+'</small><h3>'+escapeHtml(p.title)+'</h3><div class="price">'+productPriceLabel(p)+'</div><div class="product-bottom"><span class="preorder">Preorder</span><a class="details" href="'+href+'">View details →</a></div></div></article>';
 }
 function renderProducts(){
