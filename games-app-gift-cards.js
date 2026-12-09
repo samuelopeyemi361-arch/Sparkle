@@ -9,6 +9,8 @@
   var productDetailsPromises = Object.create(null);
   var selectedDetails = { gamesTopup: null, giftCards: null };
   var catalogueClassificationPromise = null;
+  var giftPreloadPromise = null;
+  var cataloguePageOrigin = { gamesTopup: "home", giftCards: "home" };
 
   var STORAGE_PREFIX = "thesparkle:gsubz-games:v4:";
 
@@ -245,8 +247,21 @@
 
   function ensureGameDetails(game, gameId) {
     var cacheKey = String(gameId);
+    var expectedCount = Math.max(0, Number(game && game.products) || 0);
     var saved = productDetailsCache[cacheKey] || readPersistentCache("products:" + cacheKey);
-    if (saved) {
+
+    function productCount(lines) {
+      return (Array.isArray(lines) ? lines : []).reduce(function (total, line) {
+        return total + (Array.isArray(line && line.products) ? line.products.length : 0);
+      }, 0);
+    }
+
+    function isComplete(detail) {
+      var received = productCount(detail && detail.lines);
+      return expectedCount === 0 || received >= expectedCount;
+    }
+
+    if (saved && isComplete(saved)) {
       productDetailsCache[cacheKey] = saved;
       var savedIndex = catalogueCache ? catalogueCache.games.findIndex(function (item) {
         return String(item.gameID) === cacheKey;
@@ -255,13 +270,37 @@
       return Promise.resolve(saved);
     }
 
+    if (saved) {
+      delete productDetailsCache[cacheKey];
+      try { window.localStorage.removeItem(STORAGE_PREFIX + "products:" + cacheKey); } catch (_) {}
+    }
+
     if (!productDetailsPromises[cacheKey]) {
-      productDetailsPromises[cacheKey] = gsubzGet("products", gameId).then(function (data) {
-        var loaded = Object.assign({}, game, {
-          lines: Array.isArray(data.lines) ? data.lines : [],
+      async function fetchCompleteDetails(attempt) {
+        var data = await gsubzGet("products", gameId);
+        var lines = Array.isArray(data.lines) ? data.lines : [];
+        var received = productCount(lines);
+
+        if (expectedCount > 0 && received < expectedCount) {
+          if (attempt < 1) {
+            await wait(800);
+            return fetchCompleteDetails(attempt + 1);
+          }
+          throw new Error("GSubz returned " + received + " of " + expectedCount +
+            " listed products for this brand. The product list is incomplete; refresh to retry.");
+        }
+
+        var supplierGame = data.game && typeof data.game === "object" ? data.game : {};
+        return Object.assign({}, game, supplierGame, {
+          gameID: game.gameID,
+          products: expectedCount || game.products,
+          lines: lines,
           catalogueLoaded: true,
           detailsNotRequested: false
         });
+      }
+
+      productDetailsPromises[cacheKey] = fetchCompleteDetails(0).then(function (loaded) {
         productDetailsCache[cacheKey] = loaded;
         writePersistentCache("products:" + cacheKey, loaded, CACHE_TTL_MS);
         if (catalogueCache) {
@@ -269,6 +308,13 @@
           if (index >= 0) catalogueCache.games[index] = loaded;
         }
         return loaded;
+      }).catch(function (error) {
+        if (catalogueCache) {
+          var failedIndex = catalogueCache.games.findIndex(function (item) { return String(item.gameID) === cacheKey; });
+          if (failedIndex >= 0) catalogueCache.games[failedIndex].catalogueError =
+            error && error.message ? error.message : "Product details are temporarily unavailable.";
+        }
+        throw error;
       }).finally(function () {
         delete productDetailsPromises[cacheKey];
       });
@@ -276,6 +322,41 @@
     return productDetailsPromises[cacheKey];
   }
 
+  async function preloadGiftCardProducts() {
+    if (giftPreloadPromise || !catalogueCache) return giftPreloadPromise;
+    var candidates = catalogueCache.games.filter(function (game) {
+      return game && game.catalogueLoaded !== true &&
+        GIFT_CARD_BRAND_PATTERN.test(String(game.name || ""));
+    });
+    if (!candidates.length) return Promise.resolve();
+
+    giftPreloadPromise = (async function () {
+      var loaded = 0;
+      var failed = 0;
+      for (var i = 0; i < candidates.length; i++) {
+        var game = candidates[i];
+        setStatus("giftCards", "Loading gift-card products " + (i + 1) + " of " + candidates.length + "…", "info");
+        try {
+          await ensureGameDetails(game, game.gameID);
+          loaded++;
+        } catch (_) {
+          failed++;
+        }
+        renderBrandCards("giftCards");
+      }
+      if (failed) {
+        setStatus("giftCards", loaded + " of " + candidates.length +
+          " gift-card product lists loaded completely. " + failed +
+          " need another supplier check; use Refresh to retry.", "error");
+      } else {
+        setStatus("giftCards", "All " + loaded +
+          " gift-card brand product lists are fully loaded, including their country, stock and price options.", "success");
+      }
+    })().finally(function () {
+      giftPreloadPromise = null;
+    });
+    return giftPreloadPromise;
+  }
   // The list endpoint does not label brands by product type. Brand names are
   // used only to split the initial list; product details remain authoritative.
   // A card appears as a gift card only after GSubz confirms pack products with
@@ -329,7 +410,10 @@
       var lines = loaded ? categoryLines(game, mode) : [];
       var name = String(game && game.name || "");
       var likelyGiftBrand = GIFT_CARD_BRAND_PATTERN.test(name);
-      var candidate = mode === "giftCards" ? likelyGiftBrand : !likelyGiftBrand;
+      // Once a brand's supplier products are loaded, classify it from the
+      // actual GSubz product requirements rather than its display name.
+      var candidate = loaded ? lines.length > 0 :
+        (mode === "giftCards" ? likelyGiftBrand : !likelyGiftBrand);
       return { game: game, lines: lines, loaded: loaded, candidate: candidate };
     }).filter(function (item) {
       var matchesSearch = !query || brandTitle(item.game, mode).toLowerCase().includes(query) ||
@@ -370,7 +454,7 @@
         : (Number(game.lines) || 0) + ' product lines · ' + (Number(game.products) || 0) + ' listed products';
       var priceText = item.loaded
         ? (lowest == null ? 'No confirmed stock' : 'From ' + formatNaira(lowest))
-        : 'Open to check live availability';
+        : (game.catalogueError ? 'Product details need refresh' : 'Loading live product details');
       return '<article class="sag-brand-card">' +
         '<div class="sag-brand-mark">' +
         (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<span>' + escapeHtml(String(game.name || "?").slice(0, 1)) + '</span>') +
@@ -405,7 +489,14 @@
         var stock = statusInfo(product);
         var sell = sparklePrice(product.price);
         var kindLabel = mode === "giftCards" ? "Gift card" : (String(product.kind || "").toLowerCase() === "amount" ? "Top-up" : "Game pack");
+        var imageUrl = String(product.image || game.image || "");
+        var image = /^https:\/\//i.test(imageUrl) ? imageUrl : "";
+        var fallbackIcon = mode === "giftCards" ? "🎁" : "🎮";
         return '<article class="sag-product-card ' + stock.css + '">' +
+          '<div class="sag-product-image-wrap">' +
+          (image ? '<img class="sag-product-image" src="' + escapeHtml(image) + '" alt="' + escapeHtml(product.name || game.name || "") + '" loading="lazy">' :
+            '<span aria-hidden="true">' + fallbackIcon + '</span>') +
+          '</div>' +
           '<div class="sag-product-top"><span class="sag-stock ' + stock.css + '">' + stock.label + '</span><span class="sag-product-kind">' + kindLabel + '</span></div>' +
           '<h4>' + escapeHtml(product.name || product.productID || "Product") + '</h4>' +
           '<div class="sag-product-price">' + (sell == null ? 'Price unavailable' : formatNaira(sell)) + '</div>' +
@@ -414,7 +505,6 @@
           '</article>';
       }).join("") + '</div></section>';
   }
-
   async function openGameDetails(mode, gameId) {
     var parts = getPageParts(mode);
     var game = catalogueCache && catalogueCache.games.find(function (item) {
@@ -461,7 +551,10 @@
     var parts = getPageParts(mode);
     if (!parts.list || parts.list.dataset.loading === "true") return;
     if (parts.list.dataset.loaded === "true" && !force && catalogueCache &&
-        Date.now() - catalogueCache.loadedAt < CACHE_TTL_MS) return;
+        Date.now() - catalogueCache.loadedAt < CACHE_TTL_MS) {
+      if (mode === "giftCards") preloadGiftCardProducts();
+      return;
+    }
     parts.list.dataset.loading = "true";
     var refreshButton = document.getElementById(mode === "giftCards" ? "sagGiftRefresh" : "sagGamesRefresh");
     if (refreshButton) refreshButton.disabled = true;
@@ -472,6 +565,9 @@
       renderBrandCards(mode);
       parts.list.dataset.loaded = "true";
       classifyCatalogueProducts(mode);
+      // Gift Cards are warmed progressively in the background so the page
+      // appears immediately while its complete supplier product lists load.
+      if (mode === "giftCards") preloadGiftCardProducts();
     } catch (error) {
       parts.list.innerHTML = '<div class="sag-empty sag-error">Could not load the GSubz catalogue. Please refresh and try again.</div>';
       setStatus(mode, error && error.message ? error.message : "GSubz catalogue is temporarily unavailable.", "error");
@@ -545,8 +641,8 @@
     }
 
     var pagesHtml = [
-      '<section class="page" id="gamesTopupPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" onclick="showDashPage(\'marketPage\',null)">‹</button><h1>Games &amp; App Top Up</h1></div><p class="sag-page-intro">Choose a game or app to view available top-up options and supported account regions.</p><div class="sag-toolbar"><div class="sag-search-wrap"><input id="sagGamesSearch" class="sag-search" type="search" placeholder="Search games and apps" autocomplete="off"></div><button type="button" class="sag-refresh" id="sagGamesRefresh">↻ Refresh</button></div><div id="sagGamesStatus" class="sag-status" aria-live="polite"></div><div id="sagGamesList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGamesDetails" hidden></div><div class="sag-catalogue-foot">Catalogue checks are read-only. No wallet money is deducted while browsing.</div></div></section>',
-      '<section class="page" id="giftCardsPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" onclick="showDashPage(\'marketPage\',null)">‹</button><h1>Gift Cards</h1></div><p class="sag-page-intro">Choose a gift-card brand, then select a country or region and denomination actually supported by GSubz.</p><div class="sag-toolbar"><div class="sag-search-wrap"><input id="sagGiftSearch" class="sag-search" type="search" placeholder="Search gift-card brands" autocomplete="off"></div><button type="button" class="sag-refresh" id="sagGiftRefresh">↻ Refresh</button></div><div id="sagGiftStatus" class="sag-status" aria-live="polite"></div><div id="sagGiftList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGiftDetails" hidden></div><div class="sag-catalogue-foot">Only GSubz-confirmed gift-card products are shown. Availability is specific to each country, region and denomination; browsing does not deduct wallet money.</div></div></section>'
+      '<section class="page" id="gamesTopupPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="gamesTopup">‹</button><h1>Games &amp; App Top Up</h1></div><p class="sag-page-intro">Choose a game or app to view available top-up options and supported account regions.</p><div class="sag-toolbar"><div class="sag-search-wrap"><input id="sagGamesSearch" class="sag-search" type="search" placeholder="Search games and apps" autocomplete="off"></div><button type="button" class="sag-refresh" id="sagGamesRefresh">↻ Refresh</button></div><div id="sagGamesStatus" class="sag-status" aria-live="polite"></div><div id="sagGamesList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGamesDetails" hidden></div><div class="sag-catalogue-foot">Catalogue checks are read-only. No wallet money is deducted while browsing.</div></div></section>',
+      '<section class="page" id="giftCardsPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="giftCards">‹</button><h1>Gift Cards</h1></div><p class="sag-page-intro">Choose a gift-card brand, then select a country or region and denomination actually supported by GSubz.</p><div class="sag-toolbar"><div class="sag-search-wrap"><input id="sagGiftSearch" class="sag-search" type="search" placeholder="Search gift-card brands" autocomplete="off"></div><button type="button" class="sag-refresh" id="sagGiftRefresh">↻ Refresh</button></div><div id="sagGiftStatus" class="sag-status" aria-live="polite"></div><div id="sagGiftList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGiftDetails" hidden></div><div class="sag-catalogue-foot">Only GSubz-confirmed gift-card products are shown. Availability is specific to each country, region and denomination; browsing does not deduct wallet money.</div></div></section>'
     ];
     pagesHtml.forEach(function (html) {
       var holder = document.createElement("div");
@@ -596,6 +692,8 @@
         "#dashboard .sag-requirements{font-size:10px;color:#536783;background:#f6f9ff;padding:8px 9px;border-radius:9px;margin-bottom:9px}",
         "#dashboard .sag-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}",
         "#dashboard .sag-product-card{border:1px solid #e4eaf3;border-radius:11px;padding:9px;min-width:0;background:#fff}",
+        "#dashboard .sag-product-image-wrap{height:68px;width:100%;border-radius:8px;background:#f7f9fc;display:grid;place-items:center;overflow:hidden;margin-bottom:8px;color:#7a8ba5;font-size:25px}",
+        "#dashboard .sag-product-image{width:100%;height:100%;object-fit:contain;background:#fff}",
         "#dashboard .sag-product-card.unavailable{background:#f7f8fa;border-color:#eceff3}",
         "#dashboard .sag-product-card.unknown{background:#fffbf1;border-color:#f4dfad}",
         "#dashboard .sag-product-top{display:flex;justify-content:space-between;gap:5px;align-items:center}",
@@ -607,7 +705,7 @@
         "#dashboard .sag-product-meta{font-size:8px;color:#8a96a8;margin:2px 0 7px}",
         "#dashboard .sag-disabled-buy{width:100%;border:1px solid #e1e7ef;background:#f2f4f7;color:#8490a0;border-radius:8px;padding:7px 5px;font-size:9px;font-weight:850;cursor:not-allowed}",
         "#dashboard .sag-catalogue-foot{font-size:10px;line-height:1.5;color:#7a8799;margin-top:11px;padding:9px 10px;background:#f7f9fc;border-radius:10px}",
-        "@media(max-width:430px){#dashboard .sag-brand-grid{grid-template-columns:1fr}#dashboard .sag-product-grid{grid-template-columns:1fr 1fr}#dashboard .sag-brand-mark{width:43px;height:43px;flex-basis:43px}#dashboard .sag-toolbar{gap:6px}#dashboard .sag-refresh{padding:9px;font-size:10px}}",
+        "@media(max-width:430px){#dashboard .sag-brand-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#dashboard .sag-brand-card{align-items:flex-start;flex-direction:column;gap:8px}#dashboard .sag-brand-mark{width:58px;height:58px;flex-basis:58px}#dashboard .sag-brand-copy{width:100%}#dashboard .sag-product-grid{grid-template-columns:1fr 1fr}#dashboard .sag-toolbar{gap:6px}#dashboard .sag-refresh{padding:9px;font-size:10px}}",
         "body.dark-mode #dashboard .sag-brand-card,body.dark-mode #dashboard .sag-line-card,body.dark-mode #dashboard .sag-product-card{background:#10213a;border-color:#273b59}",
         "body.dark-mode #dashboard .sag-brand-copy h3,body.dark-mode #dashboard .sag-line-heading h3,body.dark-mode #dashboard .sag-details-head h2,body.dark-mode #dashboard .sag-product-card h4{color:#e5edfc}",
         "body.dark-mode #dashboard .sag-brand-mark,body.dark-mode #dashboard .sag-brand-image,body.dark-mode #dashboard .sag-empty,body.dark-mode #dashboard .sag-loading,body.dark-mode #dashboard .sag-catalogue-foot{background:#0d1c30;color:#a8b7cc;border-color:#273b59}",
@@ -630,6 +728,15 @@
     if (giftRefresh) giftRefresh.addEventListener("click", function () { openCatalogue("giftCards", true); });
 
     document.addEventListener("click", function (event) {
+      var pageBackButton = event.target.closest("[data-sag-page-back]");
+      if (pageBackButton) {
+        var backService = pageBackButton.getAttribute("data-sag-page-back");
+        var destination = cataloguePageOrigin[backService] || "home";
+        if (typeof window.showDashPage === "function") {
+          window.showDashPage(destination, destination === "home" ? document.querySelector(".nav-item") : null);
+        }
+        return;
+      }
       var openButton = event.target.closest("[data-sag-open]");
       if (openButton) {
         openGameDetails(openButton.getAttribute("data-sag-open"), openButton.getAttribute("data-game-id"));
@@ -649,8 +756,14 @@
     var originalOpenServicePage = window.openServicePage;
     if (typeof originalOpenServicePage === "function" && !originalOpenServicePage.__sagWrapped) {
       var wrappedOpenServicePage = function (service) {
+        var serviceName = String(service || "");
+        if (serviceName === "gamesTopup" || serviceName === "giftCards") {
+          var activePage = document.querySelector("#dashboard .page.active");
+          var activeId = activePage ? activePage.id : "home";
+          if (activeId !== serviceName + "Page") cataloguePageOrigin[serviceName] = activeId || "home";
+        }
         originalOpenServicePage.apply(this, arguments);
-        var targetPage = document.getElementById(String(service || "") + "Page");
+        var targetPage = document.getElementById(serviceName + "Page");
         if (!targetPage || !targetPage.classList.contains("active")) return;
         if (service === "gamesTopup") openCatalogue("gamesTopup", false);
         if (service === "giftCards") openCatalogue("giftCards", false);
