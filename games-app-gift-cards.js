@@ -276,15 +276,31 @@
     }
 
     if (!productDetailsPromises[cacheKey]) {
-      async function fetchCompleteDetails(attempt) {
-        var data = await gsubzGet("products", gameId);
+      async function fetchCompleteDetails(incompleteRetry, transientRetry) {
+        var data;
+        try {
+          data = await gsubzGet("products", gameId);
+        } catch (error) {
+          var status = Number(error && error.status);
+          var transient = status === 429 || status === 502 || status === 503 || status === 504;
+          if (transient && transientRetry < 1) {
+            // GSubz rate-limits catalogue calls for up to a minute. Respect
+            // Retry-After when present; use a short backoff for gateway errors.
+            var retrySeconds = Number(error.retryAfterSeconds);
+            if (!(retrySeconds > 0)) retrySeconds = status === 429 ? 60 : 2;
+            await wait(Math.min(60, Math.max(1, retrySeconds)) * 1000);
+            return fetchCompleteDetails(incompleteRetry, transientRetry + 1);
+          }
+          throw error;
+        }
+
         var lines = Array.isArray(data.lines) ? data.lines : [];
         var received = productCount(lines);
 
         if (expectedCount > 0 && received < expectedCount) {
-          if (attempt < 1) {
+          if (incompleteRetry < 1) {
             await wait(800);
-            return fetchCompleteDetails(attempt + 1);
+            return fetchCompleteDetails(incompleteRetry + 1, transientRetry);
           }
           throw new Error("GSubz returned " + received + " of " + expectedCount +
             " listed products for this brand. The product list is incomplete; refresh to retry.");
@@ -300,7 +316,7 @@
         });
       }
 
-      productDetailsPromises[cacheKey] = fetchCompleteDetails(0).then(function (loaded) {
+      productDetailsPromises[cacheKey] = fetchCompleteDetails(0, 0).then(function (loaded) {
         productDetailsCache[cacheKey] = loaded;
         writePersistentCache("products:" + cacheKey, loaded, CACHE_TTL_MS);
         if (catalogueCache) {
