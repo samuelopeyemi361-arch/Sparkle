@@ -41,11 +41,45 @@ async function recoverProviderOrder(admin:any,o:any,rows:any[]) {
  const saved=await admin.from("sparkle_sms_otp_orders").update({
   provider_request_id:id,phone_number:str(match.phone)||null,
   provider_response:response,updated_at:new Date().toISOString()
- }).eq("id",o.id).eq("status","pending").is("provider_request_id",null)
+ }).eq("id",o.id).eq("status",o.status).is("provider_request_id",null)
    .select("id").maybeSingle();
  if(saved.error||!saved.data)return false;
  o.provider_request_id=id;o.phone_number=str(match.phone)||null;o.provider_response=response;
  return true;
+}
+async function settleUnlinkedOrder(admin:any,o:any,rows:any[],historyComplete:boolean,historyPages:number,historyStatus:number) {
+ const stored=o.provider_response&&typeof o.provider_response==="object"?o.provider_response:{};
+ const supplierStatus=str(stored.status).toUpperCase();
+ if(bad(supplierStatus)||supplierStatus==="NO_NUMBER_ISSUED") {
+  const appStatus=supplierStatus==="NO_NUMBER_ISSUED"?"failed":appBad(supplierStatus);
+  const response={...stored,status:supplierStatus};
+  const f=await finish(admin,o.request_id,appStatus,response,
+   supplierStatus==="NO_NUMBER_ISSUED"
+    ?"5SIM activation history confirmed that no number was issued."
+    :"5SIM confirmed terminal status: "+supplierStatus);
+  return !f.error&&f.data?.success===true?"refunded":"review";
+ }
+ if(good(supplierStatus)||["PENDING","RECEIVED"].includes(supplierStatus)||
+    str(o.phone_number)||str(stored.sms_code)) return "review";
+ const created=Date.parse(str(o.created_at));
+ if(!historyComplete||!Number.isFinite(created)||Date.now()-created<5*60_000) return "waiting";
+ const country=countryKey(o.country);
+ const ambiguous=rows.some((row:O)=>{
+  if(countryKey(row?.country)!==country)return false;
+  const t=Date.parse(str(row?.created_at));
+  if(!Number.isFinite(t))return true;
+  return Math.abs(t-created)<=180000;
+ });
+ if(ambiguous)return "review";
+ const checkedAt=new Date().toISOString();
+ const proof={...stored,status:"NO_NUMBER_ISSUED",reconciliation:{
+  source:"5SIM activation order history",checked_at:checkedAt,
+  pages_checked:historyPages,http_status:historyStatus,
+  result:"complete_history_window_has_no_activation_for_country_and_purchase_time"
+ }};
+ const f=await finish(admin,o.request_id,"failed",proof,
+  "5SIM activation history was fully checked and no activation or phone number was created for this purchase.");
+ return !f.error&&f.data?.success===true?"refunded":"review";
 }
 function airtimeStatus(v:unknown){return str(v).toLowerCase().replace(/[\s-]+/g,"_");}
 function airtimeNumber(v:any){if(v===null||v===undefined||str(v)==="")return NaN;const n=Number(v);return Number.isFinite(n)?n:NaN;}
@@ -136,29 +170,48 @@ Deno.serve(async(req:Request)=>{
  const url=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");if(!url||!key)return out({success:false,message:"Worker not configured"},503);
  const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
  const cutoff=new Date(Date.now()-45000).toISOString();
- const q=await admin.from("sparkle_sms_otp_orders").select("id,request_id,service_name,country,created_at,phone_number,provider_request_id,provider_response,status,updated_at").eq("status","pending").or("provider_request_id.is.null,updated_at.lt."+cutoff).order("updated_at",{ascending:true}).limit(12);
+ const q=await admin.from("sparkle_sms_otp_orders")
+  .select("id,request_id,service_name,country,created_at,phone_number,provider_request_id,provider_response,status,updated_at")
+  .in("status",["pending","unknown"])
+  .or("provider_request_id.is.null,updated_at.lt."+cutoff)
+  .order("updated_at",{ascending:true}).limit(25);
  if(q.error)return out({success:false,message:"Could not load pending orders"},503);
  const pending=q.data||[];
  const unlinked=pending.filter((o:any)=>!o.provider_request_id);
- let historyRows:O[]=[],historyPages=0,historyStatus=0;
+ let historyRows:O[]=[],historyPages=0,historyStatus=0,historyComplete=false;
+ let historyCompletionReason="not_needed";
  if(unlinked.length){
   const times=unlinked.map((o:any)=>Date.parse(str(o.created_at))).filter(Number.isFinite);
   const earliest=times.length?Math.min(...times):Date.now();
-  // 5SIM history is paginated (offset is the page number). Search until the
-  // oldest result is earlier than every unlinked order's matching time window.
-  for(let page=0;page<25;page++){
+  const limit=100;
+  historyCompletionReason="page_limit_or_unavailable";
+  // 5SIM's offset is a record offset, not a page number.
+  for(let offset=0;offset<2500;offset+=limit){
    try{
-    const h=await api("/user/orders?category=activation&limit=100&offset="+page+"&order=id&reverse=true");
+    const h=await api("/user/orders?category=activation&limit="+limit+"&offset="+offset+"&order=id&reverse=true");
     historyPages++;historyStatus=h.status;
-    if(!h.ok||!Array.isArray(h.data?.Data)||!h.data.Data.length)break;
-    historyRows.push(...h.data.Data);
-    const dates=h.data.Data.map((row:O)=>Date.parse(str(row?.created_at))).filter(Number.isFinite);
-    if(dates.length&&Math.min(...dates)<earliest-180000)break;
-    if(h.data.Data.length<100)break;
-   }catch{break;}
+    if(!h.ok||!Array.isArray(h.data?.Data)){historyCompletionReason="provider_history_unavailable";break;}
+    const pageRows=h.data.Data as O[];
+    if(!pageRows.length){
+     const total=Number(h.data?.Total);
+     if(Number.isFinite(total)&&total>offset){historyCompletionReason="empty_page_before_total";break;}
+     historyComplete=true;historyCompletionReason="end_of_history";break;
+    }
+    historyRows.push(...pageRows);
+    const dates=pageRows.map((row:O)=>Date.parse(str(row?.created_at))).filter(Number.isFinite);
+    const total=Number(h.data?.Total);
+    if(Number.isFinite(total)&&total>=0&&offset+pageRows.length>=total){
+     historyComplete=true;historyCompletionReason="provider_total_reached";break;
+    }
+    if(pageRows.length<limit){historyComplete=true;historyCompletionReason="end_of_history";break;}
+    if(dates.length&&Math.min(...dates)<earliest-180000){
+     historyComplete=true;historyCompletionReason="older_than_purchase_window";break;
+    }
+    if(!dates.length){historyCompletionReason="history_dates_unavailable";break;}
+   }catch{historyCompletionReason="provider_history_request_failed";break;}
   }
  }
- const recoveryDiagnostics=unlinked.map((o:any)=>{
+const recoveryDiagnostics=unlinked.map((o:any)=>{
   const created=Date.parse(str(o.created_at)),product=str(o.service_name).toLowerCase(),country=countryKey(o.country);
   let serviceMatches=0,countryMatches=0,timeMatches=0,exactMatches=0;
   for(const row of historyRows){
@@ -173,8 +226,34 @@ Deno.serve(async(req:Request)=>{
   }
   return {serviceMatches,countryMatches,timeMatches,exactMatches};
  });
- const counts={checked:0,completed:0,refunded:0,waiting:0,review:0,skipped:0,recovered:0};
- for(const o of pending){const stamp=new Date().toISOString();const claim=await admin.from("sparkle_sms_otp_orders").update({updated_at:stamp}).eq("id",o.id).eq("status","pending").eq("updated_at",o.updated_at).select("id").maybeSingle();if(claim.error||!claim.data){counts.skipped++;continue;}counts.checked++;try{if(!o.provider_request_id&&historyRows.length){const recovered=await recoverProviderOrder(admin,o,historyRows);if(recovered)counts.recovered++;}const r=await process(admin,o);if(r==="completed")counts.completed++;else if(r==="refunded")counts.refunded++;else if(r==="review")counts.review++;else counts.waiting++;}catch{counts.waiting++;}}
+ const counts={checked:0,completed:0,refunded:0,no_number_refunded:0,waiting:0,review:0,skipped:0,recovered:0};
+ for(const o of pending){
+  const stamp=new Date().toISOString();
+  const claim=await admin.from("sparkle_sms_otp_orders").update({updated_at:stamp})
+   .eq("id",o.id).eq("status",o.status).eq("updated_at",o.updated_at)
+   .select("id").maybeSingle();
+  if(claim.error||!claim.data){counts.skipped++;continue;}
+  counts.checked++;
+  try{
+   if(!o.provider_request_id){
+    if(historyRows.length){
+     const recovered=await recoverProviderOrder(admin,o,historyRows);
+     if(recovered)counts.recovered++;
+    }
+    if(!o.provider_request_id){
+     const settled=await settleUnlinkedOrder(admin,o,historyRows,historyComplete,historyPages,historyStatus);
+     if(settled==="refunded"){counts.refunded++;counts.no_number_refunded++;continue;}
+     if(settled==="review"){counts.review++;continue;}
+     counts.waiting++;continue;
+    }
+   }
+   const r=await process(admin,o);
+   if(r==="completed")counts.completed++;
+   else if(r==="refunded")counts.refunded++;
+   else if(r==="review")counts.review++;
+   else counts.waiting++;
+  }catch{counts.waiting++;}
+ }
  const airtime=await reconcilePendingAirtime(admin);
  const historyDates=historyRows.map((row:O)=>Date.parse(str(row?.created_at))).filter(Number.isFinite).sort((a:number,b:number)=>a-b);
  const nearestTimeDifferences=unlinked.map((o:any)=>{
@@ -187,6 +266,6 @@ Deno.serve(async(req:Request)=>{
   oldest_created_at:historyDates.length?new Date(historyDates[0]).toISOString():null,
   newest_created_at:historyDates.length?new Date(historyDates[historyDates.length-1]).toISOString():null,
   first_row_keys:historyRows.length?Object.keys(historyRows[0]).slice(0,30):[],
-  recovery:recoveryDiagnostics,nearest_service_country_seconds:nearestTimeDifferences},
+  complete:historyComplete,completion_reason:historyCompletionReason,recovery:recoveryDiagnostics,nearest_service_country_seconds:nearestTimeDifferences},
   airtime,checked_at:new Date().toISOString()});
 });
