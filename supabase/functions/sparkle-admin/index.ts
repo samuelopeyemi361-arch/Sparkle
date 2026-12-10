@@ -95,6 +95,111 @@ Deno.serve(async (req: Request) => {
       return reply({ success: true, users: usersWithVerification, page, limit, total: count ?? null });
     }
 
+    if (action === "delete_unverified_user") {
+      const targetId = str(body.user_id);
+      if (!/^[0-9a-f-]{36}$/i.test(targetId) || body.confirmation !== "DELETE") {
+        return reply({ success: false, error: "Confirm deletion and choose a valid customer account." }, 400);
+      }
+      if (targetId === actor.id) {
+        return reply({ success: false, error: "You cannot delete your own administrator account." }, 409);
+      }
+
+      const { data: targetProfile, error: profileError } = await admin
+        .from("profiles").select("id,email,role,created_at").eq("id", targetId).maybeSingle();
+      if (profileError) throw new Error("Could not verify the selected customer account.");
+      if (!targetProfile) return reply({ success: false, error: "Customer account not found." }, 404);
+      if (targetProfile.role !== "customer") {
+        return reply({ success: false, error: "Only customer accounts can be deleted here." }, 409);
+      }
+
+      // Verification must come from Supabase Auth, never editable profile fields.
+      const { data: authRecord, error: authLookupError } = await admin.auth.admin.getUserById(targetId);
+      if (authLookupError || !authRecord?.user) {
+        return reply({ success: false, error: "Could not verify this account's authentication record." }, 409);
+      }
+      const targetAuthUser = authRecord.user;
+      if (!targetAuthUser.email) {
+        return reply({ success: false, error: "This account has no email address to verify; it was not deleted." }, 409);
+      }
+      if (targetAuthUser.email_confirmed_at || targetAuthUser.confirmed_at) {
+        return reply({ success: false, error: "This customer's email is verified. Verified accounts cannot be deleted from this action." }, 409);
+      }
+
+      const wallet = await admin.from("wallets").select("balance").eq("user_id", targetId).maybeSingle();
+      if (wallet.error) throw new Error("Could not check the customer's wallet. No deletion was performed.");
+      const walletBalance = Number(wallet.data?.balance || 0);
+      if (!Number.isFinite(walletBalance) || Math.abs(walletBalance) > 0.000001) {
+        return reply({ success: false, error: "This account has a non-zero wallet balance. It must be reviewed instead of deleted." }, 409);
+      }
+
+      // Preserve every financial, payment, purchase, virtual-number, and referral record.
+      const activityChecks = await Promise.all([
+        admin.from("wallet_transactions").select("user_id", { count: "exact", head: true }).eq("user_id", targetId),
+        admin.from("wallet_transaction").select("user_id", { count: "exact", head: true }).eq("user_id", targetId),
+        admin.from("sparkle_sms_otp_orders").select("user_id", { count: "exact", head: true }).eq("user_id", targetId),
+        admin.from("sparkle_fleexa_smsotp_orders").select("user_id", { count: "exact", head: true }).eq("user_id", targetId),
+        admin.from("sparkle_recharge_pin_orders").select("user_id", { count: "exact", head: true }).eq("user_id", targetId),
+        admin.from("sparkle_referral_withdrawals").select("user_id", { count: "exact", head: true }).eq("user_id", targetId),
+        admin.from("sparkle_referral_rewards").select("referrer_user_id", { count: "exact", head: true }).eq("referrer_user_id", targetId),
+        admin.from("sparkle_referral_rewards").select("referred_user_id", { count: "exact", head: true }).eq("referred_user_id", targetId),
+        admin.from("paystack_dedicated_accounts").select("user_id", { count: "exact", head: true }).eq("user_id", targetId),
+      ]);
+      if (activityChecks.some((check: any) => check.error)) {
+        throw new Error("Could not verify all account activity. No deletion was performed.");
+      }
+      const activityLabels = [
+        "wallet transactions", "legacy wallet transactions", "Virtual Number orders",
+        "legacy Virtual Number orders", "recharge PIN orders", "referral withdrawals",
+        "referral rewards earned", "referral reward history", "Paystack dedicated account"
+      ];
+      const activity = activityChecks
+        .map((check: any, index: number) => ({ name: activityLabels[index], count: Number(check.count || 0) }))
+        .filter((item: any) => item.count > 0);
+      if (activity.length) {
+        return reply({
+          success: false,
+          error: "This account has financial or service history and cannot be deleted. Its records have been kept.",
+          blocked_by: activity
+        }, 409);
+      }
+
+      // Delete the Auth identity first. If Supabase rejects it (for example, due to owned Storage files),
+      // no local account data is removed.
+      const { error: deleteAuthError } = await admin.auth.admin.deleteUser(targetId);
+      if (deleteAuthError) {
+        return reply({ success: false, error: deleteAuthError.message || "Supabase could not delete this account." }, 409);
+      }
+
+      // This project stores some account tables without Auth foreign keys, so clean only
+      // zero-value wallet/profile and non-financial account data after the Auth deletion.
+      const cleanup = await Promise.all([
+        admin.from("sparkle_notifications").delete().eq("user_id", targetId),
+        admin.from("sparkle_transaction_pins").delete().eq("user_id", targetId),
+        admin.from("wallets").delete().eq("user_id", targetId),
+        admin.from("profiles").delete().eq("id", targetId),
+      ]);
+      const cleanupComplete = cleanup.every((result: any) => !result.error);
+      const { error: auditError } = await admin.from("sparkle_admin_audit_logs").insert({
+        actor_user_id: actor.id,
+        action: "delete_unverified_user",
+        target_user_id: targetId,
+        details: {
+          target_email: targetAuthUser.email,
+          account_created_at: targetAuthUser.created_at || targetProfile.created_at || null,
+          deleted_auth_user: true,
+          wallet_balance_at_deletion: walletBalance,
+          cleanup_complete: cleanupComplete
+        }
+      });
+      return reply({
+        success: true,
+        user_id: targetId,
+        email: targetAuthUser.email,
+        cleanup_complete: cleanupComplete,
+        audit_logged: !auditError
+      });
+    }
+
     if (action === "transactions") {
       const page = int(body.page, 1, 1, 100000);
       const limit = int(body.limit, 50, 1, 100);
