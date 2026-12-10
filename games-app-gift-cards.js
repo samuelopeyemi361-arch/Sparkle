@@ -431,7 +431,9 @@
       setStatus("giftCards", error && error.message
         ? error.message
         : "Could not check every GSubz brand. Tap Refresh to retry.", "error");
-      throw error;
+      // This loader is started in the background by the page-opening handler.
+      // Report the failure in the page status without creating an unhandled rejection.
+      return null;
     }).finally(function () {
       giftPreloadPromise = null;
     });
