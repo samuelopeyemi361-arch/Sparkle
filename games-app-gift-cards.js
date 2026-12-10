@@ -12,7 +12,7 @@
   var giftPreloadPromise = null;
   var cataloguePageOrigin = { gamesTopup: "home", giftCards: "home" };
 
-  var STORAGE_PREFIX = "thesparkle:gsubz-games:v4:";
+  var STORAGE_PREFIX = "thesparkle:gsubz-games:v5:";
 
   function readPersistentCache(key) {
     try {
@@ -340,37 +340,104 @@
 
   async function preloadGiftCardProducts() {
     if (giftPreloadPromise || !catalogueCache) return giftPreloadPromise;
-    var candidates = catalogueCache.games.filter(function (game) {
-      return game && game.catalogueLoaded !== true &&
-        GIFT_CARD_BRAND_PATTERN.test(String(game.name || ""));
-    });
-    if (!candidates.length) return Promise.resolve();
 
     giftPreloadPromise = (async function () {
-      var loaded = 0;
-      var failed = 0;
-      for (var i = 0; i < candidates.length; i++) {
-        var game = candidates[i];
-        setStatus("giftCards", "Loading gift-card products " + (i + 1) + " of " + candidates.length + "…", "info");
-        try {
-          await ensureGameDetails(game, game.gameID);
-          loaded++;
-        } catch (_) {
-          failed++;
+      // Do not rely on a fixed brand-name allowlist. Ask GSubz to inspect
+      // every listed brand, then classify each one using its actual products.
+      setStatus("giftCards", "Checking all GSubz brands for gift-card products…", "info");
+      var data = await gsubzGet("catalogue");
+      var supplierGames = Array.isArray(data.games) ? data.games : [];
+      if (!supplierGames.length) {
+        throw new Error("GSubz returned no brands for the complete catalogue check.");
+      }
+
+      function countProducts(lines) {
+        return (Array.isArray(lines) ? lines : []).reduce(function (total, line) {
+          return total + (Array.isArray(line && line.products) ? line.products.length : 0);
+        }, 0);
+      }
+
+      function isComplete(game) {
+        if (!game || game.catalogueLoaded !== true || !Array.isArray(game.lines)) return false;
+        var expected = Math.max(0, Number(game.products) || 0);
+        return expected === 0 || countProducts(game.lines) >= expected;
+      }
+
+      var checkedGames = supplierGames.map(function (game) {
+        var key = String(game && game.gameID || "");
+        var existing = productDetailsCache[key] || readPersistentCache("products:" + key);
+        var selected = game;
+
+        // Keep an earlier complete product list if this supplier pass was
+        // interrupted, but never treat an incomplete response as complete.
+        if (!isComplete(game) && isComplete(existing)) {
+          selected = Object.assign({}, game, existing, {
+            gameID: game.gameID,
+            name: game.name || existing.name,
+            image: game.image || existing.image,
+            catalogueLoaded: true,
+            detailsNotRequested: false
+          });
+        } else if (isComplete(game)) {
+          selected = Object.assign({}, game, {
+            catalogueLoaded: true,
+            detailsNotRequested: false
+          });
+        } else {
+          selected = Object.assign({}, game, {
+            lines: Array.isArray(game.lines) ? game.lines : [],
+            catalogueLoaded: false,
+            detailsNotRequested: false,
+            catalogueError: game.catalogueError ||
+              "GSubz has not returned the complete product list for this brand yet."
+          });
         }
-        renderBrandCards("giftCards");
-      }
-      if (failed) {
-        setStatus("giftCards", loaded + " of " + candidates.length +
-          " gift-card product lists loaded completely. " + failed +
-          " need another supplier check; use Refresh to retry.", "error");
+
+        if (isComplete(selected)) {
+          productDetailsCache[key] = selected;
+          writePersistentCache("products:" + key, selected, CACHE_TTL_MS);
+        }
+        return selected;
+      });
+
+      catalogueCache.games = checkedGames;
+      catalogueCache.loadedAt = Date.now();
+      catalogueCache.expiresAt = Date.now() + CACHE_TTL_MS;
+      catalogueCache.partial = data.partial === true ||
+        checkedGames.some(function (game) { return !isComplete(game); });
+      catalogueCache.rateLimited = data.rateLimited === true;
+      writePersistentCache("catalogue", { games: checkedGames }, CACHE_TTL_MS);
+
+      renderBrandCards("giftCards");
+      renderBrandCards("gamesTopup");
+
+      var giftBrands = checkedGames.filter(function (game) {
+        return isComplete(game) && categoryLines(game, "giftCards").length > 0;
+      }).length;
+      var unresolved = checkedGames.filter(function (game) { return !isComplete(game); }).length;
+
+      if (unresolved) {
+        setStatus("giftCards", giftBrands + " confirmed gift-card brands found. " +
+          unresolved + " of " + checkedGames.length +
+          " supplier brands could not be fully checked yet. Tap Refresh to retry the remaining checks.",
+          "error");
       } else {
-        setStatus("giftCards", "All " + loaded +
-          " gift-card brand product lists are fully loaded, including their country, stock and price options.", "success");
+        setStatus("giftCards", "All " + checkedGames.length +
+          " GSubz brands checked. " + giftBrands +
+          " gift-card brands are shown with their supplier-confirmed country, stock and price options.",
+          "success");
       }
-    })().finally(function () {
+    })().catch(function (error) {
+      setStatus("giftCards", error && error.message
+        ? error.message
+        : "Could not check every GSubz brand. Tap Refresh to retry.", "error");
+      // This loader is started in the background by the page-opening handler.
+      // Report the failure in the page status without creating an unhandled rejection.
+      return null;
+    }).finally(function () {
       giftPreloadPromise = null;
     });
+
     return giftPreloadPromise;
   }
   // The list endpoint does not label brands by product type. Brand names are
