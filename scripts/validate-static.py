@@ -52,6 +52,23 @@ def main():
         if result.returncode:
             raise SystemExit(f"Inline script {index} failed syntax check:\n{result.stderr}")
         checked += 1
+
+    # Validate the separately loaded GSubz catalogue script too. It contains
+    # the live Gift Cards and Games catalogue logic and is not an inline script.
+    catalogue_script = ROOT / "games-app-gift-cards.js"
+    if not catalogue_script.is_file():
+        raise SystemExit("GSubz games and gift-card catalogue script is missing")
+    result = subprocess.run(
+        ["node", "--check", str(catalogue_script)],
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode:
+        raise SystemExit(f"games-app-gift-cards.js failed syntax check:\\n{result.stderr}")
+    checked += 1
+    if 'gsubzGet("catalogue")' not in catalogue_script.read_text(encoding="utf-8"):
+        raise SystemExit("Gift-card catalogue must classify every supplier brand from its product details")
+
     with (ROOT / "vercel.json").open(encoding="utf-8") as f:
         json.load(f)
     ET.parse(ROOT / "sitemap.xml")
@@ -90,7 +107,7 @@ def main():
         if marker not in webhook_source:
             raise SystemExit(f"Paystack webhook security check failed: missing {marker}")
 
-    print(f"PASS: {checked} inline JavaScript blocks, production invariants, Paystack webhook guardrails, sitemap.xml ({len(sitemap_urls)} URLs), vercel.json, robots.txt, favicon.svg")
+    print(f"PASS: {checked} inline and catalogue JavaScript checks, production invariants, Paystack webhook guardrails, sitemap.xml ({len(sitemap_urls)} URLs), vercel.json, robots.txt, favicon.svg")
 
 if __name__ == "__main__":
     main()
