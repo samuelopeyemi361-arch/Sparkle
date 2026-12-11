@@ -172,7 +172,7 @@
         item.redemption_type, item.delivery_type
       ];
       if (descriptiveValues.some(function (value) {
-        return /instant[\\s_-]*use/i.test(String(value || ""));
+        return /instant[\s_-]*use/i.test(String(value || ""));
       })) return true;
     }
     return false;
