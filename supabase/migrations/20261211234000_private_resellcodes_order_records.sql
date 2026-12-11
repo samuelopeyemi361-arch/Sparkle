@@ -38,7 +38,7 @@ begin
     return jsonb_build_object('success', false, 'error', 'Invalid purchase reference.');
   end if;
 
-  if lower(trim(coalesce(p_service, ''))) not in ('gift card', 'game & app top up', 'telegram top up') then
+  if lower(trim(coalesce(p_service, ''))) not in ('gift card', 'game & app top up', 'telegram top up', 'telegram stars', 'telegram premium') then
     return jsonb_build_object('success', false, 'error', 'Unsupported digital service.');
   end if;
 
