@@ -11,6 +11,10 @@
   var selectedProduct = null;
   var starsQuantity = 50;
   var premiumMonths = 3;
+  var serverQuote = null, serverQuoteKey = "", serverQuoteLoadedAt = 0;
+  var quoteLoading = false, quoteError = "", quoteRequestSequence = 0;
+  var purchaseInProgress = false, pendingReference = "", pendingPollSequence = 0;
+  try { pendingReference = window.sessionStorage.getItem("thesparkle:telegram:pending") || ""; } catch (_) {}
 
   function byId(id) {
     return document.getElementById(id);
@@ -210,23 +214,223 @@
     return /^[A-Za-z0-9_]{5,32}$/.test(String(value || "").replace(/^@+/, ""));
   }
 
-  function currentProductPrice() {
-    if (!catalogue.rate || !selectedProduct) return null;
-    if (selectedProduct === "stars") {
-      var minimum = catalogue.stars.min || 50;
-      var maximum = catalogue.stars.max || 10000;
-      if (!Number.isInteger(starsQuantity) || starsQuantity < minimum || starsQuantity > maximum) return null;
-      if (catalogue.stars.tiers) {
-        var tier = catalogue.stars.tiers.find(function (item) { return item.quantity === starsQuantity; });
-        return tier ? Math.ceil(tier.priceUsd * catalogue.rate) : null;
-      }
-      return Math.ceil(catalogue.stars.unitPriceUsd * starsQuantity * catalogue.rate);
-    }
-    var plan = catalogue.premium.find(function (item) { return item.months === premiumMonths; });
-    return plan ? Math.ceil(plan.priceUsd * catalogue.rate) : null;
+  function currentSelectionKey() {
+    if (!selectedProduct) return "";
+    return selectedProduct === "stars" ? "stars:" + String(starsQuantity) : "premium:" + String(premiumMonths);
   }
 
-  function renderTelegramDetails() {
+  function currentProductPrice() {
+    if (!serverQuote || serverQuoteKey !== currentSelectionKey()) return null;
+    var amount = Number(serverQuote.amountNgn);
+    return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
+  }
+
+  async function refreshServerQuote() {
+    if (!selectedProduct || typeof supabaseClient === "undefined" || !supabaseClient.functions) return;
+    var sequence = ++quoteRequestSequence;
+    var key = currentSelectionKey();
+    serverQuote = null;
+    serverQuoteKey = "";
+    serverQuoteLoadedAt = 0;
+    quoteLoading = true;
+    quoteError = "";
+    updateOrderSummary();
+    try {
+      var body = { action: "quote", type: selectedProduct,
+        quantity: selectedProduct === "stars" ? starsQuantity : undefined,
+        months: selectedProduct === "premium" ? premiumMonths : undefined };
+      var result = await supabaseClient.functions.invoke("sparkle-telegram-purchase", { body: body });
+      if (sequence !== quoteRequestSequence) return;
+      if (result.error) throw new Error(result.data && result.data.error || result.error.message || "Could not verify the live Telegram price.");
+      if (!result.data || result.data.success !== true || !result.data.quote) {
+        throw new Error(result.data && result.data.error || "The live Telegram price is unavailable.");
+      }
+      if (key !== currentSelectionKey()) return;
+      serverQuote = result.data.quote;
+      serverQuoteKey = key;
+      serverQuoteLoadedAt = Date.now();
+    } catch (error) {
+      if (sequence === quoteRequestSequence) quoteError = error && error.message ? error.message : "The live Telegram price is unavailable.";
+    } finally {
+      if (sequence === quoteRequestSequence) {
+        quoteLoading = false;
+        renderTelegramDetails(true);
+      }
+    }
+  }
+
+  function setPurchaseStatus(message, kind) {
+    var node = byId("telegramPurchaseStatus");
+    if (!node) return;
+    node.className = "tqs-purchase-status" + (kind ? " is-" + kind : "");
+    node.textContent = message || "";
+  }
+
+  function updatePurchaseAvailability() {
+    var button = byId("telegramPurchaseButton");
+    if (!button) return;
+    var pin = byId("telegramPin");
+    var pinValue = pin ? pin.value.trim() : "";
+    var ready = validTelegramUsername(currentTelegramUsername()) &&
+      /^\d{4}$/.test(pinValue) && currentProductPrice() != null &&
+      Date.now() - serverQuoteLoadedAt < 60000;
+    button.disabled = purchaseInProgress || !!pendingReference || !ready;
+    button.textContent = purchaseInProgress ? "Submitting order…" : (pendingReference ? "Order processing…" : "Confirm and Pay");
+    var check = byId("telegramCheckStatusButton");
+    if (check) check.hidden = !pendingReference;
+  }
+
+  function savePendingReference(reference) {
+    pendingReference = reference || "";
+    try {
+      if (pendingReference) window.sessionStorage.setItem("thesparkle:telegram:pending", pendingReference);
+      else window.sessionStorage.removeItem("thesparkle:telegram:pending");
+    } catch (_) {}
+    updatePurchaseAvailability();
+  }
+
+  function createTelegramRequestId() {
+    var value = window.crypto && typeof window.crypto.randomUUID === "function"
+      ? window.crypto.randomUUID()
+      : String(Date.now()) + "-" + String(Math.floor(Math.random() * 1000000000));
+    return value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 80);
+  }
+
+  function telegramWait(ms) {
+    return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
+  }
+
+  async function checkTelegramOrder(reference) {
+    var result = await supabaseClient.functions.invoke("sparkle-telegram-purchase", {
+      body: { action: "check", reference: reference }
+    });
+    if (result.error) throw new Error(result.data && result.data.error || result.error.message || "Could not check Telegram order status.");
+    return result.data || {};
+  }
+
+  function applyTelegramOrderResult(result, reference) {
+    var state = String(result && result.status || "").toLowerCase();
+    if (state === "successful" || (result && result.success === true)) {
+      savePendingReference("");
+      setPurchaseStatus("Telegram delivery is confirmed. Your wallet transaction is complete. Reference: " + (result.reference || reference), "success");
+      return "done";
+    }
+    if (state === "refunded") {
+      savePendingReference("");
+      setPurchaseStatus(result.error || "The supplier confirmed a refund. Your Sparkle wallet has been refunded.", "warning");
+      return "done";
+    }
+    if (state === "not_started") {
+      savePendingReference("");
+      setPurchaseStatus(result.error || "The Telegram order was not started. No wallet deduction was made.", "error");
+      return "not_started";
+    }
+    if (state === "pending") {
+      savePendingReference(reference);
+      setPurchaseStatus(result.error || result.message || "Your Telegram order is processing. Your funds remain reserved until the supplier confirms delivery. Do not order again.", "pending");
+      return "pending";
+    }
+    if (state === "not_found") {
+      setPurchaseStatus("No saved order is visible yet for reference " + reference + ". Check again before starting another order.", "warning");
+      return "not_found";
+    }
+    setPurchaseStatus(result.error || "Telegram order status is not confirmed. Do not submit another order.", "pending");
+    return "pending";
+  }
+
+  async function pollTelegramOrder(reference, attempts) {
+    var sequence = ++pendingPollSequence;
+    for (var i = 0; i < attempts; i++) {
+      if (pendingReference !== reference || sequence !== pendingPollSequence) return;
+      await telegramWait(5000);
+      if (pendingReference !== reference || sequence !== pendingPollSequence) return;
+      try {
+        var result = await checkTelegramOrder(reference);
+        if (applyTelegramOrderResult(result, reference) === "done") return;
+      } catch (error) {
+        setPurchaseStatus(error && error.message ? error.message : "Status check is temporarily unavailable. Your funds remain reserved.", "pending");
+      }
+    }
+    if (pendingReference === reference) {
+      setPurchaseStatus("Telegram is still processing. Your funds remain reserved. Use Check Order Status to refresh; do not submit another order.", "pending");
+    }
+  }
+
+  async function manuallyCheckTelegramOrder() {
+    if (!pendingReference || purchaseInProgress) return;
+    var reference = pendingReference;
+    purchaseInProgress = true;
+    updatePurchaseAvailability();
+    setPurchaseStatus("Checking the supplier’s Telegram order…", "pending");
+    try {
+      var result = await checkTelegramOrder(reference);
+      if (applyTelegramOrderResult(result, reference) === "pending") pollTelegramOrder(reference, 4);
+    } catch (error) {
+      setPurchaseStatus(error && error.message ? error.message : "Telegram status check failed. Your funds remain reserved.", "pending");
+    } finally {
+      purchaseInProgress = false;
+      updatePurchaseAvailability();
+    }
+  }
+
+  async function startTelegramPurchase() {
+    if (purchaseInProgress || pendingReference || !selectedProduct) return;
+    var username = currentTelegramUsername();
+    var pinInput = byId("telegramPin");
+    var pin = pinInput ? pinInput.value.trim() : "";
+    if (!validTelegramUsername(username)) {
+      setPurchaseStatus("Enter a valid public Telegram username before continuing.", "error");
+      return;
+    }
+    if (!/^\d{4}$/.test(pin)) {
+      setPurchaseStatus("Enter your 4-digit transaction PIN.", "error");
+      if (pinInput) pinInput.focus();
+      return;
+    }
+    if (!serverQuote || serverQuoteKey !== currentSelectionKey() || Date.now() - serverQuoteLoadedAt >= 60000) {
+      setPurchaseStatus("Refreshing the live supplier price. Review the updated total before confirming payment.", "pending");
+      await refreshServerQuote();
+      setPurchaseStatus("The live price has been refreshed. Review your order and press Confirm and Pay again.", "warning");
+      return;
+    }
+
+    var requestId = createTelegramRequestId();
+    var reference = "SPK-TG-" + requestId;
+    purchaseInProgress = true;
+    updatePurchaseAvailability();
+    setPurchaseStatus("Verifying your PIN and submitting the Telegram order…", "pending");
+    var body = {
+      action: "purchase", type: selectedProduct, telegram_username: username,
+      quantity: selectedProduct === "stars" ? starsQuantity : undefined,
+      months: selectedProduct === "premium" ? premiumMonths : undefined,
+      expected_amount_ngn: currentProductPrice(), pin: pin, request_id: requestId
+    };
+    try {
+      var result = await supabaseClient.functions.invoke("sparkle-telegram-purchase", { body: body });
+      if (pinInput) pinInput.value = "";
+      if (result.error) {
+        var checked = await checkTelegramOrder(reference).catch(function () { return null; });
+        if (checked && checked.status && checked.status !== "not_found") {
+          if (applyTelegramOrderResult(checked, reference) === "pending") pollTelegramOrder(reference, 5);
+        } else {
+          savePendingReference(reference);
+          setPurchaseStatus(result.data && result.data.error || result.error.message || "The response is uncertain. Check this same reference before trying again: " + reference, "warning");
+        }
+      } else {
+        var response = result.data || {};
+        if (applyTelegramOrderResult(response, reference) === "pending") pollTelegramOrder(reference, 6);
+      }
+    } catch (error) {
+      if (pinInput) pinInput.value = "";
+      savePendingReference(reference);
+      setPurchaseStatus(error && error.message ? error.message : "The Telegram response is uncertain. Check this order before trying again.", "warning");
+      pollTelegramOrder(reference, 5);
+    } finally {
+      purchaseInProgress = false;
+      updatePurchaseAvailability();
+    }
+  }
+  function renderTelegramDetails(skipQuoteRefresh) {
     var details = byId("telegramDetails");
     var products = byId("telegramProducts");
     if (!details || !products || !selectedProduct) return;
@@ -268,7 +472,7 @@
     var price = currentProductPrice();
     var balance = getWalletBalance();
     var quantity = selectedProduct === "stars" ? starsQuantity.toLocaleString("en-NG") + " Stars" : premiumMonths + " Months";
-    var priceLabel = price == null ? "Price unavailable" : formatNaira(price);
+    var priceLabel = price == null ? (quoteLoading ? "Checking live price…" : "Price unavailable") : formatNaira(price);
     var nameLabel = selectedProduct === "stars" ? "Stars" : "Premium plan";
 
     details.innerHTML =
