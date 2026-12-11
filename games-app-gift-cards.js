@@ -1448,6 +1448,12 @@
     parts.list.hidden = true;
     if (parts.search) parts.search.closest(".sag-search-wrap").hidden = true;
     parts.details.hidden = false;
+    // The refresh control belongs to the brand catalogue, not the region picker.
+    if (mode === "gamesTopup") {
+      var gamesSearchField = document.getElementById("sagGamesSearch");
+      var gamesToolbar = gamesSearchField && gamesSearchField.closest(".sag-toolbar");
+      if (gamesToolbar) gamesToolbar.hidden = true;
+    }
 
     function header() {
       return '<div class="sag-details-head"><button type="button" class="sag-back-button" data-sag-back="' + mode + '">← Back to catalogue</button><div><span class="sag-kicker">' + (mode === "giftCards" ? 'GIFT CARD BRAND' : 'GAME & APP TOP-UP') + '</span><h2>' + escapeHtml(game.name) + '</h2>' +
@@ -2092,6 +2098,11 @@
         if (parts.details) parts.details.hidden = true;
         if (parts.list) parts.list.hidden = false;
         if (parts.search) parts.search.closest(".sag-search-wrap").hidden = false;
+        if (mode === "gamesTopup") {
+          var gamesSearchField = document.getElementById("sagGamesSearch");
+          var gamesToolbar = gamesSearchField && gamesSearchField.closest(".sag-toolbar");
+          if (gamesToolbar) gamesToolbar.hidden = false;
+        }
         selectedDetails[mode] = null;
       }
     });
