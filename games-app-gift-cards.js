@@ -658,7 +658,7 @@
           '<div class="sag-product-top"><span class="sag-stock ' + stock.css + '">' + stock.label + '</span><span class="sag-product-kind">' + kindLabel + '</span></div>' +
           '<h4>' + escapeHtml(product.name || product.productID || "Product") + '</h4>' +
           '<div class="sag-product-price">' + (sell == null ? 'Price unavailable' : formatNaira(sell)) + '</div>' +
-          '<div class="sag-product-meta">' + (product.stockCount == null ? 'Remaining stock not supplied' : escapeHtml(String(product.stockCount)) + ' remaining') + '</div>' +
+          '<div class="sag-product-meta">' + (product.stockCount == null ? 'Stock count not supplied by supplier' : 'Stock remaining: ' + escapeHtml(String(product.stockCount))) + '</div>' +
           '<button type="button" class="sag-disabled-buy" disabled>' + (product.inStock === true ? 'Checkout coming soon' : stock.label) + '</button>' +
           '</article>';
       }).join("") + '</div></section>';
