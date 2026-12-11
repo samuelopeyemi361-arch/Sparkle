@@ -512,27 +512,30 @@
 
     details.innerHTML =
       '<div class="tqs-backbar"><button type="button" class="tqs-back" data-telegram-back>‹ Telegram services</button></div>' +
-      '<div class="tqs-context"><span class="tqs-context-art ' + (selectedProduct === "stars" ? "tqs-stars-art" : "tqs-premium-art") + '">' +
-        (selectedProduct === "stars" ? "✦" : "♛") + '</span><div><h2>' + title + '</h2><p>' + subtitle + '</p></div></div>' +
-      '<section class="tqs-card"><div class="tqs-section-heading"><span>' +
-        (selectedProduct === "stars" ? "SELECT STAR QUANTITY" : "CHOOSE SUBSCRIPTION") +
-        '</span><span>PRICE</span></div>' + selection + '</section>' +
-      '<section class="tqs-card tqs-order"><div class="tqs-section-heading">YOUR ORDER</div>' +
-        '<div class="tqs-notice">Enter the recipient’s public Telegram username, with or without @. You do not need their password or login code.</div>' +
+      '<div class="tqs-context"><span class="tqs-context-art tqs-telegram-mark">✈</span><div><h2>Telegram</h2><p>Top up Stars or gift Premium securely.</p></div></div>' +
+      '<section class="tqs-card tqs-order">' +
+        '<div class="tqs-order-top"><span class="tqs-micro-label">ORDER</span><div class="tqs-mode-switch" role="tablist" aria-label="Telegram order type">' +
+          '<button type="button" role="tab" aria-selected="' + (selectedProduct === "stars" ? "true" : "false") + '" class="' + (selectedProduct === "stars" ? "is-active" : "") + '" data-telegram-mode="stars">✦ Stars</button>' +
+          '<button type="button" role="tab" aria-selected="' + (selectedProduct === "premium" ? "true" : "false") + '" class="' + (selectedProduct === "premium" ? "is-active" : "") + '" data-telegram-mode="premium">♛ Premium</button>' +
+        '</div></div>' +
+        '<div class="tqs-selection"><div class="tqs-field-label">' + (selectedProduct === "stars" ? "Number of Stars" : "Premium duration") + '</div>' + selection + '</div>' +
         '<label class="tqs-field"><span>Telegram username</span>' +
           '<input id="telegramUsername" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="33" placeholder="@username" value="' + escapeHtml(window.__sparkleTelegramUsername || "") + '">' +
-          '<small>Use the public username of the person receiving the Stars or Premium.</small></label>' +
+          '<small class="tqs-helper">♙ Enter the recipient’s public username</small></label>' +
         '<label class="tqs-field"><span>4-digit transaction PIN</span>' +
           '<input id="telegramPin" type="password" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]*" placeholder="Enter transaction PIN">' +
-          '<small>Your PIN is verified securely by Sparkle. Never share it with anyone.</small></label>' +
+          '<small class="tqs-helper">⌑ Your PIN is verified securely by Sparkle</small></label>' +
+        '<div class="tqs-notice">No Telegram password or login code is required.</div>' +
+      '</section>' +
+      '<section class="tqs-card tqs-payment"><div class="tqs-micro-label">PAYMENT</div>' +
         '<div class="tqs-order-summary">' +
-          '<div class="tqs-summary-row"><span>' + nameLabel + '</span><strong>' + escapeHtml(quantity) + '</strong></div>' +
-          '<div class="tqs-summary-row"><span>Telegram username</span><strong>' + (usernameValid ? "@" + escapeHtml(currentTelegramUsername()) : "Not entered") + '</strong></div>' +
-          '<div class="tqs-summary-row"><span>Wallet balance</span><strong>' + (balance == null ? "Unavailable" : formatNaira(balance)) + '</strong></div>' +
-          '<div class="tqs-summary-row tqs-total"><span>Estimated total</span><strong>' + priceLabel + '</strong></div>' +
+          '<div class="tqs-summary-row"><span><i>▦</i> ' + nameLabel + '</span><strong>' + escapeHtml(quantity) + '</strong></div>' +
+          '<div class="tqs-summary-row"><span><i>♙</i> Recipient</span><strong>' + (usernameValid ? "@" + escapeHtml(currentTelegramUsername()) : "—") + '</strong></div>' +
+          '<div class="tqs-summary-row"><span><i>▣</i> Balance</span><strong>' + (balance == null ? "Unavailable" : formatNaira(balance)) + '</strong></div>' +
+          '<div class="tqs-summary-row tqs-total"><span><i>₦</i> Total</span><strong>' + priceLabel + '</strong></div>' +
         '</div>' +
         '<p class="tqs-footnote">' + (serverQuote && serverQuoteKey === currentSelectionKey()
-          ? "Price checked using current ReSellCodes pricing and the latest Bybit P2P USDT/NGN buy rate. It is checked again before the wallet is charged."
+          ? "Price checked using current supplier pricing and the latest Bybit P2P USDT/NGN buy rate. It is checked again before the wallet is charged."
           : (quoteLoading ? "Checking current supplier pricing and the Bybit P2P rate…" : (quoteError || "A current price is unavailable. Refresh before ordering."))) +
         '</p>' +
         '<button type="button" id="telegramPurchaseButton" class="tqs-purchase-button" data-telegram-purchase disabled>Confirm and Pay</button>' +
@@ -634,6 +637,12 @@
     if (!page || page.__telegramBound) return;
     page.__telegramBound = true;
     page.addEventListener("click", function (event) {
+      var modeButton = event.target.closest("[data-telegram-mode]");
+      if (modeButton) {
+        var nextMode = modeButton.getAttribute("data-telegram-mode");
+        if (nextMode !== selectedProduct) openProduct(nextMode);
+        return;
+      }
       var productButton = event.target.closest("[data-telegram-product]");
       if (productButton) {
         openProduct(productButton.getAttribute("data-telegram-product"));
@@ -752,6 +761,28 @@
         "body.dark-mode #dashboard #telegramPage .tqs-product-card,body.dark-mode #dashboard #telegramPage .tqs-card{background:#fff;border-color:#e5e7eb}",
         "body.dark-mode #dashboard #telegramPage .tqs-product-name,body.dark-mode #dashboard #telegramPage .tqs-context h2,body.dark-mode #dashboard #telegramPage .tqs-back,body.dark-mode #dashboard #telegramPage .tqs-summary-row strong{color:#111827}",
         "body.dark-mode #dashboard #telegramPage .tqs-field input{background:#fff;color:#111827;border-color:#e5e7eb}",
+        "#dashboard #telegramPage .tqs-payment{margin-top:14px}",
+        "#dashboard #telegramPage .tqs-order-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}",
+        "#dashboard #telegramPage .tqs-micro-label{color:#6b7280;font-size:11px;font-weight:750;letter-spacing:.08em}",
+        "#dashboard #telegramPage .tqs-mode-switch{display:flex;gap:3px;padding:3px;border:1px solid #f3f4f6;border-radius:9px;background:#f3f4f6}",
+        "#dashboard #telegramPage .tqs-mode-switch button{min-height:32px;padding:0 11px;border:1px solid transparent;border-radius:7px;background:transparent;color:#6b7280;font:600 11px system-ui;cursor:pointer}",
+        "#dashboard #telegramPage .tqs-mode-switch button.is-active{border-color:#e5e7eb;background:#fff;color:#111827;box-shadow:0 1px 2px rgba(17,24,39,.06)}",
+        "#dashboard #telegramPage .tqs-selection{margin-bottom:17px;padding-bottom:14px;border-bottom:1px solid #f3f4f6}",
+        "#dashboard #telegramPage .tqs-field-label{margin-bottom:8px;color:#374151;font-size:13px;font-weight:600}",
+        "#dashboard #telegramPage .tqs-helper{display:inline-flex!important;align-items:center;gap:5px;width:max-content;max-width:100%;margin-top:8px!important;padding:6px 9px;border-radius:7px;background:#f3f4f6;color:#6b7280!important;font-size:10px!important;line-height:1.35}",
+        "#dashboard #telegramPage .tqs-field{margin-bottom:15px;font-size:13px;color:#374151}",
+        "#dashboard #telegramPage .tqs-field input{height:46px;border-radius:9px;font-size:14px}",
+        "#dashboard #telegramPage .tqs-notice{margin:2px 0 0;padding:9px 10px;font-size:10px}",
+        "#dashboard #telegramPage .tqs-summary-row{align-items:center;padding:12px 0;font-size:12px}",
+        "#dashboard #telegramPage .tqs-summary-row span{display:flex;align-items:center;gap:9px}",
+        "#dashboard #telegramPage .tqs-summary-row span i{display:inline-grid;place-items:center;width:29px;height:29px;border-radius:7px;background:#f3f4f6;color:#6b7280;font-size:13px;font-style:normal}",
+        "#dashboard #telegramPage .tqs-summary-row strong{font-size:13px}",
+        "#dashboard #telegramPage .tqs-context-art.tqs-telegram-mark{width:28px;height:28px;flex-basis:28px;border:0;border-radius:50%;background:#374151;color:#fff;font-size:15px}",
+        "#dashboard #telegramPage .tqs-context h2{font-size:21px}",
+        "#dashboard #telegramPage .tqs-tier-list,#dashboard #telegramPage .tqs-plan-list{gap:4px}",
+        "#dashboard #telegramPage .tqs-tier,#dashboard #telegramPage .tqs-plan{padding:9px 10px;border:1px solid #e5e7eb;border-radius:8px}",
+        "#dashboard #telegramPage .tqs-tier.is-selected,#dashboard #telegramPage .tqs-plan.is-selected{border-color:#cbd5e1;background:#f8fafc}",
+        "@media(max-width:380px){#dashboard #telegramPage .tqs-order-top{align-items:flex-start;flex-direction:column}#dashboard #telegramPage .tqs-mode-switch{width:100%}#dashboard #telegramPage .tqs-mode-switch button{flex:1}}",
         "@media(max-width:360px){#dashboard #telegramPage .tqs-product-grid{gap:10px}#dashboard #telegramPage .tqs-product-card,#dashboard #telegramPage .tqs-card{padding:10px}#dashboard #telegramPage .tqs-product-art{font-size:44px}#dashboard #telegramPage .tqs-product-name{font-size:13px}}"
       ].join("\n");
       document.head.appendChild(style);
