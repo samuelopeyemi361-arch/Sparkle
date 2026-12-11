@@ -1174,7 +1174,7 @@
           '<label class="sag-denom-search-wrap"><span aria-hidden="true">⌕</span><input id="sagTopupDenomSearch" type="search" placeholder="Search packages" autocomplete="off" aria-label="Search top-up packages"></label>' +
           '<div class="sag-denom-list" id="sagTopupDenomList">' + rows + '</div>' +
           '<div class="sag-denom-no-results" id="sagTopupDenomNoResults" hidden>No matching packages.</div></section>' +
-          '<section class="sag-order-card"><div class="sag-denom-section-label">YOUR ORDER</div>' +
+          '<section class="sag-order-card"><div class="sag-denom-section-label">PAYMENT SUMMARY</div>' +
           '<div class="sag-order-notice">' + escapeHtml(notice) + '</div>' +
           requirementMarkup +
           '<div class="sag-denom-section-label sag-quantity-label">QUANTITY</div>' +
@@ -1373,7 +1373,7 @@
           '<label class="sag-denom-search-wrap"><span aria-hidden="true">⌕</span><input id="sagDenomSearch" type="search" placeholder="Denominations" autocomplete="off" aria-label="Search denominations"></label>' +
           '<div class="sag-denom-list" id="sagDenomList">' + rows + '</div>' +
           '<div class="sag-denom-no-results" id="sagDenomNoResults" hidden>No matching denominations.</div></section>' +
-          '<section class="sag-order-card"><div class="sag-denom-section-label">YOUR ORDER</div>' +
+          '<section class="sag-order-card"><div class="sag-denom-section-label">PAYMENT SUMMARY</div>' +
           '<div class="sag-order-notice">' + escapeHtml(notice) + '</div>' +
           '<div class="sag-denom-section-label sag-quantity-label">QUANTITY</div>' +
           '<div class="sag-quantity-row"><div class="sag-quantity-stepper">' +
