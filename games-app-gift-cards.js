@@ -297,7 +297,6 @@
     }
     addTelegram(results[2], "telegram_stars", "Telegram Stars");
     addTelegram(results[3], "telegram_premium", "Telegram Premium");
-
     if (!games.length) throw new Error("ReSellCodes returned no available gift cards or top-up categories.");
     return { status: "successful", games: games };
   }
@@ -536,8 +535,7 @@
         var giftProducts = (Array.isArray(line.products) ? line.products : []).filter(function (product) {
           return isGiftProduct(product, line);
         });
-        if (giftProducts.length) matched.push(Object.assign({}, line, { products: giftProducts }));
-        return matched;
+        if (giftProducts.length) matched.push(Object.assign({}, line, { products: giftProducts }));        return matched;
       }
       if (isTopupLine(line)) matched.push(line);
       return matched;
@@ -608,7 +606,7 @@
           return product.inStock === true;
         });
       });
-      var image = /^https:\/\//i.test(String(game.image || "")) ? game.image : "";
+      var image = /^https?:\/\//i.test(String(game.image || "")) ? game.image : "";
       var summary = game.catalogueType === "gift_group"
         ? Number(game.regionCount || 0) + (Number(game.regionCount || 0) === 1 ? " region" : " regions")
         : item.loaded
@@ -618,6 +616,12 @@
       var priceText = item.loaded
         ? (lowest != null ? 'From ' + formatNaira(lowest) : (hasAvailableOffer ? 'Price temporarily unavailable' : 'No confirmed stock'))
         : (game.catalogueError ? 'Tap to retry prices' : 'Open for live prices');
+      if (mode === "giftCards") {
+        return '<button type="button" class="sag-brand-card sag-gift-brand-card" data-sag-open="giftCards" data-game-id="' + escapeHtml(game.gameID) + '">' +
+          '<span class="sag-brand-mark sag-gift-brand-art">' +
+          (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<span>' + escapeHtml(String(game.name || "?").slice(0, 1)) + '</span>') +
+          '</span><span class="sag-gift-brand-title">' + escapeHtml(brandTitle(game, mode)) + '</span></button>';
+      }
       return '<article class="sag-brand-card">' +
         '<div class="sag-brand-mark">' +
         (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<span>' + escapeHtml(String(game.name || "?").slice(0, 1)) + '</span>') +
@@ -877,7 +881,7 @@
 
     var pagesHtml = [
       '<section class="page" id="gamesTopupPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="gamesTopup">‹</button><h1>Games &amp; App Top Up</h1></div><p class="sag-page-intro">Choose a game or app to view available top-up options and supported account regions.</p><div class="sag-toolbar"><div class="sag-search-wrap"><input id="sagGamesSearch" class="sag-search" type="search" placeholder="Search games and apps" autocomplete="off"></div><button type="button" class="sag-refresh" id="sagGamesRefresh">↻ Refresh</button></div><div id="sagGamesStatus" class="sag-status" aria-live="polite"></div><div id="sagGamesList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGamesDetails" hidden></div><div class="sag-catalogue-foot">Catalogue checks are read-only. No wallet money is deducted while browsing.</div></div></section>',
-      '<section class="page" id="giftCardsPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="giftCards">‹</button><h1>Gift Cards</h1></div><p class="sag-page-intro">Choose a gift-card brand, then select a country or region and denomination actually supported by ReSellCodes.</p><div class="sag-toolbar"><div class="sag-search-wrap"><input id="sagGiftSearch" class="sag-search" type="search" placeholder="Search gift-card brands" autocomplete="off"></div><button type="button" class="sag-refresh" id="sagGiftRefresh">↻ Refresh</button></div><div id="sagGiftStatus" class="sag-status" aria-live="polite"></div><div id="sagGiftList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGiftDetails" hidden></div><div class="sag-catalogue-foot">Only Supplier-confirmed gift-card products are shown. Availability is specific to each country, region and denomination; browsing does not deduct wallet money.</div></div></section>'
+      '<section class="page" id="giftCardsPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="giftCards">‹</button><h1>Gift cards</h1></div><div class="sag-toolbar sag-gift-toolbar"><div class="sag-search-wrap sag-gift-search-wrap"><span class="sag-gift-search-icon" aria-hidden="true">⌕</span><input id="sagGiftSearch" class="sag-search" type="search" placeholder="Search a brand" autocomplete="off" aria-label="Search a gift card brand"></div></div><div id="sagGiftStatus" class="sag-status" aria-live="polite"></div><div id="sagGiftList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGiftDetails" hidden></div><div class="sag-catalogue-foot">Country and denomination availability is confirmed by the supplier. Browsing does not deduct wallet money.</div></div></section>'
     ];
     pagesHtml.forEach(function (html) {
       var holder = document.createElement("div");
@@ -949,6 +953,29 @@
         "#dashboard .sag-product-meta{font-size:8px;color:#8a96a8;margin:2px 0 7px}",
         "#dashboard .sag-disabled-buy{width:100%;border:1px solid #e1e7ef;background:#f2f4f7;color:#8490a0;border-radius:8px;padding:7px 5px;font-size:9px;font-weight:850;cursor:not-allowed}",
         "#dashboard .sag-catalogue-foot{font-size:10px;line-height:1.5;color:#7a8799;margin-top:11px;padding:9px 10px;background:#f7f9fc;border-radius:10px}",
+        "#dashboard #giftCardsPage .sag-page{max-width:760px;padding:0 2px 24px;background:#f8f9fa}",
+        "#dashboard #giftCardsPage .data-topbar{margin-bottom:16px}",
+        "#dashboard #giftCardsPage .data-topbar h1{font-size:22px;font-weight:750;letter-spacing:-.03em;color:#111827}",
+        "#dashboard #giftCardsPage .sag-gift-toolbar{display:block;margin:0 0 14px}",
+        "#dashboard #giftCardsPage .sag-gift-search-wrap{position:relative;width:100%}",
+        "#dashboard #giftCardsPage .sag-gift-search-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:22px;line-height:1;color:#9ca3af;pointer-events:none}",
+        "#dashboard #giftCardsPage .sag-search{height:44px;border:1px solid #e5e7eb;border-radius:10px;padding:0 13px 0 42px;background:#fff;color:#111827;font-size:14px;font-weight:400;box-shadow:none}",
+        "#dashboard #giftCardsPage .sag-search::placeholder{color:#9ca3af;opacity:1}",
+        "#dashboard #giftCardsPage .sag-status.is-success{display:none}",
+        "#dashboard #giftCardsPage .sag-brand-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}",
+        "#dashboard #giftCardsPage .sag-brand-card.sag-gift-brand-card{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px;width:100%;min-width:0;padding:12px;border:1px solid #e5e7eb;border-radius:12px;background:#fff;box-shadow:none;color:#111827;text-align:left;cursor:pointer;font:inherit}",
+        "#dashboard #giftCardsPage .sag-brand-card.sag-gift-brand-card:active{background:#f9fafb}",
+        "#dashboard #giftCardsPage .sag-brand-mark.sag-gift-brand-art{display:grid;place-items:center;width:100%;height:auto;aspect-ratio:1/1;flex:0 0 auto;overflow:hidden;border-radius:9px;background:#f8f9fa}",
+        "#dashboard #giftCardsPage .sag-brand-mark.sag-gift-brand-art .sag-brand-image{display:block;width:100%;height:100%;object-fit:contain;background:transparent}",
+        "#dashboard #giftCardsPage .sag-brand-mark.sag-gift-brand-art>span{font-size:34px;font-weight:700;color:#6b7280}",
+        "#dashboard #giftCardsPage .sag-gift-brand-title{display:block;min-width:0;overflow:hidden;color:#111827;font-size:14px;font-weight:650;line-height:1.35;text-overflow:ellipsis;white-space:nowrap}",
+        "#dashboard #giftCardsPage .sag-catalogue-foot{margin-top:14px;background:transparent;padding:0;color:#9ca3af}",
+        "@media(max-width:360px){#dashboard #giftCardsPage .sag-brand-grid{gap:10px}#dashboard #giftCardsPage .sag-brand-card.sag-gift-brand-card{padding:9px}#dashboard #giftCardsPage .sag-gift-brand-title{font-size:13px}}",
+        "body.dark-mode #dashboard #giftCardsPage .sag-page{background:transparent}",
+        "body.dark-mode #dashboard #giftCardsPage .sag-brand-card.sag-gift-brand-card{background:#fff;border-color:#e5e7eb;color:#111827}",
+        "body.dark-mode #dashboard #giftCardsPage .sag-gift-brand-title{color:#111827}",
+        "body.dark-mode #dashboard #giftCardsPage .sag-brand-mark.sag-gift-brand-art{background:#f8f9fa}",
+        "body.dark-mode #dashboard #giftCardsPage .data-topbar h1{color:#111827}",
         "@media(max-width:430px){#dashboard .sag-brand-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#dashboard .sag-brand-card{align-items:flex-start;flex-direction:column;gap:8px}#dashboard .sag-brand-mark{width:58px;height:58px;flex-basis:58px}#dashboard .sag-brand-copy{width:100%}#dashboard .sag-product-grid{grid-template-columns:1fr 1fr}#dashboard .sag-toolbar{gap:6px}#dashboard .sag-refresh{padding:9px;font-size:10px}}",
         "body.dark-mode #dashboard .sag-brand-card,body.dark-mode #dashboard .sag-line-card,body.dark-mode #dashboard .sag-product-card{background:#10213a;border-color:#273b59}",
         "body.dark-mode #dashboard .sag-brand-copy h3,body.dark-mode #dashboard .sag-line-heading h3,body.dark-mode #dashboard .sag-details-head h2,body.dark-mode #dashboard .sag-product-card h4{color:#e5edfc}",
@@ -997,8 +1024,7 @@
         var parts = getPageParts(mode);
         if (mode === "giftCards" && selectedDetails[mode] && String(selectedDetails[mode]).indexOf("::") !== -1) {
           selectedDetails[mode] = selectedDetails[mode].split("::")[0];
-          var selectedBrand = catalogueCache && catalogueCache.games.find(function (item) {
-            return String(item.gameID) === selectedDetails[mode];
+          var selectedBrand = catalogueCache && catalogueCache.games.find(function (item) {            return String(item.gameID) === selectedDetails[mode];
           });
           if (selectedBrand) openGameDetails("giftCards", selectedBrand.gameID);
           return;
