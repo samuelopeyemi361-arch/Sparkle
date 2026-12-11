@@ -2,7 +2,11 @@
   "use strict";
 
   // Read-only ReSellCodes catalogue integration. No supplier purchase endpoint is called here.
+  // Automatic updates run only while Gift Cards or Game Top Up is open.
   var CACHE_TTL_MS = 300000;
+  var AUTO_REFRESH_INTERVAL_MS = 300000;
+  var lastCatalogueAutoRefreshAt = 0;
+  var automaticRefreshInProgress = false;
   var catalogueCache = null;
   var cataloguePromise = null;
   var productDetailsCache = Object.create(null);
@@ -59,6 +63,48 @@
 
   function wait(ms) {
     return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
+  }
+
+  function readSupplierAvailability(offer) {
+    var item = offer && typeof offer === "object" ? offer : {};
+    var stockCount = null;
+    var explicitAvailability = null;
+    var stockKeys = ["stock_remaining", "stock_count", "available_quantity", "quantity_available", "stock", "quantity"];
+    for (var i = 0; i < stockKeys.length; i++) {
+      var key = stockKeys[i];
+      var value = item[key];
+      if (value == null || value === "") continue;
+      if (typeof value === "boolean") {
+        explicitAvailability = value;
+        if (key === "stock") stockCount = value ? 1 : 0;
+        continue;
+      }
+      var numeric = Number(value);
+      if (Number.isFinite(numeric) && numeric >= 0) { stockCount = numeric; break; }
+      if (typeof value === "string") {
+        var stockStatus = value.trim().toLowerCase().split(" ").join("_").replace(/-/g, "_");
+        if (/^(out_of_stock|sold_out|finished|unavailable|disabled|removed|inactive)$/.test(stockStatus)) explicitAvailability = false;
+        else if (/^(in_stock|available|active|enabled|ready)$/.test(stockStatus)) explicitAvailability = true;
+      }
+    }
+    var flagKeys = ["in_stock", "is_in_stock", "available", "is_available", "active", "is_active", "enabled", "sellable"];
+    for (var j = 0; j < flagKeys.length; j++) {
+      var flag = item[flagKeys[j]];
+      if (typeof flag === "boolean") { explicitAvailability = flag; break; }
+      if (flag === 0 || flag === 1) { explicitAvailability = flag === 1; break; }
+      if (typeof flag === "string") {
+        var normalizedFlag = flag.trim().toLowerCase();
+        if (/^(false|no|0|off|disabled|inactive)$/.test(normalizedFlag)) { explicitAvailability = false; break; }
+        if (/^(true|yes|1|on|enabled|active|available)$/.test(normalizedFlag)) { explicitAvailability = true; break; }
+      }
+    }
+    var statusKeys = ["stock_status", "availability", "status", "state"];
+    for (var k = 0; k < statusKeys.length; k++) {
+      var status = String(item[statusKeys[k]] == null ? "" : item[statusKeys[k]]).trim().toLowerCase().split(" ").join("_").replace(/-/g, "_");
+      if (/^(out_of_stock|sold_out|finished|unavailable|disabled|removed|inactive|paused)$/.test(status)) { explicitAvailability = false; break; }
+      if (/^(in_stock|available|active|enabled|ready|live)$/.test(status)) { explicitAvailability = true; break; }
+    }
+    return { stockCount: stockCount, inStock: stockCount != null ? stockCount > 0 : explicitAvailability };
   }
 
   function getPageParts(mode) {
@@ -330,12 +376,9 @@
         var naira = Number.isFinite(usd) && usd > 0 && rate && Number(rate.rate_ngn) > 0
           ? Math.ceil(usd * Number(rate.rate_ngn))
           : null;
-        var stockValue = offer.stock_remaining != null ? offer.stock_remaining :
-          (offer.available_quantity != null ? offer.available_quantity :
-          (offer.quantity_available != null ? offer.quantity_available :
-          (offer.stock != null ? offer.stock : offer.quantity)));
-        var stockCount = stockValue == null || stockValue === "" ? null : Number(stockValue);
-        var inStock = stockCount == null ? (offer.in_stock === false || offer.available === false ? false : null) : stockCount > 0;
+        var availability = readSupplierAvailability(offer);
+        var stockCount = availability.stockCount;
+        var inStock = availability.inStock;
         var offerName = offer.name || offer.title || offer.label || offer.card_id || offer.offer_id ||
           (offer.months ? offer.months + " Months Telegram Premium" : "Digital product");
         var minQuantity = Number(offer.min_quantity || offer.minimum_quantity);
@@ -620,6 +663,7 @@
     // checks cannot block the separate Gift Cards screen.
     if (cataloguePromise) return cataloguePromise;
     if (!force && catalogueCache && Date.now() < catalogueCache.expiresAt) {
+      lastCatalogueAutoRefreshAt = catalogueCache.loadedAt || Date.now();
       return catalogueCache.games;
     }
 
@@ -639,6 +683,7 @@
             rateLimited: false,
             games: savedCatalogue.games
           };
+          lastCatalogueAutoRefreshAt = Number(savedCatalogue.fetchedAt) || cachedAt;
           catalogueCache.games.forEach(function (game) {
             if (game && (game.catalogueType === "gift_group" || game.catalogueType === "topup_group") && Array.isArray(game.regions)) {
               resellCategoryIndex[String(game.gameID)] = {
@@ -665,7 +710,7 @@
 
       var listedGames = sourceGames.map(function (game) {
         var key = String(game && game.gameID || "");
-        var savedProduct = productDetailsCache[key] || readPersistentCache("products:" + key);
+        var savedProduct = force ? null : (productDetailsCache[key] || readPersistentCache("products:" + key));
         if (savedProduct && Array.isArray(savedProduct.lines)) {
           productDetailsCache[key] = savedProduct;
           return Object.assign({}, game, savedProduct, {
@@ -689,7 +734,8 @@
         rateLimited: false,
         games: listedGames
       };
-      writePersistentCache("catalogue", { games: listedGames }, CACHE_TTL_MS);
+      lastCatalogueAutoRefreshAt = catalogueCache.loadedAt;
+      writePersistentCache("catalogue", { games: listedGames, fetchedAt: catalogueCache.loadedAt }, CACHE_TTL_MS);
       return catalogueCache.games;
     })();
 
@@ -700,10 +746,10 @@
     }
   }
 
-  function ensureGameDetails(game, gameId) {
+  function ensureGameDetails(game, gameId, force) {
     var cacheKey = String(gameId);
     var expectedCount = Math.max(0, Number(game && game.products) || 0);
-    var saved = productDetailsCache[cacheKey] || readPersistentCache("products:" + cacheKey);
+    var saved = force ? null : (productDetailsCache[cacheKey] || readPersistentCache("products:" + cacheKey));
 
     function productCount(lines) {
       return (Array.isArray(lines) ? lines : []).reduce(function (total, line) {
@@ -923,7 +969,7 @@
 
   function statusInfo(product) {
     if (product.inStock === true) return { label: "Available", css: "available" };
-    if (product.inStock === false) return { label: "Unavailable", css: "unavailable" };
+    if (product.inStock === false) return { label: "Finished", css: "unavailable" };
     return { label: "Stock unknown", css: "unknown" };
   }
 
@@ -955,7 +1001,7 @@
           '</article>';
       }).join("") + '</div></section>';
   }
-  async function openTopupRegion(brandId, regionId) {
+  async function openTopupRegion(brandId, regionId, preserveState) {
     var parts = getPageParts("gamesTopup");
     var brand = catalogueCache && catalogueCache.games.find(function (item) {
       return String(item.gameID) === String(brandId);
@@ -1000,7 +1046,7 @@
         catalogueLoaded: false,
         catalogueType: "topup"
       };
-      var detail = await ensureGameDetails(synthetic, regionId);
+      var detail = await ensureGameDetails(synthetic, regionId, true);
       if (selectedDetails.gamesTopup !== requestKey) return;
 
       var lines = categoryLines(detail, "gamesTopup");
@@ -1040,11 +1086,18 @@
       }
 
       var firstAvailable = products.findIndex(function (product) { return product.inStock === true; });
-      var initialIndex = firstAvailable >= 0 ? firstAvailable : 0;
+      var preservedIndex = preserveState && preserveState.selectedProductId
+        ? products.findIndex(function (product) { return product.id === preserveState.selectedProductId; }) : -1;
+      var initialIndex = preservedIndex >= 0 ? preservedIndex : (firstAvailable >= 0 ? firstAvailable : 0);
       var initialProduct = products[initialIndex];
-      var initialQuantity = initialProduct && initialProduct.maxQuantity >= initialProduct.minQuantity
-        ? initialProduct.minQuantity : 1;
-      var state = { selected: initialIndex, quantity: initialQuantity, fieldValues: Object.create(null) };
+      var initialQuantity = initialProduct && initialProduct.maxQuantity >= initialProduct.minQuantity ? initialProduct.minQuantity : 1;
+      var requestedQuantity = Number(preserveState && preserveState.quantity);
+      if (Number.isFinite(requestedQuantity) && requestedQuantity > 0 && initialProduct && initialProduct.inStock !== false) {
+        initialQuantity = Math.max(initialProduct.minQuantity, Math.min(initialProduct.maxQuantity, Math.floor(requestedQuantity)));
+      }
+      var restoredFields = preserveState && preserveState.fieldValues && typeof preserveState.fieldValues === "object"
+        ? Object.assign(Object.create(null), preserveState.fieldValues) : Object.create(null);
+      var state = { selected: initialIndex, selectedProductId: initialProduct && initialProduct.id, quantity: initialQuantity, fieldValues: restoredFields };
       var notice = "Enter the required player or account details for " + String(brand.name) +
         " in " + String(region.name) + ". Check the recipient details and selected package carefully before continuing.";
 
@@ -1060,13 +1113,17 @@
         var total = selected && selected.price != null ? selected.price * state.quantity : null;
         var stockLabel = selected.stockCount != null
           ? selected.stockCount.toLocaleString("en-NG")
-          : (selected.inStock === true ? "Available" : (selected.inStock === false ? "0" : "Not supplied"));
+          : (selected.inStock === true ? "Available" : (selected.inStock === false ? "0 · Finished" : "Stock unknown"));
         var balance = walletBalance();
         var rows = products.map(function (product, index) {
           var priceText = product.price == null ? "—" : formatNaira(product.price);
+          var availabilityLabel = product.inStock === false ? "Finished" : (product.inStock === true ? "Available" : "Stock unknown");
           return '<button type="button" class="sag-denom-row' + (index === state.selected ? ' is-selected' : '') +
-            '" data-sag-topup-denom-index="' + index + '" aria-pressed="' + (index === state.selected ? 'true' : 'false') + '">' +
+            (product.inStock === false ? ' is-unavailable' : '') +
+            '" data-sag-topup-denom-index="' + index + '" aria-pressed="' + (index === state.selected ? 'true' : 'false') + '"' +
+            (product.inStock === false ? ' disabled aria-disabled="true"' : '') + '>' +
             '<span class="sag-denom-name">' + escapeHtml(product.name) + '</span>' +
+            '<span class="sag-denom-stock' + (product.inStock === false ? ' is-unavailable' : '') + '">' + availabilityLabel + '</span>' +
             '<span class="sag-denom-price">' + escapeHtml(priceText) + '</span></button>';
         }).join("");
 
@@ -1143,6 +1200,7 @@
         if (denominationButton) {
           state.selected = Number(denominationButton.getAttribute("data-sag-topup-denom-index"));
           var nextProduct = products[state.selected];
+          state.selectedProductId = nextProduct && nextProduct.id;
           state.quantity = nextProduct && nextProduct.maxQuantity >= nextProduct.minQuantity
             ? nextProduct.minQuantity : 1;
           renderTopupOrderScreen();
@@ -1165,7 +1223,7 @@
     }
   }
 
-  async function openGiftRegion(brandId, regionId) {
+  async function openGiftRegion(brandId, regionId, preserveState) {
     var parts = getPageParts("giftCards");
     var brand = catalogueCache && catalogueCache.games.find(function (item) {
       return String(item.gameID) === String(brandId);
@@ -1210,13 +1268,9 @@
         var usd = Number(offer.price_usd || offer.price || offer.amount_usd);
         var naira = Number.isFinite(usd) && usd > 0 && rate && Number(rate.rate_ngn) > 0
           ? Math.ceil(usd * Number(rate.rate_ngn)) : null;
-        var rawStock = offer.stock_remaining != null ? offer.stock_remaining :
-          (offer.available_quantity != null ? offer.available_quantity :
-          (offer.quantity_available != null ? offer.quantity_available :
-          (offer.stock != null ? offer.stock : offer.quantity)));
-        var stockCount = rawStock == null || rawStock === "" ? null : Number(rawStock);
-        var inStock = stockCount == null ? (offer.in_stock === false || offer.available === false ? false :
-          (offer.in_stock === true || offer.available === true ? true : null)) : stockCount > 0;
+        var availability = readSupplierAvailability(offer);
+        var stockCount = availability.stockCount;
+        var inStock = availability.inStock;
         var denomination = offer.denomination || offer.card_value || offer.value || offer.amount ||
           offer.name || offer.title || offer.label || "Gift card";
         var currency = offer.currency_code || offer.currency || offer.currency_name || "";
@@ -1249,10 +1303,16 @@
       }
 
       var firstAvailable = products.findIndex(function (product) { return product.inStock === true; });
-      var initialProduct = products[firstAvailable >= 0 ? firstAvailable : 0];
-      var initialQuantity = initialProduct && initialProduct.maxQuantity >= initialProduct.minQuantity
-        ? initialProduct.minQuantity : 1;
-      var state = { selected: firstAvailable >= 0 ? firstAvailable : 0, quantity: initialQuantity };
+      var preservedIndex = preserveState && preserveState.selectedProductId
+        ? products.findIndex(function (product) { return product.id === preserveState.selectedProductId; }) : -1;
+      var initialIndex = preservedIndex >= 0 ? preservedIndex : (firstAvailable >= 0 ? firstAvailable : 0);
+      var initialProduct = products[initialIndex];
+      var initialQuantity = initialProduct && initialProduct.maxQuantity >= initialProduct.minQuantity ? initialProduct.minQuantity : 1;
+      var requestedQuantity = Number(preserveState && preserveState.quantity);
+      if (Number.isFinite(requestedQuantity) && requestedQuantity > 0 && initialProduct && initialProduct.inStock !== false) {
+        initialQuantity = Math.max(initialProduct.minQuantity, Math.min(initialProduct.maxQuantity, Math.floor(requestedQuantity)));
+      }
+      var state = { selected: initialIndex, selectedProductId: initialProduct && initialProduct.id, quantity: initialQuantity };
       var escapedRegion = escapeHtml(region.name);
       var notice = 'Only redeem this gift card in the supported ' + escapedRegion +
         ' store or account region. Check the region and denomination carefully before continuing.';
@@ -1267,13 +1327,17 @@
         var total = selected && selected.price != null ? selected.price * state.quantity : null;
         var stockLabel = selected.stockCount != null
           ? selected.stockCount.toLocaleString("en-NG")
-          : (selected.inStock === true ? "Available" : (selected.inStock === false ? "0" : "Not supplied"));
+          : (selected.inStock === true ? "Available" : (selected.inStock === false ? "0 · Finished" : "Stock unknown"));
         var balance = walletBalance();
         var rows = products.map(function (product, index) {
           var priceText = product.price == null ? "—" : formatNaira(product.price);
+          var availabilityLabel = product.inStock === false ? "Finished" : (product.inStock === true ? "Available" : "Stock unknown");
           return '<button type="button" class="sag-denom-row' + (index === state.selected ? ' is-selected' : '') +
-            '" data-sag-denom-index="' + index + '" aria-pressed="' + (index === state.selected ? 'true' : 'false') + '">' +
+            (product.inStock === false ? ' is-unavailable' : '') +
+            '" data-sag-denom-index="' + index + '" aria-pressed="' + (index === state.selected ? 'true' : 'false') + '"' +
+            (product.inStock === false ? ' disabled aria-disabled="true"' : '') + '>' +
             '<span class="sag-denom-name">' + escapeHtml(product.name) + '</span>' +
+            '<span class="sag-denom-stock' + (product.inStock === false ? ' is-unavailable' : '') + '">' + availabilityLabel + '</span>' +
             '<span class="sag-denom-price">' + escapeHtml(priceText) + '</span></button>';
         }).join("");
         parts.details.innerHTML = header +
@@ -1322,6 +1386,7 @@
         if (denominationButton) {
           state.selected = Number(denominationButton.getAttribute("data-sag-denom-index"));
           var nextProduct = products[state.selected];
+          state.selectedProductId = nextProduct && nextProduct.id;
           state.quantity = nextProduct && nextProduct.maxQuantity >= nextProduct.minQuantity
             ? nextProduct.minQuantity : 1;
           renderDenominationScreen();
@@ -1430,7 +1495,7 @@
     if (!detail) {
       parts.details.innerHTML = header() + '<div class="sag-loading"><span class="sag-spinner"></span><span>Loading this brand’s countries and products…</span></div>';
       try {
-        detail = await ensureGameDetails(game, gameId);
+        detail = await ensureGameDetails(game, gameId, true);
       } catch (error) {
         parts.details.innerHTML = header() + '<div class="sag-empty sag-error">Could not load this brand’s options just now. The other brands remain available. Please try again shortly.</div>';
         setStatus(mode, error && error.message ? error.message : "Supplier product details are temporarily unavailable.", "error");
@@ -1448,6 +1513,108 @@
       return;
     }
     parts.details.innerHTML = header() + lines.map(function (line) { return renderProductLine(mode, detail, line); }).join("");
+  }
+
+  function showCatalogueItemRemoved(mode) {
+    var parts = getPageParts(mode);
+    selectedDetails[mode] = null;
+    if (parts.details) parts.details.hidden = true;
+    if (parts.list) parts.list.hidden = false;
+    if (parts.search) {
+      var searchWrap = parts.search.closest(".sag-search-wrap");
+      if (searchWrap) searchWrap.hidden = false;
+    }
+    renderBrandCards(mode);
+    setStatus(mode, "The supplier removed this service or region. The catalogue has been updated.", "warning");
+  }
+
+  async function refreshActiveCatalogue(mode) {
+    var parts = getPageParts(mode);
+    var page = document.getElementById(mode + "Page");
+    if (automaticRefreshInProgress || !parts.list || !page || !page.classList.contains("active")) return false;
+    if (document.visibilityState === "hidden" || parts.list.dataset.loading === "true") return false;
+
+    var currentSelection = String(selectedDetails[mode] || "");
+    var wasShowingDetails = !!(parts.details && !parts.details.hidden);
+    var preserveState = null;
+    if (wasShowingDetails && currentSelection.indexOf("::") !== -1) {
+      var detailState = parts.details.__sagDenomState || parts.details.__sagTopupState || {};
+      preserveState = {
+        selectedProductId: detailState.selectedProductId || "",
+        quantity: detailState.quantity,
+        fieldValues: detailState.fieldValues || null
+      };
+      var activeElement = document.activeElement;
+      if (activeElement && parts.details.contains(activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(activeElement.tagName)) return false;
+    }
+
+    automaticRefreshInProgress = true;
+    setStatus(mode, "Checking the supplier for new services, prices and stock…", "info");
+    try {
+      await loadCatalogue(true, mode);
+      if (!page.classList.contains("active") || String(selectedDetails[mode] || "") !== currentSelection) return false;
+      renderBrandCards(mode);
+      parts.list.dataset.loaded = "true";
+
+      if (!wasShowingDetails) {
+        if (parts.details) parts.details.hidden = true;
+        parts.list.hidden = false;
+        return true;
+      }
+
+      if (currentSelection.indexOf("::") !== -1) {
+        var selectionParts = currentSelection.split("::");
+        var brandId = selectionParts[0];
+        var regionId = selectionParts[1];
+        var brand = catalogueCache && catalogueCache.games.find(function (item) {
+          return String(item.gameID) === brandId;
+        });
+        var group = resellCategoryIndex[brandId];
+        var region = group && Array.isArray(group.regions) ? group.regions.find(function (item) {
+          return String(item.id) === regionId;
+        }) : null;
+        if (!brand || !region) {
+          showCatalogueItemRemoved(mode);
+          return true;
+        }
+        if (mode === "giftCards") await openGiftRegion(brandId, regionId, preserveState);
+        else await openTopupRegion(brandId, regionId, preserveState);
+        return true;
+      }
+
+      var selectedBrand = catalogueCache && catalogueCache.games.find(function (item) {
+        return String(item.gameID) === currentSelection;
+      });
+      if (!selectedBrand) {
+        showCatalogueItemRemoved(mode);
+        return true;
+      }
+      await openGameDetails(mode, currentSelection);
+      return true;
+    } catch (error) {
+      setStatus(mode, "Automatic catalogue update failed. The last displayed catalogue is being kept. " +
+        (error && error.message ? error.message : "Please try again later."), "warning");
+      return false;
+    } finally {
+      lastCatalogueAutoRefreshAt = Date.now();
+      automaticRefreshInProgress = false;
+    }
+  }
+
+  function checkAutomaticCatalogueRefresh() {
+    if (document.visibilityState === "hidden" || automaticRefreshInProgress) return;
+    if (Date.now() - lastCatalogueAutoRefreshAt < AUTO_REFRESH_INTERVAL_MS) return;
+    var activePage = document.querySelector("#dashboard .page.active");
+    if (!activePage) return;
+    if (activePage.id === "giftCardsPage") refreshActiveCatalogue("giftCards");
+    else if (activePage.id === "gamesTopupPage") refreshActiveCatalogue("gamesTopup");
+  }
+
+  function startAutomaticCatalogueRefresh() {
+    if (window.__sparkleGiftGameAutoRefreshStarted) return;
+    window.__sparkleGiftGameAutoRefreshStarted = true;
+    window.setInterval(checkAutomaticCatalogueRefresh, 30000);
+    document.addEventListener("visibilitychange", checkAutomaticCatalogueRefresh);
   }
 
   async function openCatalogue(mode, force) {
@@ -1476,6 +1643,7 @@
       setStatus(mode, error && error.message ? error.message : "ReSellCodes catalogue is temporarily unavailable.", "error");
     } finally {
       parts.list.dataset.loading = "false";
+      lastCatalogueAutoRefreshAt = Date.now();
       if (refreshButton) refreshButton.disabled = false;
     }
   }
@@ -1669,6 +1837,9 @@
         "#dashboard #giftCardsPage .sag-denom-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 10px;border:0;border-bottom:1px solid #f3f4f6;border-radius:7px;background:#fff;color:#111827;text-align:left;cursor:pointer;font:inherit}",
         "#dashboard #giftCardsPage .sag-denom-row[hidden]{display:none}",
         "#dashboard #giftCardsPage .sag-denom-row.is-selected{background:#eef2ff}",
+        "#dashboard #giftCardsPage .sag-denom-row.is-unavailable{background:#fafafa;color:#9ca3af;cursor:not-allowed}",
+        "#dashboard #giftCardsPage .sag-denom-stock{flex:0 0 auto;color:#6b7280;font-size:9px;font-weight:650;white-space:nowrap}",
+        "#dashboard #giftCardsPage .sag-denom-stock.is-unavailable{color:#b42318}",
         "#dashboard #giftCardsPage .sag-denom-name{min-width:0;font-size:13px;font-weight:650;overflow-wrap:anywhere}",
         "#dashboard #giftCardsPage .sag-denom-price{flex:0 0 auto;padding:5px 9px;border-radius:7px;background:#f3f4f6;color:#4b5563;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}",
         "#dashboard #giftCardsPage .sag-denom-row.is-selected .sag-denom-price{background:#e0e7ff;color:#5b5ad0}",
@@ -1774,6 +1945,9 @@
         "#dashboard #gamesTopupPage .sag-denom-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 10px;border:0;border-bottom:1px solid #f3f4f6;border-radius:7px;background:#fff;color:#111827;text-align:left;cursor:pointer;font:inherit}",
         "#dashboard #gamesTopupPage .sag-denom-row[hidden]{display:none}",
         "#dashboard #gamesTopupPage .sag-denom-row.is-selected{background:#eef2ff}",
+        "#dashboard #gamesTopupPage .sag-denom-row.is-unavailable{background:#fafafa;color:#9ca3af;cursor:not-allowed}",
+        "#dashboard #gamesTopupPage .sag-denom-stock{flex:0 0 auto;color:#6b7280;font-size:9px;font-weight:650;white-space:nowrap}",
+        "#dashboard #gamesTopupPage .sag-denom-stock.is-unavailable{color:#b42318}",
         "#dashboard #gamesTopupPage .sag-denom-name{min-width:0;font-size:13px;font-weight:650;overflow-wrap:anywhere}",
         "#dashboard #gamesTopupPage .sag-denom-price{flex:0 0 auto;padding:5px 9px;border-radius:7px;background:#f3f4f6;color:#4b5563;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}",
         "#dashboard #gamesTopupPage .sag-denom-row.is-selected .sag-denom-price{background:#e0e7ff;color:#5b5ad0}",
@@ -1834,8 +2008,8 @@
 
     if (gamesSearch) gamesSearch.addEventListener("input", function () { renderBrandCards("gamesTopup"); });
     if (giftSearch) giftSearch.addEventListener("input", function () { renderBrandCards("giftCards"); });
-    if (gamesRefresh) gamesRefresh.addEventListener("click", function () { openCatalogue("gamesTopup", true); });
-    if (giftRefresh) giftRefresh.addEventListener("click", function () { openCatalogue("giftCards", true); });
+    if (gamesRefresh) gamesRefresh.addEventListener("click", function () { refreshActiveCatalogue("gamesTopup"); });
+    if (giftRefresh) giftRefresh.addEventListener("click", function () { refreshActiveCatalogue("giftCards"); });
 
     document.addEventListener("click", function (event) {
       var pageBackButton = event.target.closest("[data-sag-page-back]");
@@ -1904,6 +2078,7 @@
   function init() {
     buildPages();
     bindEvents();
+    startAutomaticCatalogueRefresh();
   }
 
   if (document.readyState === "loading") {
