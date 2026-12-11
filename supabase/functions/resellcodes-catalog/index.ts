@@ -201,6 +201,109 @@ async function getP2PBuyRate() {
   cache.set(key, { data, expiresAt: Date.now() + 60_000 });
   return data;
 }
+
+function numericPrice(value: unknown): number {
+  if (typeof value === "number") return value;
+  if (value === null || value === undefined || String(value).trim() === "") return NaN;
+  const cleaned = String(value).replace(/[,₦$\\s]/g, "").replace(/[^0-9.+-]/g, "");
+  return cleaned ? Number(cleaned) : NaN;
+}
+function giftMarkup(costNgn: number) {
+  if (costNgn <= 3000) return 30;
+  if (costNgn <= 10000) return 12;
+  if (costNgn <= 50000) return 8;
+  return 4;
+}
+function roundRetail(costNgn: number, percent: number) {
+  return Math.ceil(costNgn * (1 + percent / 100));
+}
+function hideSupplierFields(node: any, action: string, rate: number): any {
+  if (Array.isArray(node)) return node.map((item) => hideSupplierFields(item, action, rate));
+  if (!node || typeof node !== "object") return node;
+  const out: Record<string, any> = {};
+  for (const [key, value] of Object.entries(node)) out[key] = hideSupplierFields(value, action, rate);
+  const isGift = action === "gift_card_offers";
+  const isTopup = action === "topup_offers";
+  const isStars = action === "telegram_stars";
+  const isPremium = action === "telegram_premium";
+  if (!(isGift || isTopup || isStars || isPremium)) return out;
+
+  const unitKeys = isStars
+    ? ["price_per_star_usd", "price_per_star", "unit_price_usd"]
+    : [];
+  for (const key of unitKeys) {
+    const raw = numericPrice(node[key]);
+    if (Number.isFinite(raw) && raw > 0) {
+      const base = raw * rate;
+      out[key] = roundRetail(base, 12);
+      break;
+    }
+  }
+
+  const priceKeys = ["price_usd", "amount_usd", "price"];
+  let supplierUsd = NaN;
+  for (const key of priceKeys) {
+    const raw = numericPrice(node[key]);
+    if (Number.isFinite(raw) && raw > 0) { supplierUsd = raw; break; }
+  }
+  if (Number.isFinite(supplierUsd) && supplierUsd > 0) {
+    const baseNgn = supplierUsd * rate;
+    const margin = isGift ? giftMarkup(baseNgn) : (isTopup ? 10 : 12);
+    out.price_usd = roundRetail(baseNgn, margin);
+  }
+  for (const key of Object.keys(out)) {
+    const compact = key.toLowerCase().replace(/[^a-z0-9]/g, "");
+    if (/^(supplier|provider|wholesale|api)(price|cost|rate|amount)/.test(compact)
+      || /^(price|cost|rate|amount)(supplier|provider|wholesale|api)/.test(compact)
+      || ["cost", "supplier", "provider", "wholesale", "api_cost", "api_price"].includes(key.toLowerCase())) {
+      delete out[key];
+    }
+  }
+  return out;
+}
+
+
+function numPrice(v: unknown): number {
+  if (typeof v==="number") return v;
+  if (v===null || v===undefined || String(v).trim()==="") return NaN;
+  const s=String(v).replace(/[,₦$\\s]/g,"").replace(/[^0-9.+-]/g,"");
+  return s ? Number(s) : NaN;
+}
+function giftPercent(cost: number) {
+  return cost<=3000 ? 30 : cost<=10000 ? 12 : cost<=50000 ? 8 : 4;
+}
+function retailCatalogue(node: any, action: string, rate: number): any {
+  if (Array.isArray(node)) return node.map(x=>retailCatalogue(x,action,rate));
+  if (!node || typeof node!=="object") return node;
+  const out: Record<string,any>={};
+  for (const [k,v] of Object.entries(node)) out[k]=retailCatalogue(v,action,rate);
+  const gift=action==="gift_card_offers", game=action==="topup_offers";
+  const stars=action==="telegram_stars", premium=action==="telegram_premium";
+  if (!(gift||game||stars||premium)) return out;
+  if (stars) {
+    for (const k of ["price_per_star_usd","price_per_star","unit_price_usd"]) {
+      const p=numPrice(node[k]);
+      if (p>0 && Number.isFinite(p)) { out[k]=Math.ceil(p*rate*1.12); break; }
+    }
+  }
+  for (const k of ["price_usd","amount_usd","price"]) {
+    const p=numPrice(node[k]);
+    if (p>0 && Number.isFinite(p)) {
+      const cost=p*rate, pct=gift?giftPercent(cost):(game?10:12);
+      out.price_usd=Math.ceil(cost*(1+pct/100));
+      break;
+    }
+  }
+  for (const k of Object.keys(out)) {
+    const compact=k.toLowerCase().replace(/[^a-z0-9]/g,"");
+    if (["price","amount_usd","unit_price_usd","price_per_star","cost","rate"].includes(k.toLowerCase())
+      || /^(supplier|provider|wholesale|api)(price|cost|rate|amount)/.test(compact)
+      || /^(price|cost|rate|amount)(supplier|provider|wholesale|api)/.test(compact)
+      || ["supplier","provider","wholesale","api_cost","api_price"].includes(k.toLowerCase())) delete out[k];
+  }
+  return out;
+}
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ success: false, error: "Method not allowed." }, 405);
@@ -257,20 +360,24 @@ Deno.serve(async (req: Request) => {
       path = "/gift-cards/brands?q=";
       cacheKey = "gift-card-brands";
       break;
-    case "p2p_rate": {
+    case "p2p_rate":
+      // Public clients receive a neutral conversion multiplier only. The live supplier FX rate is server-only.
+      return json({ success: true, action, data: { rate_ngn: 1, source: "Sparkle retail pricing" } });
+    case "p2p_rate_internal": {
+      const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+      if (!serviceKey || req.headers.get("Authorization") !== "Bearer " + serviceKey) {
+        return json({ success: false, error: "Not authorized." }, 403);
+      }
       try {
         const rate = await getP2PBuyRate();
         return json({ success: true, action, data: rate });
       } catch (error) {
-        const message = error instanceof Error ? error.message : "P2P rate source is unavailable.";
-        console.error("Bybit P2P rate error", message);
-        return json({ success: false, action, error: message }, 502);
+        console.error("Internal P2P rate lookup failed", error);
+        return json({ success: false, action, error: "Pricing is temporarily unavailable." }, 502);
       }
     }
     case "balance":
-      path = "/me";
-      cacheKey = "balance";
-      break;
+      return json({ success: false, error: "Not found." }, 404);
     default:
       return json({ success: false, error: "Unsupported read-only catalogue action." }, 400);
   }
@@ -281,6 +388,14 @@ Deno.serve(async (req: Request) => {
       : await supplierGet(path, cacheKey);
 
 
+    if (["gift_card_offers", "topup_offers", "telegram_stars", "telegram_premium"].includes(action)) {
+      const internalRate = await getP2PBuyRate();
+      data = hideSupplierFields(data, action, Number(internalRate.rate_ngn));
+    }
+    if (["gift_card_offers","topup_offers","telegram_stars","telegram_premium"].includes(action)) {
+      const fx=await getP2PBuyRate();
+      data=retailCatalogue(data,action,Number(fx.rate_ngn));
+    }
     return json({ success: true, action, data });
   } catch (error) {
     const typed = error as Error & { status?: number };
@@ -288,7 +403,7 @@ Deno.serve(async (req: Request) => {
     return json({
       success: false,
       action,
-      error: typed.message || "ReSellCodes is temporarily unavailable.",
+      error: "The catalogue is temporarily unavailable. Please refresh and try again.",
     }, status);
   }
 });

@@ -67,7 +67,7 @@ async function getP2PBuyRate(url: string, anon: string, serviceKey: string) {
       apikey: anon,
       "Content-Type": "application/json"
     },
-    body: JSON.stringify({ action: "p2p_rate" }),
+    body: JSON.stringify({ action: "p2p_rate_internal" }),
     signal: AbortSignal.timeout(12000)
   });
   const result = await response.json().catch(() => null);
@@ -129,7 +129,8 @@ async function getLiveQuote(type: string, quantity: number | null, months: numbe
     label = String(months) + " Months Telegram Premium";
   }
 
-  const amountNgn = Math.ceil((priceUsd as number) * rate);
+  const supplierCostNgn = (priceUsd as number) * rate;
+  const amountNgn = Math.ceil(supplierCostNgn * 1.12);
   if (!Number.isSafeInteger(amountNgn) || amountNgn < 1) throw new Error("The Telegram price could not be calculated.");
   return { type, quantity, months, label, priceUsd, rateNgn: rate, amountNgn };
 }
@@ -184,7 +185,9 @@ async function checkOrder(admin: any, userId: string, reference: string, apiKey:
   if (["refunded", "failed"].includes(txStatus)) return reply({ success: false, status: "refunded", reference, amount: Number(tx.amount), error: "This Telegram order has been refunded." });
 
   const meta = tx.metadata && typeof tx.metadata === "object" ? tx.metadata : {};
-  const orderNumber = text(meta.telegram_supplier_order_number || meta.supplier_order_number || meta.order_number);
+  const { data: privateOrder } = await admin.schema("private").from("telegram_order_secrets")
+    .select("supplier_order_number").eq("reference", reference).eq("user_id", userId).maybeSingle();
+  const orderNumber = text(privateOrder?.supplier_order_number);
   const username = text(meta.telegram_username || meta.username).replace(/^@+/, "");
   if (!orderNumber) return reply({
     success: false, status: "pending", reference,
@@ -193,38 +196,35 @@ async function checkOrder(admin: any, userId: string, reference: string, apiKey:
 
   let order: any;
   try { order = await getSupplierOrder(apiKey, orderNumber); } catch {
-    return reply({ success: false, status: "pending", reference, supplier_order_number: orderNumber,
-      error: "Telegram delivery status is not available yet. Your funds remain reserved while we check again." }, 202);
+    return reply({ success: false, status: "pending", reference,       error: "Telegram delivery status is not available yet. Your funds remain reserved while we check again." }, 202);
   }
 
   const supplierStatus = statusOf(order.status);
   const service = text(tx.service);
   const reserveAmount = Number(tx.amount);
-  const latestMeta = { ...meta, telegram_last_supplier_check: order, telegram_supplier_status: supplierStatus };
+  const latestMeta = { ...meta };
+  await admin.schema("private").from("telegram_order_secrets").upsert({
+    reference, user_id: userId,     supplier_status: supplierStatus, updated_at: new Date().toISOString()
+  }, { onConflict: "reference" });
 
   if (["completed", "complete", "success", "successful"].includes(supplierStatus)) {
     const settled = await walletAction(admin, "success", userId, reference, reserveAmount, service, username, latestMeta);
-    if (!settled) return reply({ success: false, status: "pending", reference, supplier_order_number: orderNumber,
-      error: "Telegram confirms delivery, but Sparkle is still reconciling the wallet. Do not retry." }, 202);
-    return reply({ success: true, status: "successful", reference, supplier_order_number: orderNumber,
-      amount: reserveAmount, message: "Telegram delivery was confirmed." });
+    if (!settled) return reply({ success: false, status: "pending", reference,       error: "Telegram confirms delivery, but Sparkle is still reconciling the wallet. Do not retry." }, 202);
+    return reply({ success: true, status: "successful", reference,       amount: reserveAmount, message: "Telegram delivery was confirmed." });
   }
 
   if (["refund", "refunded"].includes(supplierStatus)) {
     const refunded = await walletAction(admin, "failure", userId, reference, reserveAmount, service, username,
       { ...latestMeta, stage: "supplier_refund_confirmed" });
-    if (!refunded) return reply({ success: false, status: "pending", reference, supplier_order_number: orderNumber,
-      error: "The supplier confirmed a refund, but Sparkle is reconciling your wallet reversal. Do not retry." }, 202);
-    return reply({ success: false, status: "refunded", reference, supplier_order_number: orderNumber,
-      amount: reserveAmount, error: "The supplier returned the order charge. Your Sparkle wallet has been refunded." });
+    if (!refunded) return reply({ success: false, status: "pending", reference,       error: "The supplier confirmed a refund, but Sparkle is reconciling your wallet reversal. Do not retry." }, 202);
+    return reply({ success: false, status: "refunded", reference,       amount: reserveAmount, error: "The supplier returned the order charge. Your Sparkle wallet has been refunded." });
   }
 
   await walletAction(admin, "pending", userId, reference, reserveAmount, service, username, latestMeta);
   const message = supplierStatus === "failed"
     ? "The supplier reports a failure, but the supplier refund is not yet confirmed. Your funds remain reserved while Sparkle checks."
     : "Your Telegram order is still processing. Your funds remain reserved until the supplier completes delivery.";
-  return reply({ success: false, status: "pending", reference, supplier_order_number: orderNumber,
-    supplier_status: supplierStatus || "unknown", error: message }, 202);
+  return reply({ success: false, status: "pending", reference,     error: message }, 202);
 }
 
 Deno.serve(async (req: Request) => {
@@ -276,7 +276,7 @@ Deno.serve(async (req: Request) => {
   if (action === "quote") {
     try {
       const quote = await getLiveQuote(type, quantity, months, apiKey, url, anon, serviceKey);
-      return reply({ success: true, action: "quote", quote });
+      return reply({ success: true, action: "quote", quote: { type: quote.type, quantity: quote.quantity, months: quote.months, label: quote.label, amountNgn: quote.amountNgn } });
     } catch (error) {
       return reply({ success: false, status: "not_started", error: error instanceof Error ? error.message : "Telegram price is unavailable." }, 502);
     }
@@ -315,14 +315,11 @@ Deno.serve(async (req: Request) => {
 
   const service = type === "stars" ? "Telegram Stars" : "Telegram Premium";
   const metadata = {
-    provider: "ReSellCodes",
     telegram_type: type,
     telegram_username: username,
     telegram_quantity: quantity,
     telegram_months: months,
     telegram_product: quote.label,
-    telegram_supplier_price_usd: quote.priceUsd,
-    telegram_rate_ngn: quote.rateNgn,
     telegram_quoted_amount_ngn: quote.amountNgn,
     currency: "NGN",
     stage: "wallet_reserved"
@@ -359,8 +356,18 @@ Deno.serve(async (req: Request) => {
   const supplierOrder = rootObject(supplierData);
   const orderNumber = text(supplierOrder.number || supplierOrder.order_number || supplierOrder.id);
   const supplierStatus = statusOf(supplierOrder.status);
-  const savedMeta = { ...metadata, stage: "supplier_order_submitted", telegram_supplier_order_number: orderNumber || null,
-    telegram_supplier_status: supplierStatus || "unknown", telegram_supplier_order: supplierOrder, telegram_supplier_http_status: supplierResponse.status };
+  const privateSave = await admin.schema("private").from("telegram_order_secrets").upsert({
+    reference, user_id: user.id, supplier_order_number: orderNumber || null,
+    updated_at: new Date().toISOString()
+  }, { onConflict: "reference" });
+  if (privateSave.error) {
+    console.error("Private Telegram order record could not be saved", privateSave.error);
+    await walletAction(admin, "pending", user.id, reference, quote.amountNgn, service, username,
+      { ...metadata, stage: "private_supplier_record_pending" });
+    return reply({ success: false, status: "pending", reference,
+      error: "Your order is being reconciled securely. Do not submit it again." }, 202);
+  }
+  const savedMeta = { ...metadata, stage: "supplier_order_submitted" };
 
   if (!supplierResponse.ok && supplierResponse.status >= 400 && supplierResponse.status < 500 && !orderNumber) {
     const refunded = await walletAction(admin, "failure", user.id, reference, quote.amountNgn, service, username,
@@ -389,23 +396,20 @@ Deno.serve(async (req: Request) => {
   if (["refund", "refunded"].includes(supplierStatus)) {
     const refunded = await walletAction(admin, "failure", user.id, reference, quote.amountNgn, service, username,
       { ...savedMeta, stage: "supplier_refund_confirmed" });
-    if (!refunded) return reply({ success: false, status: "pending", reference, supplier_order_number: orderNumber,
-      error: "The supplier confirmed a refund, but Sparkle is reconciling your wallet reversal. Do not retry." }, 202);
-    return reply({ success: false, status: "refunded", reference, supplier_order_number: orderNumber, amount: quote.amountNgn,
+    if (!refunded) return reply({ success: false, status: "pending", reference,       error: "The supplier confirmed a refund, but Sparkle is reconciling your wallet reversal. Do not retry." }, 202);
+    return reply({ success: false, status: "refunded", reference, amount: quote.amountNgn,
       error: "The supplier refunded this Telegram order. Your Sparkle wallet has been refunded." });
   }
 
   if (["completed", "complete", "success", "successful"].includes(supplierStatus)) {
     const settled = await walletAction(admin, "success", user.id, reference, quote.amountNgn, service, username,
       { ...savedMeta, stage: "supplier_delivery_confirmed" });
-    if (!settled) return reply({ success: false, status: "pending", reference, supplier_order_number: orderNumber,
-      error: "The supplier confirms delivery, but Sparkle is reconciling your wallet transaction. Do not retry." }, 202);
-    return reply({ success: true, status: "successful", reference, supplier_order_number: orderNumber, amount: quote.amountNgn,
+    if (!settled) return reply({ success: false, status: "pending", reference,       error: "The supplier confirms delivery, but Sparkle is reconciling your wallet transaction. Do not retry." }, 202);
+    return reply({ success: true, status: "successful", reference, amount: quote.amountNgn,
       message: "Telegram delivery was confirmed." });
   }
 
   await walletAction(admin, "pending", user.id, reference, quote.amountNgn, service, username, savedMeta);
-  return reply({ success: false, status: "pending", reference, supplier_order_number: orderNumber,
-    supplier_status: supplierStatus || "unknown", amount: quote.amountNgn,
+  return reply({ success: false, status: "pending", reference,     amount: quote.amountNgn,
     message: "Your Telegram order was accepted. Delivery is processing; your funds remain reserved until the supplier confirms the final status." }, 202);
 });
