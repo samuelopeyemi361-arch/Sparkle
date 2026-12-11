@@ -2026,6 +2026,7 @@
         "@media(max-width:360px){#dashboard #gamesTopupPage .sag-brand-grid,#dashboard #gamesTopupPage .sag-region-grid{gap:10px}#dashboard #gamesTopupPage .sag-brand-card.sag-gift-brand-card,#dashboard #gamesTopupPage .sag-region-choice{padding:9px}#dashboard #gamesTopupPage .sag-gift-brand-title,#dashboard #gamesTopupPage .sag-region-label{font-size:12px}}",
 
         "body.dark-mode #dashboard #giftCardsPage .data-topbar h1{color:#111827}",
+        "@media(max-width:600px){#dashboard #giftCardsPage .sag-page,#dashboard #gamesTopupPage .sag-page{padding-bottom:100px!important}}",
         "@media(max-width:430px){#dashboard .sag-brand-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#dashboard .sag-brand-card{align-items:flex-start;flex-direction:column;gap:8px}#dashboard .sag-brand-mark{width:58px;height:58px;flex-basis:58px}#dashboard .sag-brand-copy{width:100%}#dashboard .sag-product-grid{grid-template-columns:1fr 1fr}#dashboard .sag-toolbar{gap:6px}#dashboard .sag-refresh{padding:9px;font-size:10px}}",
         "body.dark-mode #dashboard .sag-brand-card,body.dark-mode #dashboard .sag-line-card,body.dark-mode #dashboard .sag-product-card{background:#10213a;border-color:#273b59}",
         "body.dark-mode #dashboard .sag-brand-copy h3,body.dark-mode #dashboard .sag-line-heading h3,body.dark-mode #dashboard .sag-details-head h2,body.dark-mode #dashboard .sag-product-card h4{color:#e5edfc}",
