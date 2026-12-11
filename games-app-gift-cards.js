@@ -716,20 +716,20 @@
     if (marketGrid && !document.getElementById("sagGiftCardsTile")) {
       var tiles = [
         {
-          id: "sagGiftCardsTile",
-          service: "giftCards",
-          icon: "🎁",
-          eyebrow: "DIGITAL GIFT CARDS",
-          title: "Gift Cards & Telegram",
-          description: "Explore gift cards by country and region, plus Telegram Stars and Premium."
-        },
-        {
           id: "sagGamesTopupTile",
           service: "gamesTopup",
           icon: "🎮",
           eyebrow: "DIGITAL TOP-UPS",
           title: "Games & App Top Up",
           description: "Browse game and app top-ups by brand, region and account requirements."
+        },
+        {
+          id: "sagGiftCardsTile",
+          service: "giftCards",
+          icon: "🎁",
+          eyebrow: "DIGITAL GIFT CARDS",
+          title: "Gift Cards & Telegram",
+          description: "Explore gift cards by country and region, plus Telegram Stars and Premium."
         }
       ];
       tiles.forEach(function (item) {
