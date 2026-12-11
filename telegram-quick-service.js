@@ -54,10 +54,10 @@
   }
 
   async function supplierCall(action) {
-    if (!window.supabaseClient || !window.supabaseClient.functions) {
+    if (typeof supabaseClient === "undefined" || !supabaseClient.functions) {
       throw new Error("Secure catalogue connection is not ready. Please refresh the page.");
     }
-    var result = await window.supabaseClient.functions.invoke("resellcodes-catalog", {
+    var result = await supabaseClient.functions.invoke("resellcodes-catalog", {
       body: { action: action }
     });
     if (result.error) throw new Error("Telegram prices are temporarily unavailable. Please try again.");
@@ -143,7 +143,7 @@
     catalogue.loading = Promise.all([
       supplierCall("telegram_stars"),
       supplierCall("telegram_premium"),
-      supplierCall("p2p_rate")
+      supplierCall("p2p_rate").catch(function () { return null; })
     ]).then(function (results) {
       catalogue.stars = parseStars(results[0]);
       catalogue.premium = parsePremium(results[1]);
@@ -213,6 +213,9 @@
   function currentProductPrice() {
     if (!catalogue.rate || !selectedProduct) return null;
     if (selectedProduct === "stars") {
+      var minimum = catalogue.stars.min || 50;
+      var maximum = catalogue.stars.max || 10000;
+      if (!Number.isInteger(starsQuantity) || starsQuantity < minimum || starsQuantity > maximum) return null;
       if (catalogue.stars.tiers) {
         var tier = catalogue.stars.tiers.find(function (item) { return item.quantity === starsQuantity; });
         return tier ? Math.ceil(tier.priceUsd * catalogue.rate) : null;
@@ -322,11 +325,17 @@
     var quantity = byId("telegramStarsQuantity");
     if (quantity) {
       quantity.addEventListener("input", function () {
-        var min = catalogue.stars.min || 50;
-        var max = catalogue.stars.max || 10000;
-        var value = Math.floor(Number(quantity.value));
-        if (Number.isFinite(value)) starsQuantity = value;
+        var value = Number(quantity.value);
+        starsQuantity = Number.isFinite(value) ? Math.floor(value) : 0;
         updateOrderSummary();
+        var status = byId("telegramInputStatus");
+        if (status) {
+          var min = catalogue.stars.min || 50;
+          var max = catalogue.stars.max || 10000;
+          status.textContent = starsQuantity < min || starsQuantity > max
+            ? "Enter a quantity between " + min.toLocaleString("en-NG") + " and " + max.toLocaleString("en-NG") + " Stars."
+            : "";
+        }
       });
       quantity.addEventListener("blur", function () {
         var min = catalogue.stars.min || 50;
@@ -342,7 +351,11 @@
 
   function openProduct(type) {
     selectedProduct = type;
-    if (type === "stars" && catalogue.stars) starsQuantity = catalogue.stars.min || 50;
+    if (type === "stars" && catalogue.stars) {
+      starsQuantity = catalogue.stars.tiers && catalogue.stars.tiers.length
+        ? catalogue.stars.tiers[0].quantity
+        : (catalogue.stars.min || 50);
+    }
     if (type === "premium" && catalogue.premium.length) premiumMonths = catalogue.premium[0].months;
     renderTelegramDetails();
   }
