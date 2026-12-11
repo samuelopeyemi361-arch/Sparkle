@@ -174,6 +174,19 @@
         products = unwrapList(response);
       }
 
+      if (category.type === "telegram_stars" && products.length === 1) {
+        var starsQuote = products[0];
+        var unitUsd = Number(starsQuote.price_per_star_usd || starsQuote.price_per_star || starsQuote.unit_price_usd);
+        if (Number.isFinite(unitUsd) && unitUsd > 0) {
+          var minStars = Math.max(50, Number(starsQuote.min_amount || starsQuote.min_quantity || 50));
+          var maxStars = Math.min(10000, Number(starsQuote.max_amount || starsQuote.max_quantity || 10000));
+          products = [50, 100, 250, 500, 1000].filter(function (qty) {
+            return qty >= minStars && qty <= maxStars;
+          }).map(function (qty) {
+            return { offer_id: qty + "_stars", name: qty + " Telegram Stars", price_usd: (unitUsd * qty).toFixed(4), stock: 1 };
+          });
+        }
+      }
       var mapped = products.map(function (offer) {
         var usd = Number(offer.price_usd || offer.price || offer.amount_usd);
         var naira = Number.isFinite(usd) && usd > 0 && rate && Number(rate.rate_ngn) > 0
@@ -181,9 +194,11 @@
           : null;
         var stockValue = offer.stock;
         var inStock = stockValue == null ? true : Number(stockValue) > 0;
+        var offerName = offer.name || offer.title || offer.label || offer.card_id || offer.offer_id ||
+          (offer.months ? offer.months + " Months Telegram Premium" : "Digital product");
         return {
-          productID: String(offer.card_id || offer.offer_id || offer.id || offer.sku || offer.name || ""),
-          name: String(offer.name || offer.title || offer.label || offer.card_id || offer.offer_id || "Digital product"),
+          productID: String(offer.card_id || offer.offer_id || offer.id || offer.sku || offer.months || offerName),
+          name: String(offerName),
           price: naira,
           inStock: inStock,
           kind: category.type === "topup" ? "amount" : "pack",
