@@ -249,6 +249,8 @@
         return {
           id: id,
           name: String(subcategory.region || subcategory.country || subcategory.name || "Other region"),
+          code: String(subcategory.country_code || subcategory.region_code || subcategory.iso_code || subcategory.code || ""),
+          flag: String(subcategory.flag_emoji || subcategory.flag || ""),
           image: normalizeMedia(subcategory.image || subcategory.icon || subcategory.logo || brandGroup.image || brandGroup.logo),
           source: subcategory
         };
@@ -297,8 +299,7 @@
     }
     addTelegram(results[2], "telegram_stars", "Telegram Stars");
     addTelegram(results[3], "telegram_premium", "Telegram Premium");
-    if (!games.length) throw new Error("ReSellCodes returned no available gift cards or top-up categories.");
-    return { status: "successful", games: games };
+    if (!games.length) throw new Error("ReSellCodes returned no available gift cards or top-up categories.");    return { status: "successful", games: games };
   }
 
   var GIFT_CARD_BRAND_PATTERN = /\b(apple|itunes|app\s*store|steam|playstation|psn|xbox|google\s*play|amazon|roblox|nintendo|razer\s*gold|riot|netflix|spotify|twitch)\b/i;
@@ -597,8 +598,7 @@
     parts.list.innerHTML = '<div class="sag-brand-grid">' + cards.map(function (item) {
       var game = item.game;
       var lines = item.lines;
-      var regions = Array.from(new Set(lines.map(function (line) {
-        return String(line.region || line.name || "Other region");
+      var regions = Array.from(new Set(lines.map(function (line) {        return String(line.region || line.name || "Other region");
       })));
       var lowest = item.loaded ? getLowestPrice(lines) : null;
       var hasAvailableOffer = item.loaded && lines.some(function (line) {
@@ -749,16 +749,46 @@
       var brandImageBlock = brandImage
         ? '<div class="sag-region-brand-visual"><img src="' + escapeHtml(brandImage) + '" alt="' + escapeHtml(game.name) + ' gift card" loading="lazy"></div>'
         : '<div class="sag-region-brand-visual sag-region-brand-fallback"><span>🎁</span></div>';
-      parts.details.innerHTML = header() + brandImageBlock +
-        '<p class="sag-region-instruction">Select a country or region to see its available denominations, live price and remaining stock.</p>' +
+      var brandThumb = brandImage
+        ? '<span class="sag-region-brand-thumb"><img src="' + escapeHtml(brandImage) + '" alt="" loading="lazy"></span>'
+        : '<span class="sag-region-brand-thumb sag-region-brand-thumb-fallback">🎁</span>';
+      function regionCode(region) {
+        var raw = String(region.code || "").trim().toUpperCase();
+        var match = raw.match(/[A-Z]{2}/);
+        return match ? match[0] : "";
+      }
+      function regionFlag(region) {
+        var supplied = String(region.flag || "").trim();
+        if (/^\p{Extended_Pictographic}/u.test(supplied)) return supplied;
+        var code = regionCode(region);
+        if (code.length === 2) {
+          return String.fromCodePoint(127397 + code.charCodeAt(0), 127397 + code.charCodeAt(1));
+        }
+        return "🌐";
+      }
+      parts.details.innerHTML =
+        '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="giftCards">‹ All brands</button></div>' +
+        '<div class="sag-region-context">' + brandThumb +
+          '<div class="sag-region-context-copy"><h2>' + escapeHtml(brand.name) + '</h2>' +
+          '<p>Pick a region · ' + regions.length + (regions.length === 1 ? ' region' : ' regions') + '</p></div></div>' +
+        '<div class="sag-region-search-wrap"><span aria-hidden="true">⌕</span><input id="sagRegionSearch" class="sag-search" type="search" placeholder="Region" autocomplete="off" aria-label="Search region"></div>' +
         '<div class="sag-region-grid">' + regions.map(function (region) {
+          var code = regionCode(region);
           return '<button type="button" class="sag-region-choice" data-sag-region="' + escapeHtml(region.id) +
-            '" data-sag-brand="' + escapeHtml(cacheKey) + '">' +
+            '" data-sag-brand="' + escapeHtml(cacheKey) + '" data-region-search="' + escapeHtml((code + " " + region.name).toLowerCase()) + '">' +
             (region.image || brandImage
-              ? '<img src="' + escapeHtml(region.image || brandImage) + '" alt="" loading="lazy">'
-              : '<span class="sag-region-choice-icon">🎁</span>') +
-            '<span>' + escapeHtml(region.name) + '</span><small>View prices and stock →</small></button>';
+              ? '<span class="sag-region-art"><img src="' + escapeHtml(region.image || brandImage) + '" alt="" loading="lazy"></span>'
+              : '<span class="sag-region-art sag-region-choice-icon">🎁</span>') +
+            '<span class="sag-region-label">' + (code ? '<strong>' + escapeHtml(code) + '</strong>' : '') +
+            '<span>' + escapeHtml(region.name) + '</span></span></button>';
         }).join("") + '</div>';
+      var regionSearch = document.getElementById("sagRegionSearch");
+      if (regionSearch) regionSearch.addEventListener("input", function () {
+        var query = regionSearch.value.trim().toLowerCase();
+        parts.details.querySelectorAll(".sag-region-choice").forEach(function (card) {
+          card.hidden = !!query && !String(card.getAttribute("data-region-search") || "").includes(query);
+        });
+      });
       return;
     }
     var detail = productDetailsCache[cacheKey] || readPersistentCache("products:" + cacheKey);
@@ -897,8 +927,7 @@
         "#dashboard .sag-market-hub-card .sag-market-hub-art{font-size:44px;color:#fff;text-shadow:0 8px 20px rgba(5,40,125,.2)}",
         "#dashboard #sagGiftCardsTile .sag-market-hub-art{background:radial-gradient(circle at 70% 18%,#ffdca1,transparent 33%),linear-gradient(135deg,#9b4d08,#f39a21 72%,#ffd06a)}",
         "#dashboard #sagGamesTopupTile .sag-market-hub-art{background:radial-gradient(circle at 70% 18%,#c7baff,transparent 33%),linear-gradient(135deg,#3820bb,#6f56ee 72%,#9aa8ff)}",
-        "#dashboard .sag-page{max-width:860px;margin:0 auto;padding:0 0 24px}",
-        "#dashboard .sag-page-intro{font-size:12px;line-height:1.55;color:#667085;margin:0 0 12px;font-weight:600}",
+        "#dashboard .sag-page{max-width:860px;margin:0 auto;padding:0 0 24px}",        "#dashboard .sag-page-intro{font-size:12px;line-height:1.55;color:#667085;margin:0 0 12px;font-weight:600}",
         "#dashboard .sag-toolbar{display:flex;gap:8px;align-items:center;margin:8px 0 4px}",
         "#dashboard .sag-search-wrap{flex:1;min-width:0}",
         "#dashboard .sag-search{width:100%;height:42px;border:1px solid #e1e6ee;border-radius:11px;padding:0 12px;font-size:13px;background:#fff;color:#17233c;box-sizing:border-box}",
@@ -956,6 +985,30 @@
         "#dashboard #giftCardsPage .sag-page{max-width:760px;padding:0 2px 24px;background:#f8f9fa}",
         "#dashboard #giftCardsPage .data-topbar{margin-bottom:16px}",
         "#dashboard #giftCardsPage .data-topbar h1{font-size:22px;font-weight:750;letter-spacing:-.03em;color:#111827}",
+        "#dashboard #giftCardsPage .sag-region-backbar{margin:2px 0 15px}",
+        "#dashboard #giftCardsPage .sag-region-back{border:0;background:transparent;color:#111827;padding:7px 2px;font:500 14px/1.3 inherit;cursor:pointer}",
+        "#dashboard #giftCardsPage .sag-region-context{display:flex;align-items:center;gap:12px;margin:0 0 15px}",
+        "#dashboard #giftCardsPage .sag-region-brand-thumb{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;overflow:hidden;border:1px solid #e5e7eb;border-radius:9px;background:#fff}",
+        "#dashboard #giftCardsPage .sag-region-brand-thumb img{display:block;width:100%;height:100%;object-fit:contain}",
+        "#dashboard #giftCardsPage .sag-region-brand-thumb-fallback{font-size:24px}",
+        "#dashboard #giftCardsPage .sag-region-context-copy{min-width:0}",
+        "#dashboard #giftCardsPage .sag-region-context-copy h2{margin:0 0 3px;color:#111827;font-size:18px;line-height:1.25;font-weight:700}",
+        "#dashboard #giftCardsPage .sag-region-context-copy p{margin:0;color:#6b7280;font-size:12px;font-weight:400}",
+        "#dashboard #giftCardsPage .sag-region-search-wrap{position:relative;margin:0 0 15px}",
+        "#dashboard #giftCardsPage .sag-region-search-wrap>span{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:22px;line-height:1;color:#9ca3af;pointer-events:none}",
+        "#dashboard #giftCardsPage .sag-region-search-wrap .sag-search{padding-left:42px}",
+        "#dashboard #giftCardsPage .sag-region-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}",
+        "#dashboard #giftCardsPage .sag-region-choice{display:flex;flex-direction:column;align-items:stretch;gap:10px;min-width:0;padding:12px;border:1px solid #e5e7eb;border-radius:12px;background:#fff;color:#111827;box-shadow:none;text-align:left;cursor:pointer;font:inherit}",
+        "#dashboard #giftCardsPage .sag-region-art{display:grid;place-items:center;width:100%;aspect-ratio:1/1;overflow:hidden;border-radius:9px;background:#f8f9fa}",
+        "#dashboard #giftCardsPage .sag-region-art img{display:block;width:100%;height:100%;object-fit:contain;background:transparent}",
+        "#dashboard #giftCardsPage .sag-region-choice-icon{font-size:34px;color:#9ca3af}",
+        "#dashboard #giftCardsPage .sag-region-label{display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#111827;font-size:13px;font-weight:550;line-height:1.35}",
+        "#dashboard #giftCardsPage .sag-region-label strong{flex:0 0 auto;font-size:13px;font-weight:750;color:#111827}",
+        "#dashboard #giftCardsPage .sag-region-choice[hidden]{display:none}",
+        "body.dark-mode #dashboard #giftCardsPage .sag-region-back,body.dark-mode #dashboard #giftCardsPage .sag-region-context-copy h2,body.dark-mode #dashboard #giftCardsPage .sag-region-label,body.dark-mode #dashboard #giftCardsPage .sag-region-label strong{color:#111827}",
+        "body.dark-mode #dashboard #giftCardsPage .sag-region-choice{background:#fff;border-color:#e5e7eb}",
+        "body.dark-mode #dashboard #giftCardsPage .sag-region-art{background:#f8f9fa}",
+        "@media(max-width:360px){#dashboard #giftCardsPage .sag-region-grid{gap:10px}#dashboard #giftCardsPage .sag-region-choice{padding:9px}#dashboard #giftCardsPage .sag-region-label{font-size:12px}}",
         "#dashboard #giftCardsPage .sag-gift-toolbar{display:block;margin:0 0 14px}",
         "#dashboard #giftCardsPage .sag-gift-search-wrap{position:relative;width:100%}",
         "#dashboard #giftCardsPage .sag-gift-search-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:22px;line-height:1;color:#9ca3af;pointer-events:none}",
