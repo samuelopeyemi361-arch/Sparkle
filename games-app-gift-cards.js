@@ -323,7 +323,7 @@
   function brandTitle(game, mode) {
     var name = String(game && game.name || "");
     if (mode !== "giftCards") return name;
-    if (/\bapple\b|\bitunes\b|\bapp\s*store\b/i.test(name)) return "Apple Card";
+    if (/\bapple\b|\bitunes\b|\bapp\s*store\b/i.test(name)) return "Apple Gift Card";
     if (/\bsteam\b/i.test(name)) return "Steam Gift Card";
     if (/\bplaystation\b|\bpsn\b/i.test(name)) return "PlayStation Gift Card";
     if (/\bxbox\b/i.test(name)) return "Xbox Gift Card";
