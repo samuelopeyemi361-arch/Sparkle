@@ -1452,7 +1452,11 @@
     if (mode === "gamesTopup") {
       var gamesSearchField = document.getElementById("sagGamesSearch");
       var gamesToolbar = gamesSearchField && gamesSearchField.closest(".sag-toolbar");
-      if (gamesToolbar) gamesToolbar.hidden = true;
+      if (gamesToolbar) {
+        gamesToolbar.hidden = true;
+        gamesToolbar.style.setProperty("display", "none", "important");
+        gamesToolbar.setAttribute("aria-hidden", "true");
+      }
     }
 
     function header() {
@@ -1491,7 +1495,7 @@
       }
       if (!regions.length) {
         parts.details.innerHTML =
-          '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="' + mode + '">‹ All brands</button></div>' +
+          '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="' + mode + '"><span class="sag-region-back-icon" aria-hidden="true">‹</span><span>All brands</span></button></div>' +
           '<div class="sag-region-context">' + brandThumb +
             '<div class="sag-region-context-copy"><h2>' + escapeHtml(game.name) + '</h2>' +
             '<p>No supported regions are currently listed.</p></div></div>' +
@@ -1499,7 +1503,7 @@
         return;
       }
       parts.details.innerHTML =
-        '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="' + mode + '">‹ All brands</button></div>' +
+        '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="' + mode + '"><span class="sag-region-back-icon" aria-hidden="true">‹</span><span>All brands</span></button></div>' +
         '<div class="sag-region-context">' + brandThumb +
           '<div class="sag-region-context-copy"><h2>' + escapeHtml(game.name) + '</h2>' +
           '<p>Pick a region · ' + regions.length + (regions.length === 1 ? ' region' : ' regions') + '</p></div></div>' +
@@ -1952,8 +1956,11 @@
         "#dashboard #gamesTopupPage .sag-brand-mark.sag-gift-brand-art>span{font-size:34px;font-weight:700;color:#6b7280}",
         "#dashboard #gamesTopupPage .sag-gift-brand-copy{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}",
         "#dashboard #gamesTopupPage .sag-gift-brand-title{display:-webkit-box;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;color:#111827;font-size:13px;font-weight:650;line-height:1.35;overflow-wrap:anywhere;word-break:normal;text-overflow:ellipsis;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2}",
-        "#dashboard #gamesTopupPage .sag-region-backbar{margin:2px 0 15px}",
-        "#dashboard #gamesTopupPage .sag-region-back{border:0;background:transparent;color:#111827;padding:7px 2px;font:500 14px/1.3 inherit;cursor:pointer}",
+        "#dashboard #gamesTopupPage .sag-region-backbar{display:flex;align-items:center;justify-content:flex-start;margin:2px 0 15px}",
+        "#dashboard #gamesTopupPage .sag-region-back{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:42px;padding:0 14px;border:1px solid #dce7f7;border-radius:13px;background:linear-gradient(180deg,#fff 0%,#f6f9ff 100%);color:#17366d;font:700 13px/1 system-ui,-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;letter-spacing:-.1px;cursor:pointer;box-shadow:0 2px 7px rgba(20,55,110,.07);transition:background .16s ease,border-color .16s ease,transform .16s ease}",
+        "#dashboard #gamesTopupPage .sag-region-back:active{transform:translateY(1px);background:#edf4ff;border-color:#c7d9f5}",
+        "#dashboard #gamesTopupPage .sag-region-back:focus-visible{outline:3px solid rgba(23,104,245,.2);outline-offset:2px}",
+        "#dashboard #gamesTopupPage .sag-region-back-icon{display:grid;place-items:center;width:23px;height:23px;flex:0 0 23px;border-radius:8px;background:#eaf2ff;color:#1768f5;font-size:22px;font-weight:500;line-height:1}",
         "#dashboard #gamesTopupPage .sag-region-context{display:flex;align-items:center;gap:12px;margin:0 0 15px}",
         "#dashboard #gamesTopupPage .sag-region-brand-thumb{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;overflow:hidden;border:1px solid #e5e7eb;border-radius:9px;background:#fff}",
         "#dashboard #gamesTopupPage .sag-region-brand-thumb img{display:block;width:100%;height:100%;object-fit:contain}",
@@ -2101,7 +2108,11 @@
         if (mode === "gamesTopup") {
           var gamesSearchField = document.getElementById("sagGamesSearch");
           var gamesToolbar = gamesSearchField && gamesSearchField.closest(".sag-toolbar");
-          if (gamesToolbar) gamesToolbar.hidden = false;
+          if (gamesToolbar) {
+            gamesToolbar.hidden = false;
+            gamesToolbar.style.removeProperty("display");
+            gamesToolbar.removeAttribute("aria-hidden");
+          }
         }
         selectedDetails[mode] = null;
       }
