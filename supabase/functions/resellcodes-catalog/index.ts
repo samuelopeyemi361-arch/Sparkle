@@ -119,7 +119,7 @@ async function getP2PBuyRate() {
   cache.set(key, { data, expiresAt: Date.now() + 60_000 });
   return data;
 }
-\nDeno.serve(async (req: Request) => {
+Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ success: false, error: "Method not allowed." }, 405);
 
