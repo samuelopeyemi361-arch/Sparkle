@@ -512,7 +512,7 @@
 
     details.innerHTML =
       '<div class="tqs-backbar"><button type="button" class="tqs-back" data-telegram-back>‹ Telegram services</button></div>' +
-      '<div class="tqs-context"><span class="tqs-context-art tqs-telegram-mark">✈</span><div><h2>Telegram</h2><p>Top up Stars or gift Premium securely.</p></div></div>' +
+      '<div class="tqs-context"><img class="tqs-telegram-logo" src="https://upload.wikimedia.org/wikipedia/commons/8/82/Telegram_logo.svg" alt="Telegram logo" width="34" height="34"><div><h2>Telegram</h2><p>Top up Stars or gift Premium securely.</p></div></div>' +
       '<section class="tqs-card tqs-order">' +
         '<div class="tqs-order-top"><span class="tqs-micro-label">ORDER</span><div class="tqs-mode-switch" role="tablist" aria-label="Telegram order type">' +
           '<button type="button" role="tab" aria-selected="' + (selectedProduct === "stars" ? "true" : "false") + '" class="' + (selectedProduct === "stars" ? "is-active" : "") + '" data-telegram-mode="stars">✦ Stars</button>' +
@@ -777,7 +777,7 @@
         "#dashboard #telegramPage .tqs-summary-row span{display:flex;align-items:center;gap:9px}",
         "#dashboard #telegramPage .tqs-summary-row span i{display:inline-grid;place-items:center;width:29px;height:29px;border-radius:7px;background:#f3f4f6;color:#6b7280;font-size:13px;font-style:normal}",
         "#dashboard #telegramPage .tqs-summary-row strong{font-size:13px}",
-        "#dashboard #telegramPage .tqs-context-art.tqs-telegram-mark{width:28px;height:28px;flex-basis:28px;border:0;border-radius:50%;background:#374151;color:#fff;font-size:15px}",
+        "#dashboard #telegramPage .tqs-context .tqs-telegram-logo{display:block;width:34px;height:34px;flex:0 0 34px;object-fit:contain;border:0;border-radius:50%;background:transparent}",
         "#dashboard #telegramPage .tqs-context h2{font-size:21px}",
         "#dashboard #telegramPage .tqs-tier-list,#dashboard #telegramPage .tqs-plan-list{gap:4px}",
         "#dashboard #telegramPage .tqs-tier,#dashboard #telegramPage .tqs-plan{padding:9px 10px;border:1px solid #e5e7eb;border-radius:8px}",
