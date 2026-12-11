@@ -3555,6 +3555,7 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
             <div class="service" role="button" tabindex="0" onclick="openServicePage('socialMarket')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('socialMarket')}"><span aria-hidden="true">📣</span><div>Social Media Market</div></div>
             <div class="service" role="button" tabindex="0" onclick="openServicePage('giftCards')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('giftCards')}"><span aria-hidden="true">🎁</span><div>Gift Cards</div></div>
             <div class="service" role="button" tabindex="0" onclick="openServicePage('gamesTopup')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('gamesTopup')}"><span aria-hidden="true">🎮</span><div>Games &amp; App Top Up</div></div>
+            <div class="service" role="button" tabindex="0" onclick="openServicePage('telegram');if(window.sparkleTelegramOpen)window.sparkleTelegramOpen()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('telegram');if(window.sparkleTelegramOpen)window.sparkleTelegramOpen()}"><span aria-hidden="true">✈️</span><div>Telegram</div></div>
             <div class="service sparkle-crypto-home-tile" role="button" tabindex="0" onclick="openServicePage('cryptoTrade');sparkleCryptoTradeInit()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('cryptoTrade');sparkleCryptoTradeInit()}"><span aria-hidden="true">₿</span><div>Crypto Trade</div></div>
           </div>
 
@@ -13959,5 +13960,6 @@ window.addEventListener("DOMContentLoaded",function(){
 @media(prefers-reduced-motion:reduce){#sparkle-support-toggle,.sparkle-support-option{transition:none!important}}
 </style>
   <script src="/games-app-gift-cards.js?v=20261211-topup-denomination-order-v14" defer></script>
+  <script src="/telegram-quick-service.js?v=20261211-telegram-quick-service-v1" defer></script>
 </body>
 </html>
