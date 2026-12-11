@@ -3122,8 +3122,8 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
   .dash-main{padding-bottom:112px!important}
   .mobile-bottom-nav.sparkle-floating-nav{
     display:flex;position:fixed;left:50%;right:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));
-    transform:translateX(-50%);width:calc(100vw - 28px);max-width:520px;height:72px;
-    box-sizing:border-box;align-items:center;justify-content:space-between;gap:3px;padding:7px;
+    transform:translateX(-50%);width:calc(100vw - 32px);max-width:480px;height:64px;
+    box-sizing:border-box;align-items:center;justify-content:space-between;gap:2px;padding:6px;
     border:1px solid rgba(255,255,255,.14);border-radius:999px;
     background:rgba(30,32,36,.86);color:#fff;z-index:1300;
     box-shadow:0 12px 34px rgba(5,10,20,.25),inset 0 1px 0 rgba(255,255,255,.06);
@@ -3131,11 +3131,11 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
     isolation:isolate;
   }
   .mobile-bottom-nav.sparkle-floating-nav button{
-    position:relative;flex:1 1 0;min-width:0;height:56px;max-width:none;margin:0;padding:5px 3px;
-    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    position:relative;flex:1 1 0;min-width:0;height:50px;max-width:none;margin:0;padding:4px 2px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;
     border:1px solid transparent;border-radius:999px;background:transparent;
-    color:rgba(255,255,255,.94);font:600 10px/1.1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
-    letter-spacing:.01em;white-space:nowrap;-webkit-tap-highlight-color:transparent;
+    color:rgba(255,255,255,.94);font:600 9px/1.05 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif!important;
+    letter-spacing:0;white-space:nowrap;-webkit-tap-highlight-color:transparent;
     transition:background .16s ease,border-color .16s ease,transform .16s ease;
   }
   .mobile-bottom-nav.sparkle-floating-nav button.active{
@@ -3143,17 +3143,17 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
     color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
   }
   .mobile-bottom-nav.sparkle-floating-nav .nav-icon{
-    display:grid;place-items:center;width:24px;height:24px;margin:0;flex:0 0 24px;
+    display:grid;place-items:center;width:21px;height:21px;margin:0;flex:0 0 21px;
     color:currentColor;font-size:0;line-height:1;
   }
   .mobile-bottom-nav.sparkle-floating-nav .nav-icon svg{
-    display:block;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;
+    display:block;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;
     stroke-linecap:round;stroke-linejoin:round;overflow:visible;
   }
   .mobile-bottom-nav.sparkle-floating-nav button.active .nav-icon svg{stroke-width:2.25}
   .mobile-bottom-nav.sparkle-floating-nav .nav-label{
     display:block;max-width:100%;overflow:hidden;text-overflow:clip;
-    color:inherit;font-size:10px;line-height:12px;font-weight:650;
+    color:inherit;font-size:8.5px!important;line-height:10px;font-weight:600;
   }
   .mobile-bottom-nav.sparkle-floating-nav .nav-badge-dot{
     position:absolute;top:7px;right:calc(50% - 17px);width:8px;height:8px;
@@ -3167,15 +3167,41 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
   .mobile-bottom-nav.sparkle-floating-nav [hidden]{display:none!important}
 }
 @media(max-width:360px){
-  .mobile-bottom-nav.sparkle-floating-nav{width:calc(100vw - 20px);height:68px;padding:6px;gap:1px}
-  .mobile-bottom-nav.sparkle-floating-nav button{height:54px;padding:4px 1px;gap:2px}
-  .mobile-bottom-nav.sparkle-floating-nav .nav-label{font-size:9px}
-  .mobile-bottom-nav.sparkle-floating-nav .nav-icon,.mobile-bottom-nav.sparkle-floating-nav .nav-icon svg{width:21px;height:21px}
+  .mobile-bottom-nav.sparkle-floating-nav{width:calc(100vw - 20px);height:62px;padding:5px;gap:1px}
+  .mobile-bottom-nav.sparkle-floating-nav button{height:50px;padding:3px 1px;gap:2px}
+  .mobile-bottom-nav.sparkle-floating-nav .nav-label{font-size:8px!important;line-height:9px}
+  .mobile-bottom-nav.sparkle-floating-nav .nav-icon,.mobile-bottom-nav.sparkle-floating-nav .nav-icon svg{width:19px;height:19px}
 }
 @media(prefers-reduced-motion:reduce){
   .mobile-bottom-nav.sparkle-floating-nav button{transition:none}
 }
 </style>
+<style id="sparkle-quick-service-art-refinement">
+#dashboard .sparkle-home-service-grid .service>span.sparkle-quick-service-art{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  width:54px!important;height:54px!important;min-width:54px!important;flex:0 0 54px!important;
+  margin:0 auto 8px!important;padding:0!important;border:0!important;border-radius:50%!important;
+  background:transparent!important;box-shadow:none!important;overflow:visible!important;
+}
+#dashboard .sparkle-home-service-grid .service>span.sparkle-quick-service-art img{
+  display:block!important;width:54px!important;height:54px!important;max-width:100%;
+  object-fit:contain!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;animation:none!important;
+}
+@media(max-width:600px){
+  #dashboard .sparkle-home-service-grid .service>span.sparkle-quick-service-art,
+  #dashboard .sparkle-home-service-grid .service>span.sparkle-quick-service-art img{
+    width:48px!important;height:48px!important;min-width:48px!important;flex-basis:48px!important;
+  }
+}
+@media(max-width:360px){
+  #dashboard .sparkle-home-service-grid .service>span.sparkle-quick-service-art,
+  #dashboard .sparkle-home-service-grid .service>span.sparkle-quick-service-art img{
+    width:46px!important;height:46px!important;min-width:46px!important;flex-basis:46px!important;
+  }
+}
+</style>
+
 </head>
 
 <body>
@@ -3613,8 +3639,8 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
             <div class="service" role="button" tabindex="0" onclick="openServicePage('education')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('education')}"><span aria-hidden="true">🎓</span><div>Education PIN</div></div>
             <div class="service" role="button" tabindex="0" onclick="openServicePage('bulkSms')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('bulkSms')}"><span aria-hidden="true">✉️</span><div>Bulk SMS</div></div>
             <div class="service" role="button" tabindex="0" onclick="openServicePage('socialMarket')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('socialMarket')}"><span aria-hidden="true">📣</span><div>Social Media Market</div></div>
-            <div class="service" role="button" tabindex="0" onclick="openServicePage('giftCards')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('giftCards')}"><span aria-hidden="true">🎁</span><div>Gift Cards</div></div>
-            <div class="service" role="button" tabindex="0" onclick="openServicePage('gamesTopup')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('gamesTopup')}"><span aria-hidden="true">🎮</span><div>Games &amp; App Top Up</div></div>
+            <div class="service" role="button" tabindex="0" onclick="openServicePage('giftCards')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('giftCards')}"><span class="sparkle-quick-service-art" aria-hidden="true"><img src="/quick-service-gift-card.svg" alt="" width="54" height="54" loading="eager"></span><div>Gift Cards</div></div>
+            <div class="service" role="button" tabindex="0" onclick="openServicePage('gamesTopup')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('gamesTopup')}"><span class="sparkle-quick-service-art" aria-hidden="true"><img src="/quick-service-game-topup.svg" alt="" width="54" height="54" loading="eager"></span><div>Games &amp; App Top Up</div></div>
             <div class="service" role="button" tabindex="0" onclick="openServicePage('telegram');if(window.sparkleTelegramOpen)window.sparkleTelegramOpen()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('telegram');if(window.sparkleTelegramOpen)window.sparkleTelegramOpen()}"><span class="sparkle-telegram-tile-icon" aria-hidden="true"><img src="https://telegram.org/img/t_logo.png" alt="" width="48" height="48" loading="eager"></span><div>Telegram</div></div>
             <div class="service sparkle-crypto-home-tile" role="button" tabindex="0" onclick="openServicePage('cryptoTrade');sparkleCryptoTradeInit()" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openServicePage('cryptoTrade');sparkleCryptoTradeInit()}"><span aria-hidden="true">₿</span><div>Crypto Trade</div></div>
           </div>
