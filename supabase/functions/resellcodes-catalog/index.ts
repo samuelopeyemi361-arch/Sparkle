@@ -60,7 +60,66 @@ async function supplierGet(path: string, cacheKey: string) {
   return data;
 }
 
-Deno.serve(async (req: Request) => {
+
+async function getP2PBuyRate() {
+  const key = "p2p-usdt-ngn-buy";
+  const cached = cache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.data;
+
+  // Bybit P2P side=1 lists merchants selling USDT to buyers.
+  const response = await fetch("https://api2.bybit.com/fiat/otc/item/online", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Accept": "application/json" },
+    body: JSON.stringify({
+      userId: "",
+      tokenId: "USDT",
+      currencyId: "NGN",
+      payment: [],
+      side: "1",
+      size: "20",
+      page: "1",
+      amount: "100"
+    }),
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) throw new Error(`P2P rate source returned HTTP ${response.status}.`);
+  const payload = await response.json();
+  const items = payload?.result?.items || payload?.data?.result?.items || payload?.items;
+  if (!Array.isArray(items)) throw new Error("P2P rate source returned an unexpected response.");
+
+  const candidates = items.map((item: Record<string, unknown>) => {
+    const price = Number(item.price);
+    const available = Number(item.lastQuantity ?? item.quantity);
+    const minFiat = Number(item.minAmount ?? 0);
+    const maxFiat = Number(item.maxAmount ?? Number.POSITIVE_INFINITY);
+    return { price, available, minFiat, maxFiat };
+  }).filter((item: {price:number;available:number;minFiat:number;maxFiat:number}) =>
+    Number.isFinite(item.price) && item.price > 0 &&
+    Number.isFinite(item.available) && item.available >= 100 &&
+    item.minFiat <= item.price * 100 && item.maxFiat >= item.price * 100
+  ).sort((a: {price:number}, b: {price:number}) => a.price - b.price);
+
+  if (candidates.length < 3) {
+    throw new Error("Not enough eligible Bybit P2P sell ads to calculate a reliable rate.");
+  }
+  const sample = candidates.slice(0, 5).map((item: {price:number}) => item.price);
+  const sorted = [...sample].sort((a, b) => a - b);
+  const rate = sorted.length % 2
+    ? sorted[Math.floor(sorted.length / 2)]
+    : (sorted[sorted.length / 2 - 1] + sorted[sorted.length / 2]) / 2;
+  const data = {
+    pair: "USDT/NGN",
+    side: "buy_usdt",
+    rate_ngn: Math.round(rate * 100) / 100,
+    order_size_usdt: 100,
+    ads_used: sample.length,
+    source: "Bybit P2P public sell ads",
+    updated_at: new Date().toISOString(),
+  };
+  cache.set(key, { data, expiresAt: Date.now() + 60_000 });
+  return data;
+}
+\nDeno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ success: false, error: "Method not allowed." }, 405);
 
