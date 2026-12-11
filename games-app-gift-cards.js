@@ -69,7 +69,7 @@
     var item = offer && typeof offer === "object" ? offer : {};
     var stockCount = null;
     var explicitAvailability = null;
-    var stockKeys = ["stock_remaining", "stock_count", "available_quantity", "quantity_available", "stock", "quantity"];
+    var stockKeys = ["stock_remaining", "stock_count", "available_quantity", "quantity_available", "stock"];
     for (var i = 0; i < stockKeys.length; i++) {
       var key = stockKeys[i];
       var value = item[key];
@@ -1552,6 +1552,7 @@
     setStatus(mode, "Checking the supplier for new services, prices and stock…", "info");
     try {
       await loadCatalogue(true, mode);
+      lastCatalogueAutoRefreshAt = Date.now();
       if (!page.classList.contains("active") || String(selectedDetails[mode] || "") !== currentSelection) return false;
       renderBrandCards(mode);
       parts.list.dataset.loaded = "true";
@@ -1596,7 +1597,6 @@
         (error && error.message ? error.message : "Please try again later."), "warning");
       return false;
     } finally {
-      lastCatalogueAutoRefreshAt = Date.now();
       automaticRefreshInProgress = false;
     }
   }
