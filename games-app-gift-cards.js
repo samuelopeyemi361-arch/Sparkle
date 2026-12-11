@@ -576,13 +576,18 @@
         return String(line.region || line.name || "Other region");
       })));
       var lowest = item.loaded ? getLowestPrice(lines) : null;
+      var hasAvailableOffer = item.loaded && lines.some(function (line) {
+        return (Array.isArray(line.products) ? line.products : []).some(function (product) {
+          return product.inStock === true;
+        });
+      });
       var image = /^https:\/\//i.test(String(game.image || "")) ? game.image : "";
       var summary = item.loaded
         ? regions.length + (regions.length === 1 ? ' region' : ' regions') + ' · ' +
           lines.reduce(function (n, line) { return n + (Array.isArray(line.products) ? line.products.length : 0); }, 0) + ' options'
         : (Number(game.lines) || 0) + ' product lines · ' + (Number(game.products) || 0) + ' listed products';
       var priceText = item.loaded
-        ? (lowest == null ? 'No confirmed stock' : 'From ' + formatNaira(lowest))
+        ? (lowest != null ? 'From ' + formatNaira(lowest) : (hasAvailableOffer ? 'Price temporarily unavailable' : 'No confirmed stock'))
         : (game.catalogueError ? 'Tap to retry prices' : 'Open for live prices');
       return '<article class="sag-brand-card">' +
         '<div class="sag-brand-mark">' +
