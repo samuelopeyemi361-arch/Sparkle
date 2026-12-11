@@ -374,9 +374,8 @@ Deno.serve(async (req: Request) => {
       { ...savedMeta, stage: "supplier_rejected_refunded" });
     if (!refunded) return reply({ success: false, status: "pending", reference,
       error: "The supplier rejected the order, but Sparkle is reconciling your wallet reversal. Do not retry." }, 202);
-    const providerMessage = text(supplierData?.error?.message || supplierData?.message || supplierData?.error);
     return reply({ success: false, status: "refunded", reference, amount: quote.amountNgn,
-      error: providerMessage || "The supplier rejected this Telegram order. Your wallet has been refunded." });
+      error: "This Telegram order could not be completed. Your Sparkle wallet has been refunded." });
   }
 
   if (!supplierResponse.ok && !orderNumber) {
