@@ -10461,7 +10461,7 @@ const sparkleInitialAuthFallbackTimer = window.setTimeout(async () => {
   try{
     check = await Promise.race([
       supabaseClient.auth.getSession(),
-      new Promise(resolve => window.setTimeout(() => resolve(null), 1500))
+      new Promise(resolve => window.setTimeout(() => resolve(null), 2500))
     ]);
   }catch(error){
     window.__sparkleAuthRestoreError = true;
@@ -10472,7 +10472,7 @@ const sparkleInitialAuthFallbackTimer = window.setTimeout(async () => {
   if(!check) window.__sparkleAuthRestoreError = true;
   sparkleInitialAuthResolved = true;
   sparkleResolveInitialAuth(restoredSession);
-}, 2500);
+}, 10000);
 let sparkleQueuedServiceOpen = "";
 function sparkleFlushQueuedServiceOpen(){
   const service = sparkleQueuedServiceOpen;
