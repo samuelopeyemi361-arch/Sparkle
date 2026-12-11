@@ -792,6 +792,7 @@
         "@media(max-width:380px){#dashboard #telegramPage .tqs-order-top{align-items:flex-start;flex-direction:column}#dashboard #telegramPage .tqs-mode-switch{width:100%}#dashboard #telegramPage .tqs-mode-switch button{flex:1}}",
         "@media(max-width:380px){#dashboard #telegramPage .tqs-product-grid{gap:9px}#dashboard #telegramPage .tqs-product-card,#dashboard #telegramPage .tqs-card{padding:9px}#dashboard #telegramPage .tqs-product-name{font-size:12px}#dashboard #telegramPage .tqs-product-description{font-size:10px}}",
         "@media(max-width:340px){#dashboard #telegramPage .tqs-product-grid{grid-template-columns:1fr}}",
+        "@media(max-width:600px){#dashboard #telegramPage .tqs-page{padding-bottom:100px!important}}",
         "@media(max-width:380px){#dashboard #telegramPage .tqs-mode-switch{width:100%}#dashboard #telegramPage .tqs-mode-switch button{flex:1;padding:0 7px}}"
       ].join("\n");
       document.head.appendChild(style);
