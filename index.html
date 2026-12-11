@@ -3117,6 +3117,65 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
 </style>
 
 
+<style id="sparkle-floating-bottom-nav">
+@media(max-width:900px){
+  .dash-main{padding-bottom:112px!important}
+  .mobile-bottom-nav.sparkle-floating-nav{
+    display:flex;position:fixed;left:50%;right:auto;bottom:calc(12px + env(safe-area-inset-bottom,0px));
+    transform:translateX(-50%);width:calc(100vw - 28px);max-width:520px;height:72px;
+    box-sizing:border-box;align-items:center;justify-content:space-between;gap:3px;padding:7px;
+    border:1px solid rgba(255,255,255,.14);border-radius:999px;
+    background:rgba(30,32,36,.86);color:#fff;z-index:1300;
+    box-shadow:0 12px 34px rgba(5,10,20,.25),inset 0 1px 0 rgba(255,255,255,.06);
+    -webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%);
+    isolation:isolate;
+  }
+  .mobile-bottom-nav.sparkle-floating-nav button{
+    position:relative;flex:1 1 0;min-width:0;height:56px;max-width:none;margin:0;padding:5px 3px;
+    display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+    border:1px solid transparent;border-radius:999px;background:transparent;
+    color:rgba(255,255,255,.94);font:600 10px/1.1 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    letter-spacing:.01em;white-space:nowrap;-webkit-tap-highlight-color:transparent;
+    transition:background .16s ease,border-color .16s ease,transform .16s ease;
+  }
+  .mobile-bottom-nav.sparkle-floating-nav button.active{
+    background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.08);
+    color:#fff;box-shadow:inset 0 1px 0 rgba(255,255,255,.08);
+  }
+  .mobile-bottom-nav.sparkle-floating-nav .nav-icon{
+    display:grid;place-items:center;width:24px;height:24px;margin:0;flex:0 0 24px;
+    color:currentColor;font-size:0;line-height:1;
+  }
+  .mobile-bottom-nav.sparkle-floating-nav .nav-icon svg{
+    display:block;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;
+    stroke-linecap:round;stroke-linejoin:round;overflow:visible;
+  }
+  .mobile-bottom-nav.sparkle-floating-nav button.active .nav-icon svg{stroke-width:2.25}
+  .mobile-bottom-nav.sparkle-floating-nav .nav-label{
+    display:block;max-width:100%;overflow:hidden;text-overflow:clip;
+    color:inherit;font-size:10px;line-height:12px;font-weight:650;
+  }
+  .mobile-bottom-nav.sparkle-floating-nav .nav-badge-dot{
+    position:absolute;top:7px;right:calc(50% - 17px);width:8px;height:8px;
+    border:1.5px solid #24272c;border-radius:50%;background:#22c55e;
+  }
+  .mobile-bottom-nav.sparkle-floating-nav .nav-badge-count{
+    position:absolute;top:3px;right:calc(50% - 24px);min-width:18px;height:18px;
+    padding:0 4px;display:grid;place-items:center;border:1.5px solid #24272c;
+    border-radius:999px;background:#22c55e;color:#102016;font:800 10px/1 system-ui;
+  }
+  .mobile-bottom-nav.sparkle-floating-nav [hidden]{display:none!important}
+}
+@media(max-width:360px){
+  .mobile-bottom-nav.sparkle-floating-nav{width:calc(100vw - 20px);height:68px;padding:6px;gap:1px}
+  .mobile-bottom-nav.sparkle-floating-nav button{height:54px;padding:4px 1px;gap:2px}
+  .mobile-bottom-nav.sparkle-floating-nav .nav-label{font-size:9px}
+  .mobile-bottom-nav.sparkle-floating-nav .nav-icon,.mobile-bottom-nav.sparkle-floating-nav .nav-icon svg{width:21px;height:21px}
+}
+@media(prefers-reduced-motion:reduce){
+  .mobile-bottom-nav.sparkle-floating-nav button{transition:none}
+}
+</style>
 </head>
 
 <body>
@@ -4341,13 +4400,23 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
     </footer>
   </div>
 
-  <div class="mobile-bottom-nav" aria-label="Main navigation">
-    <button class="active" data-page="home" onclick="showDashPage('home',this)"><span aria-hidden="true">⌂</span>Home</button>
-    <button data-page="transactionsPage" onclick="showDashPage('transactionsPage',this)"><span aria-hidden="true">↻</span>Transaction</button>
-    <button data-page="marketPage" onclick="showDashPage('marketPage',this)"><span aria-hidden="true">▱</span>Market</button>
-    <button data-page="earnPage" onclick="showDashPage('earnPage',this)"><span aria-hidden="true">♧</span>Earn</button>
-    <button data-page="profilePage" onclick="showDashPage('profilePage',this)"><span aria-hidden="true">♙</span>Profile</button>
-  </div>
+  <nav class="mobile-bottom-nav sparkle-floating-nav" aria-label="Main navigation">
+    <button class="active" type="button" data-page="home" onclick="showDashPage('home',this)" aria-label="Home">
+      <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3.5 10.5 12 3.5l8.5 7v9.2a1.3 1.3 0 0 1-1.3 1.3H4.8a1.3 1.3 0 0 1-1.3-1.3z"/><path d="M9 21v-6.7h6V21"/></svg></span><span class="nav-label">Home</span>
+    </button>
+    <button type="button" data-page="transactionsPage" onclick="showDashPage('transactionsPage',this)" aria-label="Transactions">
+      <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 7h-6.5a4 4 0 0 0-4 4v2"/><path d="m6.5 9-3 3 3 3"/><path d="M4 17h6.5a4 4 0 0 0 4-4v-2"/><path d="m17.5 15 3-3-3-3"/></svg></span><span class="nav-label">Transaction</span>
+    </button>
+    <button type="button" data-page="marketPage" onclick="showDashPage('marketPage',this)" aria-label="Market">
+      <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 9.5 5.5 4h13L20 9.5"/><path d="M4 9.5h16v10.8H4z"/><path d="M9 20.3v-6h6v6"/><path d="M3.5 9.5a2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 5 0 2.5 2.5 0 0 0 2.5 0"/></svg></span><span class="nav-label">Market</span>
+    </button>
+    <button type="button" data-page="earnPage" onclick="showDashPage('earnPage',this)" aria-label="Earn">
+      <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 20.5v-8.8"/><path d="M12 11.7c-5.9 0-8.2-2.5-7.6-6.4 4.1-.8 7.1.7 7.6 6.4Z"/><path d="M12 11.7c0-5.6 2.6-8.3 6.8-7.8.8 4.2-1.8 7.6-6.8 7.8Z"/><path d="M12 15.2c4.6-2.2 7.5-1.1 8.2 2.2-2.7 2.8-6 2.8-8.2-2.2Z"/></svg></span><span class="nav-label">Earn</span>
+    </button>
+    <button type="button" data-page="profilePage" onclick="showDashPage('profilePage',this)" aria-label="Profile">
+      <span class="nav-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="7.5" r="3.4"/><path d="M5 20v-1.7a7 7 0 0 1 14 0V20z"/></svg></span><span class="nav-label">Profile</span>
+    </button>
+  </nav>
 </div>
 
 <!-- FUND WALLET MODAL -->
