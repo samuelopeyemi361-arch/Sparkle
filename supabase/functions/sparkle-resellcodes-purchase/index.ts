@@ -100,9 +100,7 @@ async function getCurrentQuote(type: "gift_card" | "topup", categoryId: string, 
   if (!catalogueResult.response.ok) throw new Error("The supplier catalogue is temporarily unavailable. Refresh and try again.");
   const root = rootObject(catalogueResult.data);
   const offers = listFrom(catalogueResult.data);
-  const product = offers.find((row: any) => str(type === "gift_card"
-    ? (row.card_id || row.id || row.sku)
-    : (row.offer_id || row.id || row.sku)) === productId);
+  const product = offers.find((row: any) => str(row.card_id || row.offer_id || row.id || row.sku) === productId);
   if (!product) throw new Error("This option is no longer available. Refresh the catalogue.");
   const offerStatus = statusOf(product.status || product.availability || product.state);
   if (["disabled", "inactive", "removed", "archived", "unavailable", "sold_out", "out_of_stock"].includes(offerStatus)) {
@@ -192,9 +190,68 @@ function safeCodes(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value.map((item) => str(item)).filter((item) => item.length > 0 && item.length <= 500).slice(0, 100);
 }
+function stableFields(value: unknown): string {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "{}";
+  const record = value as Record<string, unknown>;
+  return JSON.stringify(Object.keys(record).sort().map((key) => [key, str(record[key])]));
+}
+
+async function recoverRecentSupplierOrder(admin: any, tx: any, reference: string, apiKey: string) {
+  const meta = tx.metadata && typeof tx.metadata === "object" ? tx.metadata : {};
+  const type = str(meta.digital_type);
+  const categoryId = str(meta.category_id);
+  const productId = str(meta.product_id);
+  const quantity = Number(meta.quantity || 1);
+  const createdAt = Date.parse(String(tx.created_at || ""));
+  if (!["gift_card", "topup"].includes(type) || !categoryId || !productId ||
+      !Number.isInteger(quantity) || quantity < 1 || !Number.isFinite(createdAt)) return "";
+
+  // Do not assign an anonymous supplier order to a transaction when another
+  // Sparkle pending order has the same catalogue selection in the same window.
+  const from = new Date(createdAt - 5 * 60 * 1000).toISOString();
+  const to = new Date(createdAt + 5 * 60 * 1000).toISOString();
+  const { data: nearby, error: nearbyError } = await admin.from("wallet_transactions")
+    .select("reference,metadata,created_at")
+    .eq("status", "pending").gte("created_at", from).lte("created_at", to).limit(100);
+  if (nearbyError || !Array.isArray(nearby)) return "";
+  const sameSelection = nearby.filter((row: any) => {
+    if (str(row.reference) === reference) return false;
+    const other = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
+    return str(other.digital_type) === type &&
+      str(other.category_id) === categoryId &&
+      str(other.product_id) === productId &&
+      Number(other.quantity || 1) === quantity &&
+      stableFields(other.account_fields) === stableFields(meta.account_fields);
+  });
+  if (sameSelection.length) return "";
+
+  let orders: any[];
+  try {
+    const result = await supplierRequest("/orders?limit=100", apiKey);
+    if (!result.response.ok) return "";
+    orders = listFrom(result.data);
+  } catch {
+    return "";
+  }
+  const expectedType = type === "gift_card" ? "gift_card" : "game_topup";
+  const candidates = orders.filter((order: any) => {
+    const orderTime = Date.parse(String(order.created_at || ""));
+    if (!Number.isFinite(orderTime) || Math.abs(orderTime - createdAt) > 5 * 60 * 1000) return false;
+    if (str(order.type).toLowerCase() !== expectedType) return false;
+    if (order.channel && str(order.channel).toLowerCase() !== "api") return false;
+    if (str(order.category_id) !== categoryId) return false;
+    const supplierProductId = str(order.card_id || order.offer_id || "");
+    if (supplierProductId !== productId || Number(order.quantity || 1) !== quantity) return false;
+    if (type === "topup" && stableFields(order.fields) !== stableFields(meta.account_fields)) return false;
+    return !!str(order.number || order.order_number || order.id);
+  });
+  if (candidates.length !== 1) return "";
+  return str(candidates[0].number || candidates[0].order_number || candidates[0].id);
+}
+
 async function checkOrder(admin: any, userId: string, reference: string, apiKey: string) {
   const { data: tx, error } = await admin.from("wallet_transactions")
-    .select("reference,user_id,amount,status,service,metadata")
+    .select("reference,user_id,amount,status,service,metadata,created_at")
     .eq("user_id", userId).eq("reference", reference).maybeSingle();
   if (error) return reply({ success: false, status: "pending", reference, error: "Sparkle could not read this order yet." }, 503);
   if (!tx) return reply({ success: false, status: "not_found", reference, error: "This order was not found." }, 404);
@@ -203,7 +260,20 @@ async function checkOrder(admin: any, userId: string, reference: string, apiKey:
   const { data: secret } = await admin.schema("private").from("resellcodes_order_secrets")
     .select("order_type,supplier_order_number,supplier_status,delivered_codes")
     .eq("reference", reference).eq("user_id", userId).maybeSingle();
-  const orderNumber = str(secret?.supplier_order_number);
+  let orderNumber = str(secret?.supplier_order_number);
+  if (!orderNumber && txStatus === "pending") {
+    const recoveredNumber = await recoverRecentSupplierOrder(admin, tx, reference, apiKey);
+    if (recoveredNumber) {
+      const saved = await savePrivateOrder(admin, {
+        reference, user_id: userId,
+        order_type: str(secret?.order_type) || str((tx.metadata || {}).digital_type) || "gift_card",
+        supplier_order_number: recoveredNumber,
+        supplier_status: "recovered",
+        delivered_codes: safeCodes(secret?.delivered_codes)
+      });
+      if (saved) orderNumber = recoveredNumber;
+    }
+  }
   if (!orderNumber) {
     if (["successful", "success", "completed"].includes(txStatus)) {
       return reply({ success: true, status: "successful", reference, amountNgn: Number(tx.amount), codes: safeCodes(secret?.delivered_codes) });
@@ -380,7 +450,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const supplierOrder = rootObject(supplierResult.data);
-  const orderNumber = str(supplierOrder.number || supplierOrder.order_number || supplierOrder.id);
+  const orderNumber = str(supplierOrder.number || supplierOrder.order_number || supplierOrder.order_id || supplierOrder.id);
   const supplierStatus = statusOf(supplierOrder.status);
   const immediateCodes = safeCodes(supplierOrder.codes || supplierOrder.keys);
   if (orderNumber) {
