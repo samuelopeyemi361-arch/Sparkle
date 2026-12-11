@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+<defs>
+ <linearGradient id="body" x1="18" y1="37" x2="107" y2="98" gradientUnits="userSpaceOnUse"><stop stop-color="#78C8FF"/><stop offset=".48" stop-color="#327CEB"/><stop offset="1" stop-color="#194BC0"/></linearGradient>
+ <linearGradient id="shine" x1="36" y1="34" x2="89" y2="73" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".48"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient>
+ <filter id="shadow" x="0" y="12" width="128" height="116" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="5"/></filter>
+</defs>
+<ellipse cx="64" cy="105" rx="44" ry="9" fill="#183F91" opacity=".22" filter="url(#shadow)"/>
+<path d="M34 41c3-9 10-14 20-14h20c10 0 17 5 20 14l13 38c5 15-4 25-15 22L77 91H51l-15 10c-11 7-20-3-15-22l13-38Z" fill="#1647B7" opacity=".25" transform="translate(0 5)"/>
+<path d="M33 39c3-9 10-14 20-14h22c10 0 17 5 20 14l13 38c5 15-4 25-15 22L77 89H51l-15 10c-11 7-20-3-15-22l12-38Z" fill="url(#body)" stroke="#A8D8FF" stroke-width="2.5"/>
+<path d="M36 40c3-8 9-12 18-12h20c9 0 15 4 18 12l8 21c-17 8-55 8-72 0l8-21Z" fill="url(#shine)"/>
+<path d="M38 58v23m-11-11h22" stroke="#F4FAFF" stroke-width="7" stroke-linecap="round"/>
+<circle cx="86" cy="57" r="5.5" fill="#FFDA72"/>
+<circle cx="99" cy="69" r="5.5" fill="#F9F7FF"/>
+<circle cx="73" cy="69" r="5.5" fill="#D7E9FF"/>
+<circle cx="86" cy="81" r="5.5" fill="#67E2CB"/>
+<path d="M54 40h20" stroke="#D9F0FF" stroke-width="3" stroke-linecap="round" opacity=".75"/>
+<rect x="55" y="91" width="18" height="3" rx="1.5" fill="#CBE6FF" opacity=".75"/>
+</svg>
