@@ -3492,9 +3492,9 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
 
     <header class="dashnav">
       <div class="wrap dashnav-inner">
-        <div class="brand">
+        <button type="button" class="brand sparkle-dashboard-home" aria-label="Go to TheSparkle dashboard" onclick="showDashPage('home',document.querySelector('.nav-item'))" style="border:0;background:transparent;padding:0;color:inherit;font:inherit;text-align:left;cursor:pointer">
           <span class="logo sparkle-logo-mark" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><path d="M32 2 40.7 23.3 62 32 40.7 40.7 32 62 23.3 40.7 2 32 23.3 23.3Z" fill="#1768f5"/><path d="M32 13 38.2 25.8 51 32 38.2 38.2 32 51 25.8 38.2 13 32 25.8 25.8Z" fill="#49a5ff" opacity=".9"/></svg></span> TheSparkle
-        </div>
+        </button>
 
         <div class="dash-actions">
           <button class="icon-btn" title="Notifications" onclick="toggleNotifications()">🔔<span class="notification-dot" id="notificationDot"></span></button>
