@@ -395,7 +395,7 @@
           code: identity.code,
           flag: String(subcategory.flag_emoji || subcategory.flag || ""),
           image: normalizeMedia(subcategory.image || subcategory.icon || subcategory.logo || categoryMeta.image || categoryMeta.icon || brandGroup.image || brandGroup.logo),
-          instantUse: isInstantUseCategory(subcategory, categoryMeta),
+          instantUse: isInstantUseCategory(subcategory, categoryMeta) || /instant[_-]*use$/i.test(id),
           source: subcategory
         };
       }).filter(Boolean);
@@ -461,10 +461,16 @@
       }
 
       if (!Array.isArray(brandGame.regions)) brandGame.regions = [];
-      var alreadyListed = brandGame.regions.some(function (region) {
+      var existingRegion = brandGame.regions.find(function (region) {
         return String(region.id) === instantRegion.id;
       });
-      if (!alreadyListed) brandGame.regions.push(instantRegion);
+      if (existingRegion) {
+        existingRegion.instantUse = true;
+        existingRegion.source = instantRegion.source || existingRegion.source;
+        if (!existingRegion.image && instantRegion.image) existingRegion.image = instantRegion.image;
+      } else {
+        brandGame.regions.push(instantRegion);
+      }
 
       brandGame.regionCount = brandGame.regions.length;
       brandGame.instantUseRegionCount = brandGame.regions.filter(function (region) {
