@@ -620,7 +620,7 @@
     var nameLabel = selectedProduct === "stars" ? "Stars" : "Premium plan";
 
     details.innerHTML =
-      '<div class="tqs-backbar"><button type="button" class="tqs-back" data-telegram-back>‹ Telegram services</button><button type="button" class="tqs-share" data-telegram-share>↗ Share link</button></div>' +
+      '<div class="tqs-backbar"><button type="button" class="tqs-back" data-telegram-back>‹ Telegram services</button></div>' +
       '<div class="tqs-context"><img class="tqs-telegram-logo" src="https://telegram.org/img/t_logo.png" alt="Telegram" width="42" height="42"><div><h2>' + title + '</h2><p>' + subtitle + '</p></div></div>' +
       '<section class="tqs-card"><div class="tqs-section-heading"><span>' +
         (selectedProduct === "stars" ? "SELECT STAR QUANTITY" : "CHOOSE SUBSCRIPTION") +
@@ -748,8 +748,6 @@
     if (!page || page.__telegramBound) return;
     page.__telegramBound = true;
     page.addEventListener("click", function (event) {
-      var shareButton = event.target.closest("[data-telegram-share], [data-telegram-share-service]");
-      if (shareButton) { shareTelegramLink(); return; }
       var productButton = event.target.closest("[data-telegram-product]");
       if (productButton) {
         openProduct(productButton.getAttribute("data-telegram-product"));
@@ -801,7 +799,7 @@
           '<div class="data-topbar">' +
             '<button type="button" class="data-back" onclick="showDashPage(\'home\',document.querySelector(\'.nav-item\'))" aria-label="Back to home">‹</button>' +
             '<h1>Telegram</h1>' +
-            '<button type="button" class="tqs-share" data-telegram-share-service aria-label="Share Telegram service link">↗</button>' +
+
             '<button type="button" class="tqs-refresh" data-telegram-refresh aria-label="Refresh Telegram prices">↻</button>' +
           '</div>' +
           '<p class="tqs-intro">Choose a Telegram service and prepare your order.</p>' +
@@ -824,8 +822,8 @@
         "#dashboard #telegramPage img{max-width:100%}",
         "#dashboard #telegramPage .data-topbar{display:flex;align-items:center;gap:10px;margin-bottom:12px}",
         "#dashboard #telegramPage .data-topbar h1{flex:1;min-width:0;margin:0;color:#111827;font-size:22px;font-weight:750;letter-spacing:-.03em}",
-        "#dashboard #telegramPage .tqs-refresh,#dashboard #telegramPage .tqs-share{width:40px;height:40px;flex:0 0 40px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;color:#6b7280;font-size:16px;cursor:pointer}",
-        "#dashboard #telegramPage .tqs-share{color:#4f46e5;background:#f7f7ff;border-color:#e0dfff}",
+        "#dashboard #telegramPage .tqs-refresh{width:40px;height:40px;flex:0 0 40px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;color:#6b7280;font-size:16px;cursor:pointer}",
+
         "#dashboard #telegramPage .tqs-backbar{display:flex;align-items:center;justify-content:space-between;gap:10px}",
         "#dashboard #telegramPage .tqs-intro{margin:0 0 12px;color:#6b7280;font-size:12px;line-height:1.5}",
         "#dashboard #telegramPage .tqs-status{margin:7px 0 12px;color:#6b7280;font-size:11px;line-height:1.4}",
