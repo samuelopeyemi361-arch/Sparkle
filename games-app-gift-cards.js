@@ -266,7 +266,7 @@
 
     var results = await Promise.all([
       resellCall("gift_card_brands"),
-      resellCall("topup_categories").catch(function () { return null; }),
+      resellCall("topup_brands").catch(function () { return null; }),
       resellCall("telegram_stars").catch(function () { return null; }),
       resellCall("telegram_premium").catch(function () { return null; }),
       resellCall("p2p_rate").catch(function () { return null; })
@@ -316,10 +316,58 @@
         brandSource: source
       });
     });
-    unwrapList(results[1]).forEach(function (item) {
-      var normalized = normalizeResellCategory(item, "topup");
-      if (normalized) games.push(normalized);
+    var topupBrandGroups = unwrapList(results[1]);
+    topupBrandGroups.forEach(function (brandGroup) {
+      var subcategories = Array.isArray(brandGroup.subcategories) ? brandGroup.subcategories : [];
+      var brandName = String(brandGroup.brand || brandGroup.name || "Game top-up");
+      var regions = subcategories.map(function (subcategory) {
+        var id = String(subcategory.category_id || subcategory.id || subcategory.slug || "");
+        if (!id) return null;
+        var identity = getRegionIdentity(subcategory);
+        var regionName = identity.name;
+        var variant = String(subcategory.variant || "").trim();
+        if (variant) regionName += " · " + variant;
+        return {
+          id: id,
+          name: regionName,
+          code: identity.code,
+          flag: String(subcategory.flag_emoji || subcategory.flag || ""),
+          variant: variant,
+          note: String(subcategory.note || ""),
+          image: normalizeMedia(subcategory.image || subcategory.icon || subcategory.logo || brandGroup.image || brandGroup.logo),
+          source: subcategory
+        };
+      }).filter(Boolean);
+      if (!regions.length) return;
+      var groupId = "topup_brand_" + String(brandGroup.brand_id || brandGroup.id || brandName)
+        .toLowerCase().replace(/[^a-z0-9]+/g, "_");
+      var brandArtwork = normalizeMedia(brandGroup.image || brandGroup.logo ||
+        (regions.find(function (region) { return !!region.image; }) || {}).image);
+      var source = Object.assign({}, brandGroup, { name: brandName, image: brandArtwork });
+      resellCategoryIndex[groupId] = {
+        id: groupId, type: "topup_group", source: source, name: brandName, regions: regions
+      };
+      games.push({
+        gameID: groupId,
+        name: brandName,
+        image: brandArtwork,
+        note: "Choose your account region and top-up method.",
+        products: 0,
+        lines: [],
+        catalogueLoaded: false,
+        catalogueType: "topup_group",
+        regionCount: regions.length,
+        regions: regions,
+        brandSource: source
+      });
     });
+    // Backward-compatible fallback if the grouped endpoint is temporarily empty.
+    if (!topupBrandGroups.length) {
+      unwrapList(await resellCall("topup_categories").catch(function () { return null; })).forEach(function (item) {
+        var normalized = normalizeResellCategory(item, "topup");
+        if (normalized) games.push(normalized);
+      });
+    }
 
     function addTelegram(payload, type, title) {
       var entries = unwrapList(payload);
@@ -914,7 +962,8 @@
     }
 
     var cacheKey = String(gameId);
-    if (game.catalogueType === "gift_group") {
+    if (game.catalogueType === "gift_group" || game.catalogueType === "topup_group") {
+      var isTopupGroup = game.catalogueType === "topup_group";
       var grouped = resellCategoryIndex[cacheKey] || {
         source: game.brandSource || { name: game.name, image: game.image },
         regions: Array.isArray(game.regions) ? game.regions : []
@@ -924,12 +973,9 @@
       var brandSource = grouped.source || game.brandSource || {};
       var brandImage = normalizeMedia(game.image || brandSource.image || brandSource.logo ||
         (firstRegionArtwork && firstRegionArtwork.image));
-      var brandImageBlock = brandImage
-        ? '<div class="sag-region-brand-visual"><img src="' + escapeHtml(brandImage) + '" alt="' + escapeHtml(game.name) + ' gift card" loading="lazy"></div>'
-        : '<div class="sag-region-brand-visual sag-region-brand-fallback"><span>🎁</span></div>';
       var brandThumb = brandImage
         ? '<span class="sag-region-brand-thumb"><img src="' + escapeHtml(brandImage) + '" alt="" loading="lazy"></span>'
-        : '<span class="sag-region-brand-thumb sag-region-brand-thumb-fallback">🎁</span>';
+        : '<span class="sag-region-brand-thumb sag-region-brand-thumb-fallback">' + (isTopupGroup ? '🎮' : '🎁') + '</span>';
       function regionCode(region) {
         var raw = String(region.code || "").trim().toUpperCase();
         return /^[A-Z]{2}$/.test(raw) ? raw : "";
@@ -946,15 +992,15 @@
       }
       if (!regions.length) {
         parts.details.innerHTML =
-          '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="giftCards">‹ All brands</button></div>' +
+          '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="' + mode + '">‹ All brands</button></div>' +
           '<div class="sag-region-context">' + brandThumb +
             '<div class="sag-region-context-copy"><h2>' + escapeHtml(brand.name) + '</h2>' +
             '<p>No supported regions are currently listed.</p></div></div>' +
-          '<div class="sag-empty">The supplier has not returned any regions for this brand. Go back and refresh the Gift Cards catalogue.</div>';
+          '<div class="sag-empty">The supplier has not returned any regions for this brand. Go back and refresh the catalogue.</div>';
         return;
       }
       parts.details.innerHTML =
-        '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="giftCards">‹ All brands</button></div>' +
+        '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="' + mode + '">‹ All brands</button></div>' +
         '<div class="sag-region-context">' + brandThumb +
           '<div class="sag-region-context-copy"><h2>' + escapeHtml(brand.name) + '</h2>' +
           '<p>Pick a region · ' + regions.length + (regions.length === 1 ? ' region' : ' regions') + '</p></div></div>' +
@@ -965,8 +1011,8 @@
             '" data-sag-brand="' + escapeHtml(cacheKey) + '" data-region-search="' + escapeHtml((code + " " + region.name).toLowerCase()) + '">' +
             (region.image || brandImage
               ? '<span class="sag-region-art"><img src="' + escapeHtml(region.image || brandImage) + '" alt="" loading="lazy"></span>'
-              : '<span class="sag-region-art sag-region-choice-icon">🎁</span>') +
-            '<span class="sag-region-label"><span class="sag-region-flag" aria-hidden="true">' + escapeHtml(regionFlag(region)) + '</span>' +
+              : '<span class="sag-region-art sag-region-choice-icon">' + (isTopupGroup ? '🎮' : '🎁') + '</span>') +
+            '<span class="sag-region-label"><span class="sag-region-flag" aria-hidden="true">' + (isTopupGroup ? '🎮' : escapeHtml(regionFlag(region))) + '</span>' +
             (code ? '<strong>' + escapeHtml(code) + '</strong>' : '') +
             '<span class="sag-region-name">' + escapeHtml(region.name) + '</span></span></button>';
         }).join("") + '</div>';
