@@ -11136,6 +11136,7 @@ chat.querySelectorAll("[data-sparkle-prompt]").forEach(button=>button.addEventLi
   let booting=false;
   let saveTimer=null;
   let lastUserId="";
+  let pageNavigationVersion=0;
 
   function userId(){return String(window.currentSparkleUser?.id||"");}
   function key(id){return KEY_PREFIX+id;}
@@ -11309,6 +11310,7 @@ chat.querySelectorAll("[data-sparkle-prompt]").forEach(button=>button.addEventLi
   }
   async function restoreState(id,state){
     if(!id||!state||state.userId!==id||!document.getElementById("dashboard")?.classList.contains("active"))return;
+    const navigationVersionAtStart=pageNavigationVersion;
     const page=state.page;
     if(!page||!document.getElementById(page)?.classList.contains("page"))return;
     restoring=true;
@@ -11320,9 +11322,11 @@ chat.querySelectorAll("[data-sparkle-prompt]").forEach(button=>button.addEventLi
       // Make the saved route visible immediately; restore slow supplier-backed selections afterwards.
       restoreServiceMode(page,state.extra?.mode);
       await new Promise(resolve=>setTimeout(resolve,30));
+      if(pageNavigationVersion!==navigationVersionAtStart)return;
       if(!document.getElementById("dashboard")?.classList.contains("active")||userId()!==id)return;
       restoreFields(page,state.fields);
       await restoreExtras(page,state.extra);
+      if(pageNavigationVersion!==navigationVersionAtStart)return;
       window.scrollTo({top:Math.max(0,Number(state.scrollY)||0),behavior:"auto"});
     }catch(e){console.warn("Sparkle could not fully restore the previous page state.",e);}
     finally{restoring=false;if(userId()===id)saveNow();}
@@ -11344,7 +11348,7 @@ chat.querySelectorAll("[data-sparkle-prompt]").forEach(button=>button.addEventLi
     const original=window.showDashPage;
     window.showDashPage=function(pageId,button){
       const result=original.apply(this,arguments);
-      if(!booting&&!restoring)saveNow();
+      if(!booting&&!restoring){pageNavigationVersion++;saveNow();}
       return result;
     };
   }
@@ -11352,7 +11356,7 @@ chat.querySelectorAll("[data-sparkle-prompt]").forEach(button=>button.addEventLi
     const original=window.openServicePage;
     window.openServicePage=function(service){
       const result=original.apply(this,arguments);
-      if(!booting&&!restoring)saveNow();
+      if(!booting&&!restoring){pageNavigationVersion++;saveNow();}
       return result;
     };
   }
@@ -11363,8 +11367,8 @@ chat.querySelectorAll("[data-sparkle-prompt]").forEach(button=>button.addEventLi
       const dashboardActive=!!document.getElementById("dashboard")?.classList.contains("active");
       const currentId=String(window.currentSparkleUser?.id||"");
       if(id&&dashboardActive&&currentId===id){
-        const alreadySaved=read(id);
-        if(alreadySaved&&alreadySaved.page!==activePage())void restoreState(id,alreadySaved);
+        // The active dashboard already owns the current page. Do not replay
+        // an older saved page during duplicate auth/session initialization.
         return Promise.resolve();
       }
       const saved=read(id);
@@ -11382,6 +11386,11 @@ chat.querySelectorAll("[data-sparkle-prompt]").forEach(button=>button.addEventLi
     };
   }
 
+  // Any real interaction inside the dashboard takes ownership from an
+  // in-flight restore, so a delayed restore cannot send the customer Home.
+  document.addEventListener("click",e=>{
+    if(e.isTrusted&&e.target?.closest?.("#dashboard"))pageNavigationVersion++;
+  },true);
   document.addEventListener("input",e=>{if(e.target?.closest?.("#dashboard"))scheduleSave();},true);
   document.addEventListener("change",e=>{if(e.target?.closest?.("#dashboard"))scheduleSave();},true);
   window.addEventListener("scroll",scheduleSave,{passive:true});
@@ -11410,9 +11419,9 @@ chat.querySelectorAll("[data-sparkle-prompt]").forEach(button=>button.addEventLi
       if(session?.user?.id){
         lastUserId=String(session.user.id);
         if(document.getElementById("dashboard")?.classList.contains("active")){
+          // Keep the refreshed session identity in sync, but do not force a
+          // saved page over the page the customer is currently using.
           window.currentSparkleUser=session.user;
-          const saved=read(lastUserId);
-          if(saved&&saved.page!==activePage())void restoreState(lastUserId,saved);
         }
       }
     });
