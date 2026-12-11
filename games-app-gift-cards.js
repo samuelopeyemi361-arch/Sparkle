@@ -1108,7 +1108,7 @@
         "#dashboard #giftCardsPage .sag-region-label{gap:7px}",
         "#dashboard #giftCardsPage .sag-region-flag{display:inline-grid;place-items:center;flex:0 0 21px;width:21px;height:15px;overflow:hidden;border-radius:3px;font-size:17px;line-height:1}",
         "#dashboard #giftCardsPage .sag-region-label strong{flex:0 0 auto;font-size:13px;font-weight:750;color:#111827}",
-        "#dashboard #giftCardsPage .sag-region-name{min-width:0;overflow:hidden;text-overflow:ellipsis}";
+        "#dashboard #giftCardsPage .sag-region-name{min-width:0;overflow:hidden;text-overflow:ellipsis}",
         "#dashboard #giftCardsPage .sag-region-choice[hidden]{display:none}",
         "body.dark-mode #dashboard #giftCardsPage .sag-region-back,body.dark-mode #dashboard #giftCardsPage .sag-region-context-copy h2,body.dark-mode #dashboard #giftCardsPage .sag-region-label,body.dark-mode #dashboard #giftCardsPage .sag-region-label strong{color:#111827}",
         "body.dark-mode #dashboard #giftCardsPage .sag-region-choice{background:#fff;border-color:#e5e7eb}",
