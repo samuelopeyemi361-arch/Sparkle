@@ -10702,7 +10702,10 @@ supabaseClient.auth.onAuthStateChange((event, session)=>{
     "/purchases/recharge-pin-printing": "rechargepin",
     "/bulk-sms": "bulkSms", "/purchases/bulk-sms": "bulkSms",
     "/us-number": "smsotp", "/crypto": "cryptoTrade",
-    "/social-media-market": "socialMarket"
+    "/social-media-market": "socialMarket",
+    "/gift-cards": "giftCards",
+    "/games-app-top-up": "gamesTopup",
+    "/telegram": "telegram"
   };
   const pageAliases = {
     "/dashboard": "home", "/wallet": "home",
@@ -10862,6 +10865,7 @@ supabaseClient.auth.onAuthStateChange((event, session)=>{
       }
       if (service) {
         openServicePage(service);
+        if (service === "telegram" && typeof window.sparkleTelegramOpen === "function") window.sparkleTelegramOpen();
         if(path==="/us-number"&&new URLSearchParams(window.location.search).has("service"))void openNumberCategoryRoute();
         return;
       }
