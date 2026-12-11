@@ -327,6 +327,7 @@
         var regionName = identity.name;
         var variant = String(subcategory.variant || "").trim();
         if (variant) regionName += " · " + variant;
+        resellCategoryIndex[id] = { id: id, type: "topup", source: subcategory, name: String(subcategory.name || regionName), note: String(subcategory.note || "") };
         return {
           id: id,
           name: regionName,
@@ -765,6 +766,58 @@
           '</article>';
       }).join("") + '</div></section>';
   }
+  async function openTopupRegion(brandId, regionId) {
+    var parts = getPageParts("gamesTopup");
+    var brand = catalogueCache && catalogueCache.games.find(function (item) {
+      return String(item.gameID) === String(brandId);
+    });
+    var group = resellCategoryIndex[String(brandId)] || (brand ? {
+      source: brand.brandSource || { name: brand.name, image: brand.image },
+      regions: Array.isArray(brand.regions) ? brand.regions : []
+    } : null);
+    var region = group && Array.isArray(group.regions) ? group.regions.find(function (item) {
+      return String(item.id) === String(regionId);
+    }) : null;
+    var category = resellCategoryIndex[String(regionId)];
+    if (!brand || !region || !category || !parts.details) return;
+    var requestKey = String(brandId) + "::" + String(regionId);
+    selectedDetails.gamesTopup = requestKey;
+    var regionLabel = region.code ? region.code + " · " + region.name : region.name;
+    var imageUrl = normalizeMedia(brand.image || region.image || (group.source && group.source.image));
+    var thumb = imageUrl
+      ? '<span class="sag-region-brand-thumb"><img src="' + escapeHtml(imageUrl) + '" alt="" loading="lazy"></span>'
+      : '<span class="sag-region-brand-thumb sag-region-brand-thumb-fallback">🎮</span>';
+    var header = '<div class="sag-denom-backbar"><button type="button" class="sag-denom-back" data-sag-back="gamesTopup">‹ All regions</button></div>' +
+      '<div class="sag-denom-context">' + thumb + '<div class="sag-denom-context-copy"><h2>' +
+      escapeHtml(brand.name) + '</h2><p>' + escapeHtml(regionLabel) + '</p></div></div>';
+    parts.list.hidden = true;
+    if (parts.search) parts.search.closest(".sag-search-wrap").hidden = true;
+    parts.details.hidden = false;
+    parts.details.innerHTML = header + '<div class="sag-loading"><span class="sag-spinner"></span><span>Loading top-up packages and account requirements…</span></div>';
+    try {
+      var synthetic = {
+        gameID: String(regionId), name: String(category.name || region.name),
+        image: normalizeMedia(category.source && (category.source.image || category.source.icon) || region.image || brand.image),
+        note: String(category.note || region.note || ""),
+        products: 0, lines: [], catalogueLoaded: false, catalogueType: "topup"
+      };
+      var detail = await ensureGameDetails(synthetic, regionId);
+      if (selectedDetails.gamesTopup !== requestKey) return;
+      var lines = categoryLines(detail, "gamesTopup");
+      if (!lines.length) {
+        parts.details.innerHTML = header + '<div class="sag-empty">No top-up packages are currently listed for this region.</div>';
+        return;
+      }
+      parts.details.innerHTML = header + lines.map(function (line) {
+        return renderProductLine("gamesTopup", detail, line);
+      }).join("");
+    } catch (error) {
+      if (selectedDetails.gamesTopup !== requestKey) return;
+      parts.details.innerHTML = header + '<div class="sag-empty sag-error">Could not load top-up packages for this region. Please try again.</div>';
+      setStatus("gamesTopup", error && error.message ? error.message : "Top-up offers are temporarily unavailable.", "error");
+    }
+  }
+
   async function openGiftRegion(brandId, regionId) {
     var parts = getPageParts("giftCards");
     var brand = catalogueCache && catalogueCache.games.find(function (item) {
@@ -1008,7 +1061,7 @@
         '<div class="sag-region-grid">' + regions.map(function (region) {
           var code = regionCode(region);
           return '<button type="button" class="sag-region-choice" data-sag-region="' + escapeHtml(region.id) +
-            '" data-sag-brand="' + escapeHtml(cacheKey) + '" data-region-search="' + escapeHtml((code + " " + region.name).toLowerCase()) + '">' +
+            '" data-sag-brand="' + escapeHtml(cacheKey) + '" data-sag-region-mode="' + mode + '" data-region-search="' + escapeHtml((code + " " + region.name).toLowerCase()) + '">' +
             (region.image || brandImage
               ? '<span class="sag-region-art"><img src="' + escapeHtml(region.image || brandImage) + '" alt="" loading="lazy"></span>'
               : '<span class="sag-region-art sag-region-choice-icon">' + (isTopupGroup ? '🎮' : '🎁') + '</span>') +
@@ -1352,18 +1405,24 @@
       }
       var regionButton = event.target.closest("[data-sag-region]");
       if (regionButton) {
-        openGiftRegion(regionButton.getAttribute("data-sag-brand"), regionButton.getAttribute("data-sag-region"));
+        var regionMode = regionButton.getAttribute("data-sag-region-mode") || "giftCards";
+        if (regionMode === "gamesTopup") {
+          openTopupRegion(regionButton.getAttribute("data-sag-brand"), regionButton.getAttribute("data-sag-region"));
+        } else {
+          openGiftRegion(regionButton.getAttribute("data-sag-brand"), regionButton.getAttribute("data-sag-region"));
+        }
         return;
       }
       var backButton = event.target.closest("[data-sag-back]");
       if (backButton) {
         var mode = backButton.getAttribute("data-sag-back");
         var parts = getPageParts(mode);
-        if (mode === "giftCards" && selectedDetails[mode] && String(selectedDetails[mode]).indexOf("::") !== -1) {
+        if ((mode === "giftCards" || mode === "gamesTopup") && selectedDetails[mode] && String(selectedDetails[mode]).indexOf("::") !== -1) {
           selectedDetails[mode] = selectedDetails[mode].split("::")[0];
-          var selectedBrand = catalogueCache && catalogueCache.games.find(function (item) {            return String(item.gameID) === selectedDetails[mode];
+          var selectedBrand = catalogueCache && catalogueCache.games.find(function (item) {
+            return String(item.gameID) === selectedDetails[mode];
           });
-          if (selectedBrand) openGameDetails("giftCards", selectedBrand.gameID);
+          if (selectedBrand) openGameDetails(mode, selectedBrand.gameID);
           return;
         }
         if (parts.details) parts.details.hidden = true;
