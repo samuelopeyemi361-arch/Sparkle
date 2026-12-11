@@ -12,7 +12,7 @@
   var giftPreloadPromise = null;
   var cataloguePageOrigin = { gamesTopup: "home", giftCards: "home" };
 
-  var STORAGE_PREFIX = "thesparkle:resellcodes-catalog:v2:";
+  var STORAGE_PREFIX = "thesparkle:resellcodes-catalog:v3:";
 
   function readPersistentCache(key) {
     try {
@@ -129,10 +129,46 @@
     return "";
   }
 
+  function firstText() {
+    for (var i = 0; i < arguments.length; i++) {
+      var value = arguments[i];
+      if (value && typeof value === "object") {
+        value = value.code || value.iso_code || value.country_code || value.name || value.label || value.value || "";
+      }
+      var text = String(value == null ? "" : value).trim();
+      if (text && text !== "[object Object]") return text;
+    }
+    return "";
+  }
+
+  function groupedSubcategories(brandGroup) {
+    var group = brandGroup || {};
+    var candidates = [group.subcategories, group.regions, group.categories, group.items];
+    for (var i = 0; i < candidates.length; i++) {
+      var rows = unwrapList(candidates[i]);
+      if (!rows.length && candidates[i] && typeof candidates[i] === "object" && !Array.isArray(candidates[i])) {
+        rows = Object.keys(candidates[i]).map(function (key) {
+          var value = candidates[i][key];
+          return value && typeof value === "object" ? Object.assign({ region: key }, value) : { region: key, category_id: value };
+        });
+      }
+      if (rows.length) return rows;
+    }
+    return [];
+  }
+
   function getRegionIdentity(subcategory) {
     var item = subcategory || {};
-    var rawRegion = String(item.region || item.country || item.name || item.title || "").trim();
-    var explicitCode = String(item.country_code || item.region_code || item.iso_code || item.code || "").trim().toUpperCase();
+    var regionObject = item.region && typeof item.region === "object" ? item.region : {};
+    var countryObject = item.country && typeof item.country === "object" ? item.country : {};
+    var rawRegion = firstText(
+      item.region_name, item.country_name, item.country_label, item.name, item.title,
+      regionObject.name, regionObject.label, item.region, item.country
+    );
+    var explicitCode = firstText(
+      item.country_code, item.region_code, item.iso_code, item.code,
+      regionObject.code, regionObject.iso_code, countryObject.code, countryObject.iso_code
+    ).toUpperCase();
     var code = /^[A-Z]{2}$/.test(explicitCode) ? explicitCode : "";
     var normalizedRaw = rawRegion.toUpperCase();
     if (!code && /^[A-Z]{2}$/.test(normalizedRaw)) code = normalizedRaw;
@@ -141,7 +177,11 @@
       if (idMatch) code = idMatch[1];
     }
 
-    var candidateName = String(item.country_name || item.region_name || item.country_label || item.name || item.title || "").trim();
+    var candidateName = firstText(
+      item.country_name, item.region_name, item.country_label,
+      regionObject.name, regionObject.label, countryObject.name, countryObject.label,
+      item.name, item.title
+    );
     if (!candidateName || candidateName.toUpperCase() === code || /^[A-Z]{2}$/.test(candidateName.toUpperCase())) {
       candidateName = "";
     }
@@ -276,7 +316,7 @@
 
     var games = [];
     unwrapList(results[0]).forEach(function (brandGroup) {
-      var subcategories = Array.isArray(brandGroup.subcategories) ? brandGroup.subcategories : [];
+      var subcategories = groupedSubcategories(brandGroup);
       var brandName = String(brandGroup.brand || brandGroup.name || "Gift Card");
       var regions = subcategories.map(function (subcategory) {
         var id = String(subcategory.category_id || subcategory.id || subcategory.slug || "");
@@ -445,27 +485,34 @@
     if (!force) {
       var savedCatalogue = readPersistentCache("catalogue");
       if (savedCatalogue && Array.isArray(savedCatalogue.games)) {
-        var cachedAt = Date.now();
-        catalogueCache = {
-          loadedAt: cachedAt,
-          expiresAt: cachedAt + CACHE_TTL_MS,
-          partial: false,
-          rateLimited: false,
-          games: savedCatalogue.games
-        };
-        catalogueCache.games.forEach(function (game) {
-          if (game && (game.catalogueType === "gift_group" || game.catalogueType === "topup_group") && Array.isArray(game.regions)) {
-            resellCategoryIndex[String(game.gameID)] = {
-              id: String(game.gameID), type: game.catalogueType,
-              source: game.brandSource || { name: game.name, image: game.image },
-              name: String(game.name || ""), regions: game.regions
-            };
-          }
-          if (game && game.catalogueLoaded === true && Array.isArray(game.lines)) {
-            productDetailsCache[String(game.gameID)] = game;
-          }
+        var cachedGroupsValid = savedCatalogue.games.every(function (game) {
+          if (!game || (game.catalogueType !== "gift_group" && game.catalogueType !== "topup_group")) return true;
+          return Array.isArray(game.regions) && game.regions.length > 0;
         });
-        return catalogueCache.games;
+        if (cachedGroupsValid) {
+          var cachedAt = Date.now();
+          catalogueCache = {
+            loadedAt: cachedAt,
+            expiresAt: cachedAt + CACHE_TTL_MS,
+            partial: false,
+            rateLimited: false,
+            games: savedCatalogue.games
+          };
+          catalogueCache.games.forEach(function (game) {
+            if (game && (game.catalogueType === "gift_group" || game.catalogueType === "topup_group") && Array.isArray(game.regions)) {
+              resellCategoryIndex[String(game.gameID)] = {
+                id: String(game.gameID), type: game.catalogueType,
+                source: game.brandSource || { name: game.name, image: game.image },
+                name: String(game.name || ""), regions: game.regions
+              };
+            }
+            if (game && game.catalogueLoaded === true && Array.isArray(game.lines)) {
+              productDetailsCache[String(game.gameID)] = game;
+            }
+          });
+          return catalogueCache.games;
+        }
+        try { window.localStorage.removeItem(STORAGE_PREFIX + "catalogue"); } catch (_) {}
       }
     }
 
