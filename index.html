@@ -8027,11 +8027,18 @@ function sparkleInitNetworkAutodetect(){
     phone.addEventListener("blur",()=>sparkleHandlePhoneNetworkInput(service));
     sparkleHandlePhoneNetworkInput(service);
   });
+  const airtimeAmount=document.getElementById("airtimeAmount");
+  if(airtimeAmount&&airtimeAmount.dataset.sparkleHintBound!=="1"){
+    airtimeAmount.dataset.sparkleHintBound="1";
+    airtimeAmount.addEventListener("input",()=>sparkleClearRequiredHint("airtimeAmount"));
+    airtimeAmount.addEventListener("change",()=>sparkleClearRequiredHint("airtimeAmount"));
+  }
 }
 document.addEventListener("DOMContentLoaded",sparkleInitNetworkAutodetect);
 function sparkleSetBeneficiaryPhone(service,number){
   const phone=document.getElementById(service+"Phone");
   if(!phone)return;
+  sparkleClearRequiredHint(service+"Phone");
   phone.value=number;
   sparkleHandlePhoneNetworkInput(service,true);
 }
@@ -8093,6 +8100,7 @@ function renderDataServiceOptions(network){
 }
 
 function onDataNetworkChange(){
+  sparkleClearRequiredHint("dataService");sparkleClearRequiredHint("dataPlan");
   updateNetworkBadge("data");
   const network=document.getElementById("dataNetwork")?.value||"";
   // Invalidate any response still loading for the previous network.
@@ -8737,6 +8745,7 @@ async function updateRechargePinTotal(){
   if(quantity>100000)quantity=100000;
   if(qtyInput){qtyInput.min=String(minimum);qtyInput.max="100000";}
   const box=document.getElementById("rechargePinTotal");
+  if(!network){if(box)box.textContent="Select a network first";return;}
   if(box)box.textContent="Loading price…";
   try{
     await loadRechargePinPrices();
