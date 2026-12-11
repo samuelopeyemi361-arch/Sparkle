@@ -66,7 +66,21 @@ def main():
     if result.returncode:
         raise SystemExit(f"games-app-gift-cards.js failed syntax check:\\n{result.stderr}")
     checked += 1
+
+    telegram_script = ROOT / "telegram-quick-service.js"
+    if not telegram_script.is_file():
+        raise SystemExit("Telegram top-up script is missing")
+    result = subprocess.run(
+        ["node", "--check", str(telegram_script)],
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode:
+        raise SystemExit(f"telegram-quick-service.js failed syntax check:\\n{result.stderr}")
+    checked += 1
+
     catalogue_source = catalogue_script.read_text(encoding="utf-8")
+    telegram_source = telegram_script.read_text(encoding="utf-8")
     required_catalogue_markers = (
         'resellCall("gift_card_brands")',
         'resellCall("topup_brands")',
@@ -74,6 +88,17 @@ def main():
     )
     if any(marker not in catalogue_source for marker in required_catalogue_markers):
         raise SystemExit("ReSellCodes gift-card and game catalogues must classify supplier products from their details")
+    if any(marker not in catalogue_source for marker in (
+        "function catalogueShareButton(",
+        "async function restoreSharedCatalogueRoute(",
+        "function shareCatalogueLink(",
+    )):
+        raise SystemExit("Gift Cards and Game Top Up must provide shareable service, brand and region links")
+    if any(marker not in telegram_source for marker in (
+        "function shareTelegramLink(",
+        "function restoreTelegramSharedSelection(",
+    )):
+        raise SystemExit("Telegram Stars and Premium must provide shareable selection links")
 
     with (ROOT / "vercel.json").open(encoding="utf-8") as f:
         json.load(f)
