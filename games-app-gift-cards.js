@@ -733,7 +733,8 @@
       return String(item.id) === String(regionId);
     }) : null;
     if (!brand || !group || !region || !parts.details) return;
-    selectedDetails.giftCards = String(brandId) + "::" + String(regionId);
+    var regionRequestKey = String(brandId) + "::" + String(regionId);
+    selectedDetails.giftCards = regionRequestKey;
 
     var groupSource = group.source || brand.brandSource || {};
     var brandImage = normalizeMedia(brand.image || groupSource.image || groupSource.logo || region.image);
@@ -750,11 +751,13 @@
 
     try {
       var response = await resellCall("gift_card_offers", { category_id: region.id });
+      if (selectedDetails.giftCards !== regionRequestKey) return;
       var offers = unwrapList(response && (response.offers || response));
       var rate = resellP2PRate;
       if (!rate || !(Number(rate.rate_ngn) > 0)) {
         try { rate = await resellCall("p2p_rate"); resellP2PRate = rate; } catch (_) { rate = null; }
       }
+      if (selectedDetails.giftCards !== regionRequestKey) return;
       var products = offers.map(function (offer, index) {
         var usd = Number(offer.price_usd || offer.price || offer.amount_usd);
         var naira = Number.isFinite(usd) && usd > 0 && rate && Number(rate.rate_ngn) > 0
@@ -888,6 +891,7 @@
         }
       });
     } catch (error) {
+      if (selectedDetails.giftCards !== regionRequestKey) return;
       parts.details.innerHTML = header + '<div class="sag-empty sag-error">Could not check this region right now. Please try again.</div>';
       setStatus("giftCards", error && error.message ? error.message : "Supplier stock is temporarily unavailable.", "error");
     }
@@ -934,6 +938,7 @@
         var supplied = String(region.flag || "").trim();
         if (/^\p{Extended_Pictographic}/u.test(supplied)) return supplied;
         var code = regionCode(region);
+        if (code === "UK") code = "GB";
         if (code.length === 2) {
           return String.fromCodePoint(127397 + code.charCodeAt(0), 127397 + code.charCodeAt(1));
         }
