@@ -893,14 +893,10 @@
         ? (lowest != null ? 'From ' + formatNaira(lowest) : (hasAvailableOffer ? 'Price temporarily unavailable' : 'No confirmed stock'))
         : (game.catalogueError ? 'Tap to retry prices' : 'Open for live prices');
       if (mode === "giftCards") {
-        var instantUseBadge = game.instantUse
-          ? '<span class="sag-instant-use-badge"><span class="sag-instant-use-check" aria-hidden="true">✓</span>Instant use</span>'
-          : "";
         return '<button type="button" class="sag-brand-card sag-gift-brand-card" data-sag-open="giftCards" data-game-id="' + escapeHtml(game.gameID) + '">' +
           '<span class="sag-brand-mark sag-gift-brand-art">' +
           (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<span>' + escapeHtml(String(game.name || "?").slice(0, 1)) + '</span>') +
-          '</span><span class="sag-gift-brand-copy"><span class="sag-gift-brand-title">' + escapeHtml(brandTitle(game, mode)) + '</span>' +
-          instantUseBadge + '</span></button>';
+          '</span><span class="sag-gift-brand-copy"><span class="sag-gift-brand-title">' + escapeHtml(brandTitle(game, mode)) + '</span></span></button>';
       }
       return '<article class="sag-brand-card">' +
         '<div class="sag-brand-mark">' +
@@ -1253,9 +1249,7 @@
               : '<span class="sag-region-art sag-region-choice-icon">' + (isTopupGroup ? '🎮' : '🎁') + '</span>') +
             '<span class="sag-region-label"><span class="sag-region-flag" aria-hidden="true">' + (isTopupGroup ? '🎮' : escapeHtml(regionFlag(region))) + '</span>' +
             (code ? '<strong>' + escapeHtml(code) + '</strong>' : '') +
-            '<span class="sag-region-name">' + escapeHtml(region.name) + '</span></span>' +
-            (region.instantUse ? '<span class="sag-region-instant-badge"><span class="sag-instant-use-check" aria-hidden="true">✓</span>Instant use</span>' : '') +
-            '</button>';
+            '<span class="sag-region-name">' + escapeHtml(region.name) + '</span></span></button>';
         }).join("") + '</div>';
       var regionSearch = document.getElementById("sagRegionSearch");
       if (regionSearch) regionSearch.addEventListener("input", function () {
@@ -1421,8 +1415,6 @@
         "#dashboard .sag-brand-mark>span{font-size:17px;font-weight:900;color:#1558c8}",
         "#dashboard .sag-gift-brand-copy{display:flex;flex:1;min-width:0;flex-direction:column;align-items:flex-start;gap:5px}",
         "#dashboard .sag-gift-brand-title{font-size:12px;color:#111827;font-weight:650;line-height:1.3;min-width:0;overflow-wrap:anywhere}",
-        "#dashboard .sag-instant-use-badge,#dashboard .sag-region-instant-badge{display:inline-flex;align-items:center;gap:4px;width:max-content;max-width:100%;padding:3px 7px;border:1px solid #ccebd7;border-radius:999px;background:#effaf3;color:#16713b;font-size:9px;font-weight:750;line-height:1.2;white-space:nowrap}",
-        "#dashboard .sag-instant-use-check{display:inline-grid;place-items:center;width:13px;height:13px;border-radius:50%;background:#1b9b55;color:#fff;font-size:9px;font-weight:900;line-height:1}",
         "#dashboard .sag-brand-copy{min-width:0;flex:1}",
         "#dashboard .sag-brand-copy h3{font-size:12px;margin:0;color:#172b4d;line-height:1.35;overflow-wrap:anywhere}",
         "#dashboard .sag-brand-copy p{font-size:9px;color:#77849a;margin:3px 0 5px}",
@@ -1491,7 +1483,6 @@
         "#dashboard #giftCardsPage .sag-region-flag{display:inline-grid;place-items:center;flex:0 0 21px;width:21px;height:15px;overflow:hidden;border-radius:3px;font-size:17px;line-height:1}",
         "#dashboard #giftCardsPage .sag-region-label strong{flex:0 0 auto;font-size:13px;font-weight:750;color:#111827}",
         "#dashboard #giftCardsPage .sag-region-name{min-width:0;overflow:hidden;text-overflow:ellipsis}",
-        "#dashboard #giftCardsPage .sag-region-instant-badge{margin-top:-4px;align-self:flex-start}",
         "#dashboard #giftCardsPage .sag-region-choice[hidden]{display:none}",
         "body.dark-mode #dashboard #giftCardsPage .sag-region-back,body.dark-mode #dashboard #giftCardsPage .sag-region-context-copy h2,body.dark-mode #dashboard #giftCardsPage .sag-region-label,body.dark-mode #dashboard #giftCardsPage .sag-region-label strong{color:#111827}",
         "body.dark-mode #dashboard #giftCardsPage .sag-region-choice{background:#fff;border-color:#e5e7eb}",
@@ -1551,7 +1542,9 @@
         "#dashboard #giftCardsPage .sag-brand-mark.sag-gift-brand-art{display:grid;place-items:center;width:100%;height:auto;aspect-ratio:1/1;flex:0 0 auto;overflow:hidden;border-radius:9px;background:#f8f9fa}",
         "#dashboard #giftCardsPage .sag-brand-mark.sag-gift-brand-art .sag-brand-image{display:block;width:100%;height:100%;object-fit:contain;background:transparent}",
         "#dashboard #giftCardsPage .sag-brand-mark.sag-gift-brand-art>span{font-size:34px;font-weight:700;color:#6b7280}",
-        "#dashboard #giftCardsPage .sag-gift-brand-title{display:block;min-width:0;overflow:hidden;color:#111827;font-size:14px;font-weight:650;line-height:1.35;text-overflow:ellipsis;white-space:nowrap}",
+        "#dashboard #giftCardsPage .sag-gift-brand-copy{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}",
+        "#dashboard #giftCardsPage .sag-gift-brand-title{display:-webkit-box;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;color:#111827;font-size:13px;font-weight:650;line-height:1.35;overflow-wrap:anywhere;word-break:normal;text-overflow:ellipsis;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2}",
+
         "#dashboard #giftCardsPage .sag-catalogue-foot{margin-top:14px;background:transparent;padding:0;color:#9ca3af}",
         "@media(max-width:360px){#dashboard #giftCardsPage .sag-brand-grid{gap:10px}#dashboard #giftCardsPage .sag-brand-card.sag-gift-brand-card{padding:9px}#dashboard #giftCardsPage .sag-gift-brand-title{font-size:13px}}",
         "body.dark-mode #dashboard #giftCardsPage .sag-page{background:transparent}",
