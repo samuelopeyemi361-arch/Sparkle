@@ -673,6 +673,7 @@
       return String(item.id) === String(regionId);
     }) : null;
     if (!brand || !region || !parts.details) return;
+    selectedDetails.giftCards = String(brandId) + "::" + String(regionId);
     var header = '<div class="sag-details-head"><button type="button" class="sag-back-button" data-sag-back="giftCards">← Back to regions</button><div><span class="sag-kicker">GIFT CARD REGION</span><h2>' +
       escapeHtml(brand.name) + ' · ' + escapeHtml(region.name) + '</h2><p>Supplier-confirmed denominations, selling prices and remaining stock.</p></div></div>';
     parts.details.innerHTML = header + '<div class="sag-loading"><span class="sag-spinner"></span><span>Checking current prices and stock…</span></div>';
