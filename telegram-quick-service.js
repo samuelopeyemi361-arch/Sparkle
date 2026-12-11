@@ -14,6 +14,7 @@
   var serverQuote = null, serverQuoteKey = "", serverQuoteLoadedAt = 0;
   var quoteLoading = false, quoteError = "", quoteRequestSequence = 0;
   var purchaseInProgress = false, pendingReference = "", pendingPollSequence = 0;
+  var canRetrySameReference = false;
   try { pendingReference = window.sessionStorage.getItem("thesparkle:telegram:pending") || ""; } catch (_) {}
 
   function byId(id) {
@@ -278,10 +279,13 @@
     button.textContent = purchaseInProgress ? "Submitting order…" : (pendingReference ? "Order processing…" : "Confirm and Pay");
     var check = byId("telegramCheckStatusButton");
     if (check) check.hidden = !pendingReference;
+    var retry = byId("telegramRetrySameButton");
+    if (retry) retry.hidden = !pendingReference || !canRetrySameReference;
   }
 
   function savePendingReference(reference) {
     pendingReference = reference || "";
+    if (!pendingReference) canRetrySameReference = false;
     try {
       if (pendingReference) window.sessionStorage.setItem("thesparkle:telegram:pending", pendingReference);
       else window.sessionStorage.removeItem("thesparkle:telegram:pending");
@@ -316,7 +320,11 @@
     var result = await supabaseClient.functions.invoke("sparkle-telegram-purchase", {
       body: { action: "check", reference: reference }
     });
-    if (result.error) throw new Error(result.data && result.data.error || result.error.message || "Could not check Telegram order status.");
+    if (result.error) {
+      var errorPayload = await readTelegramInvokeError(result.error);
+      if (errorPayload) return errorPayload;
+      throw new Error(result.error.message || "Could not check Telegram order status.");
+    }
     return result.data || {};
   }
 
@@ -338,12 +346,16 @@
       return "not_started";
     }
     if (state === "pending") {
+      canRetrySameReference = false;
       savePendingReference(reference);
       setPurchaseStatus(result.error || result.message || "Your Telegram order is processing. Your funds remain reserved until the supplier confirms delivery. Do not order again.", "pending");
       return "pending";
     }
     if (state === "not_found") {
-      setPurchaseStatus("No saved order is visible yet for reference " + reference + ". Check again before starting another order.", "warning");
+      savePendingReference(reference);
+      canRetrySameReference = true;
+      updatePurchaseAvailability();
+      setPurchaseStatus("No wallet reservation is visible yet. You can retry using the same request reference; Sparkle will block a duplicate if the first request has already started.", "warning");
       return "not_found";
     }
     setPurchaseStatus(result.error || "Telegram order status is not confirmed. Do not submit another order.", "pending");
@@ -385,8 +397,8 @@
     }
   }
 
-  async function startTelegramPurchase() {
-    if (purchaseInProgress || pendingReference || !selectedProduct) return;
+  async function startTelegramPurchase(retrySameReference) {
+    if (purchaseInProgress || (pendingReference && !retrySameReference) || !selectedProduct) return;
     var username = currentTelegramUsername();
     var pinInput = byId("telegramPin");
     var pin = pinInput ? pinInput.value.trim() : "";
@@ -406,8 +418,13 @@
       return;
     }
 
-    var requestId = createTelegramRequestId();
-    var reference = "SPK-TG-" + requestId;
+    var requestId = retrySameReference && pendingReference
+      ? pendingReference.replace(/^SPK-TG-/, "")
+      : createTelegramRequestId();
+    var reference = retrySameReference && pendingReference
+      ? pendingReference
+      : "SPK-TG-" + requestId;
+    canRetrySameReference = false;
     purchaseInProgress = true;
     updatePurchaseAvailability();
     setPurchaseStatus("Verifying your PIN and submitting the Telegram order…", "pending");
@@ -520,6 +537,7 @@
         '</p>' +
         '<button type="button" id="telegramPurchaseButton" class="tqs-purchase-button" data-telegram-purchase disabled>Confirm and Pay</button>' +
         '<button type="button" id="telegramCheckStatusButton" class="tqs-check-button" data-telegram-check-order' + (pendingReference ? '' : ' hidden') + '>Check Order Status</button>' +
+        '<button type="button" id="telegramRetrySameButton" class="tqs-check-button" data-telegram-retry-same' + (canRetrySameReference ? '' : ' hidden') + '>Retry Safely With Same Reference</button>' +
       '</section>' +
       '<div id="telegramPurchaseStatus" class="tqs-purchase-status" role="status" aria-live="polite">' +
         (pendingReference ? 'A previous Telegram order is still awaiting a final supplier status. Check it before placing another order.' : '') +
@@ -639,6 +657,10 @@
       }
       if (event.target.closest("[data-telegram-check-order]")) {
         manuallyCheckTelegramOrder();
+        return;
+      }
+      if (event.target.closest("[data-telegram-retry-same]")) {
+        startTelegramPurchase(true);
         return;
       }
       if (event.target.closest("[data-telegram-back]")) backToProducts();
