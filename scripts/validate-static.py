@@ -88,17 +88,23 @@ def main():
     )
     if any(marker not in catalogue_source for marker in required_catalogue_markers):
         raise SystemExit("ReSellCodes gift-card and game catalogues must classify supplier products from their details")
-    if any(marker not in catalogue_source for marker in (
-        "function catalogueShareButton(",
-        "async function restoreSharedCatalogueRoute(",
-        "function shareCatalogueLink(",
-    )):
-        raise SystemExit("Gift Cards and Game Top Up must provide shareable service, brand and region links")
-    if any(marker not in telegram_source for marker in (
-        "function shareTelegramLink(",
-        "function restoreTelegramSharedSelection(",
-    )):
-        raise SystemExit("Telegram Stars and Premium must provide shareable selection links")
+    forbidden_share_markers = (
+        "catalogueShareButton",
+        "shareCatalogueLink",
+        "restoreSharedCatalogueRoute",
+        "data-sag-share",
+        "sag-share-button",
+    )
+    if any(marker in catalogue_source for marker in forbidden_share_markers):
+        raise SystemExit("Gift Cards and Game Top Up must not expose share-page or share-link controls")
+    forbidden_telegram_share_markers = (
+        "shareTelegramLink",
+        "restoreTelegramSharedSelection",
+        "data-telegram-share",
+        "tqs-share",
+    )
+    if any(marker in telegram_source for marker in forbidden_telegram_share_markers):
+        raise SystemExit("Telegram must not expose share-page or share-link controls")
 
     with (ROOT / "vercel.json").open(encoding="utf-8") as f:
         json.load(f)
