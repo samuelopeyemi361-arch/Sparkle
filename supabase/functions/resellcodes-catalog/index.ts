@@ -44,7 +44,18 @@ async function supplierGet(path: string, cacheKey: string) {
   try {
     data = raw ? JSON.parse(raw) : {};
   } catch {
-    throw new Error("ReSellCodes returned an unreadable response.");
+    const contentType = response.headers.get("content-type") || "unknown";
+    const finalHost = (() => { try { return new URL(response.url).host; } catch { return "unknown"; } })();
+    const preview = raw.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 180);
+    console.error("ReSellCodes non-JSON response", {
+      requestedPath: path,
+      status: response.status,
+      contentType,
+      redirected: response.redirected,
+      finalHost,
+      preview,
+    });
+    throw new Error(`ReSellCodes returned non-JSON data (HTTP ${response.status}, ${contentType}, host ${finalHost}).`);
   }
 
   if (!response.ok) {
@@ -192,8 +203,14 @@ Deno.serve(async (req: Request) => {
       cacheKey = "gift-card-brands";
       break;
     case "p2p_rate": {
-      const rate = await getP2PBuyRate();
-      return json({ success: true, action, data: rate });
+      try {
+        const rate = await getP2PBuyRate();
+        return json({ success: true, action, data: rate });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : "P2P rate source is unavailable.";
+        console.error("Bybit P2P rate error", message);
+        return json({ success: false, action, error: message }, 502);
+      }
     }
     case "balance":
       path = "/me";
