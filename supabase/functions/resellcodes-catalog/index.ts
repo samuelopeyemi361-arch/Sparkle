@@ -95,43 +95,91 @@ async function getP2PBuyRate() {
   const cached = cache.get(key);
   if (cached && cached.expiresAt > Date.now()) return cached.data;
 
-  // Bybit P2P side=1 lists merchants selling USDT to buyers.
-  const response = await fetch("https://api2.bybit.com/fiat/otc/item/online", {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "Accept": "application/json" },
-    body: JSON.stringify({
-      userId: "",
-      tokenId: "USDT",
-      currencyId: "NGN",
-      payment: [],
-      side: "1",
-      size: "20",
-      page: "1",
-      amount: "100"
-    }),
-    signal: AbortSignal.timeout(12_000),
+  // Use a real NGN order-size filter so min/max ad limits are evaluated
+  // against the same fiat amount sent to Bybit.
+  const targetFiatNgn = 100_000;
+  const requestBody = JSON.stringify({
+    userId: "",
+    tokenId: "USDT",
+    currencyId: "NGN",
+    payment: [],
+    side: "1",
+    size: "50",
+    page: "1",
+    amount: String(targetFiatNgn),
+    authMaker: false,
+    canTrade: false
   });
-  if (!response.ok) throw new Error(`P2P rate source returned HTTP ${response.status}.`);
-  const payload = await response.json();
-  const items = payload?.result?.items || payload?.data?.result?.items || payload?.items;
-  if (!Array.isArray(items)) throw new Error("P2P rate source returned an unexpected response.");
+  const hosts = ["https://api2.bybit.com", "https://api.bybit.com"];
+  let lastError = "Bybit P2P rate source is unavailable.";
+  let validCandidates: Array<{ price: number; available: number; minFiat: number; maxFiat: number }> = [];
 
-  const candidates = items.map((item: Record<string, unknown>) => {
-    const price = Number(item.price);
-    const available = Number(item.lastQuantity ?? item.quantity);
-    const minFiat = Number(item.minAmount ?? 0);
-    const maxFiat = Number(item.maxAmount ?? Number.POSITIVE_INFINITY);
-    return { price, available, minFiat, maxFiat };
-  }).filter((item: {price:number;available:number;minFiat:number;maxFiat:number}) =>
-    Number.isFinite(item.price) && item.price > 0 &&
-    Number.isFinite(item.available) && item.available >= 100 &&
-    item.minFiat <= item.price * 100 && item.maxFiat >= item.price * 100
-  ).sort((a: {price:number}, b: {price:number}) => a.price - b.price);
+  for (const host of hosts) {
+    try {
+      const response = await fetch(`${host}/fiat/otc/item/online`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json, text/plain, */*",
+          "Accept-Language": "en-US,en;q=0.9",
+          "Origin": "https://www.bybit.com",
+          "Referer": "https://www.bybit.com/",
+          "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+        },
+        body: requestBody,
+        signal: AbortSignal.timeout(10_000),
+      });
 
-  if (candidates.length < 3) {
-    throw new Error("Not enough eligible Bybit P2P sell ads to calculate a reliable rate.");
+      const raw = await response.text();
+      if (!response.ok) {
+        lastError = `Bybit P2P source returned HTTP ${response.status}.`;
+        continue;
+      }
+
+      let payload: Record<string, any>;
+      try {
+        payload = raw ? JSON.parse(raw) : {};
+      } catch {
+        lastError = "Bybit P2P source returned an unreadable response.";
+        continue;
+      }
+
+      const items = payload?.result?.items || payload?.data?.result?.items || payload?.items;
+      if (!Array.isArray(items)) {
+        lastError = String(payload?.ret_msg || payload?.message || "Bybit P2P response did not contain advertisements.");
+        continue;
+      }
+
+      const candidates = items.map((item: Record<string, unknown>) => {
+        const price = Number(item.price);
+        const available = Number(item.lastQuantity ?? item.quantity);
+        const minFiat = Number(item.minAmount ?? 0);
+        const maxFiat = Number(item.maxAmount ?? Number.POSITIVE_INFINITY);
+        return { price, available, minFiat, maxFiat };
+      }).filter((item: { price: number; available: number; minFiat: number; maxFiat: number }) =>
+        Number.isFinite(item.price) && item.price > 0 &&
+        Number.isFinite(item.available) && item.available >= targetFiatNgn / item.price &&
+        item.minFiat <= targetFiatNgn && item.maxFiat >= targetFiatNgn
+      ).sort((a: { price: number }, b: { price: number }) => a.price - b.price);
+
+      if (candidates.length >= 3) {
+        validCandidates = candidates;
+        break;
+      }
+      lastError = "Not enough eligible Bybit P2P sell ads support a ₦100,000 sample.";
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : "Bybit P2P network request failed.";
+      console.warn("Bybit P2P host failed; trying the next host", host, lastError);
+    }
   }
-  const sample = candidates.slice(0, 5).map((item: {price:number}) => item.price);
+
+  if (validCandidates.length < 3) {
+    throw new Error(lastError);
+  }
+
+  // The lowest five eligible sell ads are sampled; the median avoids pricing
+  // from one unusually low or high advertisement.
+  const sample = validCandidates.slice(0, 5).map((item) => item.price);
   const sorted = [...sample].sort((a, b) => a - b);
   const rate = sorted.length % 2
     ? sorted[Math.floor(sorted.length / 2)]
@@ -140,7 +188,7 @@ async function getP2PBuyRate() {
     pair: "USDT/NGN",
     side: "buy_usdt",
     rate_ngn: Math.round(rate * 100) / 100,
-    order_size_usdt: 100,
+    target_order_ngn: targetFiatNgn,
     ads_used: sample.length,
     source: "Bybit P2P public sell ads",
     updated_at: new Date().toISOString(),
