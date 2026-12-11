@@ -944,6 +944,15 @@
         }
         return "🌐";
       }
+      if (!regions.length) {
+        parts.details.innerHTML =
+          '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="giftCards">‹ All brands</button></div>' +
+          '<div class="sag-region-context">' + brandThumb +
+            '<div class="sag-region-context-copy"><h2>' + escapeHtml(brand.name) + '</h2>' +
+            '<p>No supported regions are currently listed.</p></div></div>' +
+          '<div class="sag-empty">The supplier has not returned any regions for this brand. Go back and refresh the Gift Cards catalogue.</div>';
+        return;
+      }
       parts.details.innerHTML =
         '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="giftCards">‹ All brands</button></div>' +
         '<div class="sag-region-context">' + brandThumb +
@@ -1032,7 +1041,7 @@
     // Keep the approved Quick Services grid unchanged. Digital top-ups and
     // Gift Cards are distinct destinations inside the Market hub.
     var marketGrid = dashboard.querySelector("#marketPage .sparkle-market-hub-grid");
-    if (marketGrid && !document.getElementById("sagGiftCardsTile")) {
+    if (marketGrid) {
       var tiles = [
         {
           id: "sagGamesTopupTile",
@@ -1052,6 +1061,7 @@
         }
       ];
       tiles.forEach(function (item) {
+        if (document.getElementById(item.id)) return;
         var card = document.createElement("article");
         card.id = item.id;
         card.className = "sparkle-market-hub-card sag-market-hub-card";
@@ -1084,8 +1094,12 @@
         card.appendChild(button);
 
         // Inserting in order keeps Gift Cards first, then Games & App Top Up.
-        marketGrid.insertBefore(card, marketGrid.firstChild);
+        marketGrid.appendChild(card);
       });
+      var giftTile = document.getElementById("sagGiftCardsTile");
+      var gamesTile = document.getElementById("sagGamesTopupTile");
+      if (giftTile) marketGrid.insertBefore(giftTile, marketGrid.firstChild);
+      if (giftTile && gamesTile) marketGrid.insertBefore(gamesTile, giftTile.nextSibling);
     }
 
     var pagesHtml = [
