@@ -1139,6 +1139,12 @@ body.dark-mode .earn-user-chip{background:#12264a;border-color:#263f70;color:#a9
 .network-card-logo.airtel{background:#e60012}
 .network-card-logo.glo{background:#18a900}
 .network-card-logo.nine{background:#00a651}
+.network-card-logo-img{width:48px;height:48px;object-fit:contain;display:block;flex:0 0 48px;border-radius:0;background:transparent;animation:none!important;filter:none}
+.sparkle-summary-network-logo{width:52px;height:52px;object-fit:contain;display:block;flex:0 0 52px;animation:none!important;filter:none}
+.sparkle-required-hint{display:flex;align-items:center;gap:8px;margin:8px 0 0;padding:9px 11px;border:1px solid #f2d29b;border-radius:11px;background:#fff8e9;color:#8a5200;font-size:12px;font-weight:800;line-height:1.35}
+.sparkle-required-hint .sparkle-required-arrow{font-size:19px;line-height:1;font-weight:950}
+.sparkle-required-target{outline:2px solid rgba(218,146,32,.42)!important;outline-offset:3px;border-radius:12px}
+
 .network-card-check{position:absolute;right:6px;top:6px;width:18px;height:18px;border-radius:50%;background:#0b5cff;color:#fff;display:none;place-items:center;font-size:12px;font-weight:950}
 .network-card.active .network-card-check{display:grid}
 .data-network-hidden{display:none}
@@ -4018,18 +4024,19 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
       <p class="network-picker-subtitle" id="dataNetworkAutoStatus" aria-live="polite" style="min-height:16px;margin-top:-8px"></p>
       <div class="network-picker" id="dataNetworkPicker" role="group" aria-label="Select data network">
         <button type="button" class="network-card" data-network="MTN" onclick="selectNetworkCard('data','MTN')">
-          <span class="network-card-logo mtn">mtn</span><span>MTN</span><span class="network-card-check">✓</span>
+          <img class="network-card-logo-img" src="/assets/network-logos/mtn.svg" alt="MTN logo" width="48" height="48" loading="eager" decoding="async"><span>MTN</span><span class="network-card-check">✓</span>
         </button>
         <button type="button" class="network-card" data-network="Airtel" onclick="selectNetworkCard('data','Airtel')">
-          <span class="network-card-logo airtel">at</span><span>Airtel</span><span class="network-card-check">✓</span>
+          <img class="network-card-logo-img" src="/assets/network-logos/airtel.svg" alt="Airtel logo" width="48" height="48" loading="eager" decoding="async"><span>Airtel</span><span class="network-card-check">✓</span>
         </button>
         <button type="button" class="network-card" data-network="Glo" onclick="selectNetworkCard('data','Glo')">
-          <span class="network-card-logo glo">glo</span><span>Glo</span><span class="network-card-check">✓</span>
+          <img class="network-card-logo-img" src="/assets/network-logos/glo.svg" alt="Glo logo" width="48" height="48" loading="eager" decoding="async"><span>Glo</span><span class="network-card-check">✓</span>
         </button>
         <button type="button" class="network-card" data-network="9mobile" onclick="selectNetworkCard('data','9mobile')">
-          <span class="network-card-logo nine">9m</span><span>9mobile</span><span class="network-card-check">✓</span>
+          <img class="network-card-logo-img" src="/assets/network-logos/9mobile.svg" alt="9mobile logo" width="48" height="48" loading="eager" decoding="async"><span>9mobile</span><span class="network-card-check">✓</span>
         </button>
       </div>
+      <div class="sparkle-required-hint" id="sparkle-required-dataNetwork" style="display:none" role="alert"><span class="sparkle-required-arrow" aria-hidden="true">↑</span><span>Please select a network above.</span></div>
 
       <select class="data-network-select data-network-hidden" id="dataNetwork" onchange="onDataNetworkChange()" aria-hidden="true">
         <option value="" selected>Select</option>
@@ -4046,6 +4053,7 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
           <input class="data-phone-input" id="dataPhone" type="tel" inputmode="tel" maxlength="18" placeholder="08012345678" autocomplete="tel">
           <button class="contact-btn" onclick="chooseDataBeneficiary()" title="Choose beneficiary" aria-label="Choose beneficiary">♙</button>
         </div>
+        <div class="sparkle-required-hint" id="sparkle-required-dataPhone" style="display:none" role="alert"><span class="sparkle-required-arrow" aria-hidden="true">↑</span><span>Please enter a valid recipient phone number.</span></div>
         <div class="data-divider"></div>
         <div class="beneficiary-actions">
           <div class="save-beneficiary">
@@ -4063,6 +4071,7 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
           <option value="">Select a network first</option>
         </select>
       </div>
+      <div class="sparkle-required-hint" id="sparkle-required-dataService" style="display:none" role="alert"><span class="sparkle-required-arrow" aria-hidden="true">↑</span><span>Please select a data service above.</span></div>
 
       <p class="duration-filter-hint" style="font-size:12px;color:var(--muted);margin:8px 0 12px">Choose a duration to show plans with that exact validity, or select All to see every plan.</p>
       <div class="data-categories" id="dataCategories"></div>
@@ -4071,6 +4080,7 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
       <div id="dataPlans" class="data-plan-grid">
         <div class="data-empty"><strong class="data-empty-title">Select a network first</strong><span class="data-empty-sub">Choose a network above to continue.</span></div>
       </div>
+      <div class="sparkle-required-hint" id="sparkle-required-dataPlan" style="display:none" role="alert"><span class="sparkle-required-arrow" aria-hidden="true">↑</span><span>Please select a data plan above.</span></div>
 
       <div class="data-bottom-action">
         <button class="btn primary full" onclick="showPurchaseSummary('data')">Continue</button>
@@ -4108,18 +4118,19 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
       <p class="network-picker-subtitle" id="airtimeNetworkAutoStatus" aria-live="polite" style="min-height:16px;margin-top:-8px"></p>
       <div class="network-picker" id="airtimeNetworkPicker" role="group" aria-label="Select airtime network">
         <button type="button" class="network-card" data-network="MTN" onclick="selectNetworkCard('airtime','MTN')">
-          <span class="network-card-logo mtn">mtn</span><span>MTN</span><span class="network-card-check">✓</span>
+          <img class="network-card-logo-img" src="/assets/network-logos/mtn.svg" alt="MTN logo" width="48" height="48" loading="eager" decoding="async"><span>MTN</span><span class="network-card-check">✓</span>
         </button>
         <button type="button" class="network-card" data-network="Airtel" onclick="selectNetworkCard('airtime','Airtel')">
-          <span class="network-card-logo airtel">at</span><span>Airtel</span><span class="network-card-check">✓</span>
+          <img class="network-card-logo-img" src="/assets/network-logos/airtel.svg" alt="Airtel logo" width="48" height="48" loading="eager" decoding="async"><span>Airtel</span><span class="network-card-check">✓</span>
         </button>
         <button type="button" class="network-card" data-network="Glo" onclick="selectNetworkCard('airtime','Glo')">
-          <span class="network-card-logo glo">glo</span><span>Glo</span><span class="network-card-check">✓</span>
+          <img class="network-card-logo-img" src="/assets/network-logos/glo.svg" alt="Glo logo" width="48" height="48" loading="eager" decoding="async"><span>Glo</span><span class="network-card-check">✓</span>
         </button>
         <button type="button" class="network-card" data-network="9mobile" onclick="selectNetworkCard('airtime','9mobile')">
-          <span class="network-card-logo nine">9m</span><span>9mobile</span><span class="network-card-check">✓</span>
+          <img class="network-card-logo-img" src="/assets/network-logos/9mobile.svg" alt="9mobile logo" width="48" height="48" loading="eager" decoding="async"><span>9mobile</span><span class="network-card-check">✓</span>
         </button>
       </div>
+      <div class="sparkle-required-hint" id="sparkle-required-airtimeNetwork" style="display:none" role="alert"><span class="sparkle-required-arrow" aria-hidden="true">↑</span><span>Please select a network above.</span></div>
 
       <select class="data-network-select data-network-hidden" id="airtimeNetwork" onchange="updateNetworkBadge('airtime')" aria-hidden="true">
         <option value="" selected>Select</option><option value="MTN">MTN</option><option value="Airtel">Airtel</option><option value="Glo">Glo</option><option value="9mobile">9mobile</option>
@@ -4132,6 +4143,7 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
           <input class="data-phone-input" id="airtimePhone" type="tel" inputmode="tel" maxlength="18" placeholder="08012345678" autocomplete="tel">
           <button class="contact-btn" onclick="chooseGenericBeneficiary('airtime')" aria-label="Choose beneficiary">♙</button>
         </div>
+        <div class="sparkle-required-hint" id="sparkle-required-airtimePhone" style="display:none" role="alert"><span class="sparkle-required-arrow" aria-hidden="true">↑</span><span>Please enter a valid recipient phone number.</span></div>
         <div class="data-divider"></div>
         <div class="beneficiary-actions">
           <div class="save-beneficiary"><button class="save-toggle" id="airtimeSaveToggle" onclick="toggleGenericSave('airtime')"><span></span></button><span>Save Beneficiary</span></div>
@@ -4139,7 +4151,7 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
         </div>
       </div>
       <div class="service-form-grid">
-        <div class="form-field"><label>AMOUNT (₦)</label><input class="form-input" id="airtimeAmount" type="number" min="100" placeholder="500"></div>
+        <div class="form-field"><label>AMOUNT (₦)</label><input class="form-input" id="airtimeAmount" type="number" min="100" placeholder="500"><div class="sparkle-required-hint" id="sparkle-required-airtimeAmount" style="display:none" role="alert"><span class="sparkle-required-arrow" aria-hidden="true">↑</span><span>Please enter an airtime amount (minimum ₦100).</span></div></div>
       </div>
       <button class="btn primary" onclick="showPurchaseSummary('airtime')">Continue</button>
     </div>
@@ -4219,7 +4231,18 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
     <div class="data-topbar"><button class="data-back" onclick="showDashPage('home',document.querySelector('.nav-item'))">‹</button><h1>Recharge Pin Printing</h1></div>
     <p class="network-picker-subtitle">Choose the network, recharge amount, and number of cards you want to print.</p>
     <div class="data-beneficiary-card">
-      <div class="form-field"><label>NETWORK</label><select class="form-select" id="rechargePinNetwork" onchange="updateRechargePinTotal()"><option value="MTN">MTN</option><option value="Airtel">Airtel</option><option value="Glo">Glo</option><option value="9mobile">9mobile</option></select></div>
+      <div class="network-picker-title">1. Select a network</div>
+      <p class="network-picker-subtitle">Choose the network whose recharge PINs you want to print.</p>
+      <div class="network-picker" id="rechargePinNetworkPicker" role="group" aria-label="Select recharge PIN network">
+        <button type="button" class="network-card" data-network="MTN" onclick="selectRechargePinNetwork('MTN')"><img class="network-card-logo-img" src="/assets/network-logos/mtn.svg" alt="MTN logo" width="48" height="48"><span>MTN</span><span class="network-card-check">✓</span></button>
+        <button type="button" class="network-card" data-network="Airtel" onclick="selectRechargePinNetwork('Airtel')"><img class="network-card-logo-img" src="/assets/network-logos/airtel.svg" alt="Airtel logo" width="48" height="48"><span>Airtel</span><span class="network-card-check">✓</span></button>
+        <button type="button" class="network-card" data-network="Glo" onclick="selectRechargePinNetwork('Glo')"><img class="network-card-logo-img" src="/assets/network-logos/glo.svg" alt="Glo logo" width="48" height="48"><span>Glo</span><span class="network-card-check">✓</span></button>
+        <button type="button" class="network-card" data-network="9mobile" onclick="selectRechargePinNetwork('9mobile')"><img class="network-card-logo-img" src="/assets/network-logos/9mobile.svg" alt="9mobile logo" width="48" height="48"><span>9mobile</span><span class="network-card-check">✓</span></button>
+      </div>
+      <div class="sparkle-required-hint" id="sparkle-required-rechargePinNetwork" style="display:none" role="alert"><span class="sparkle-required-arrow" aria-hidden="true">↑</span><span>Please select a network above.</span></div>
+      <select class="data-network-select data-network-hidden" id="rechargePinNetwork" onchange="updateRechargePinTotal();renderRechargePinNetworkPicker()" aria-hidden="true">
+        <option value="" selected>Select a network</option><option value="MTN">MTN</option><option value="Airtel">Airtel</option><option value="Glo">Glo</option><option value="9mobile">9mobile</option>
+      </select>
       <div class="form-field" style="margin-top:16px"><label>RECHARGE AMOUNT PER CARD</label><select class="form-select" id="rechargePinDenomination" onchange="updateRechargePinTotal()"><option value="100">₦100</option><option value="200">₦200</option><option value="400">₦400</option><option value="500">₦500</option></select></div>
       <div class="form-field" style="margin-top:16px"><label>QUANTITY</label><input class="form-input" id="rechargePinQuantity" type="number" inputmode="numeric" min="10" max="100000" step="1" value="10" placeholder="Number of cards" oninput="updateRechargePinTotal()" onchange="normalizeRechargePinQuantity();updateRechargePinTotal()" onblur="normalizeRechargePinQuantity();updateRechargePinTotal()"></div>
       <div class="summary-line" style="margin-top:12px"><span>Wallet total</span><strong id="rechargePinTotal">Loading price…</strong></div>
@@ -7889,6 +7912,44 @@ function sparkleDetectNgNetwork(value){
   return match ? {network:match.network,prefix:match.prefix} : {network:"",prefix:""};
 }
 function renderNetworkPicker(service,network){
+function sparkleNetworkLogoMarkup(network,extraClass=""){
+  const key=String(network||"").toLowerCase();
+  const map={mtn:["mtn","MTN"],airtel:["airtel","Airtel"],glo:["glo","Glo"],"9mobile":["9mobile","9mobile"],etisalat:["9mobile","9mobile"]};
+  const item=map[key];
+  if(!item)return '<span class="network-card-logo '+escapeHtml(extraClass)+'">—</span>';
+  return '<img class="network-card-logo-img sparkle-summary-network-logo '+escapeHtml(extraClass)+'" src="/assets/network-logos/'+item[0]+'.svg" alt="'+item[1]+' logo" width="52" height="52" loading="eager" decoding="async">';
+}
+function sparkleShowRequiredHint(key,message){
+  const hint=document.getElementById("sparkle-required-"+key);if(!hint)return;
+  const label=hint.querySelector("span:last-child");if(label&&message)label.textContent=message;
+  hint.style.display="flex";
+  const targets={dataNetwork:"dataNetworkPicker",airtimeNetwork:"airtimeNetworkPicker",dataPhone:"dataPhone",airtimePhone:"airtimePhone",dataService:"dataService",dataPlan:"dataPlans",airtimeAmount:"airtimeAmount",rechargePinNetwork:"rechargePinNetworkPicker"};
+  document.getElementById(targets[key]||key)?.classList.add("sparkle-required-target");
+}
+function sparkleClearRequiredHint(key){
+  document.getElementById("sparkle-required-"+key)?.style.setProperty("display","none");
+  const targets={dataNetwork:"dataNetworkPicker",airtimeNetwork:"airtimeNetworkPicker",dataPhone:"dataPhone",airtimePhone:"airtimePhone",dataService:"dataService",dataPlan:"dataPlans",airtimeAmount:"airtimeAmount",rechargePinNetwork:"rechargePinNetworkPicker"};
+  document.getElementById(targets[key]||key)?.classList.remove("sparkle-required-target");
+}
+function sparkleClearTopupHints(service){
+  (service==="data"?["dataNetwork","dataPhone","dataService","dataPlan"]:["airtimeNetwork","airtimePhone","airtimeAmount"]).forEach(sparkleClearRequiredHint);
+}
+function sparkleScrollToRequiredHint(key){
+  document.getElementById("sparkle-required-"+key)?.scrollIntoView({behavior:"smooth",block:"center"});
+}
+function renderRechargePinNetworkPicker(){
+  const selected=document.getElementById("rechargePinNetwork")?.value||"";
+  document.querySelectorAll("#rechargePinNetworkPicker .network-card").forEach(card=>{
+    const active=!!selected&&card.dataset.network===selected;
+    card.classList.toggle("active",active);card.setAttribute("aria-pressed",active?"true":"false");
+  });
+}
+function selectRechargePinNetwork(network){
+  const select=document.getElementById("rechargePinNetwork");
+  if(!select||!["MTN","Airtel","Glo","9mobile"].includes(network))return;
+  select.value=network;renderRechargePinNetworkPicker();sparkleClearRequiredHint("rechargePinNetwork");updateRechargePinTotal();
+}
+
   const picker=document.getElementById(service+"NetworkPicker");
   if(!picker)return;
   picker.querySelectorAll(".network-card").forEach(card=>{
@@ -7898,6 +7959,8 @@ function renderNetworkPicker(service,network){
   });
 }
 function sparkleApplyNetwork(service,network,source){
+  sparkleClearRequiredHint(service+"Network");
+
   const select=document.getElementById(service+"Network");
   if(!select || !network) return;
   const changed=select.value!==network;
@@ -7959,8 +8022,8 @@ function sparkleInitNetworkAutodetect(){
     const phone=document.getElementById(service+"Phone");
     if(!phone || phone.dataset.sparkleAutoNetworkBound==="1") return;
     phone.dataset.sparkleAutoNetworkBound="1";
-    phone.addEventListener("input",()=>sparkleHandlePhoneNetworkInput(service));
-    phone.addEventListener("change",()=>sparkleHandlePhoneNetworkInput(service));
+    phone.addEventListener("input",()=>{sparkleClearRequiredHint(service+"Phone");sparkleHandlePhoneNetworkInput(service);});
+    phone.addEventListener("change",()=>{sparkleClearRequiredHint(service+"Phone");sparkleHandlePhoneNetworkInput(service);});
     phone.addEventListener("blur",()=>sparkleHandlePhoneNetworkInput(service));
     sparkleHandlePhoneNetworkInput(service);
   });
@@ -8060,6 +8123,7 @@ function onDataNetworkChange(){
 }
 
 function onDataServiceChange(){
+  sparkleClearRequiredHint("dataService");sparkleClearRequiredHint("dataPlan");
   const select=document.getElementById("dataService");
   const serviceID=String(select?.value||"").trim();
   const option=select?.selectedOptions?.[0];
@@ -8217,6 +8281,7 @@ function renderDataPlans(plans){
   });
 }
 function selectDataPlan(index,value,price,name,duration){
+  sparkleClearRequiredHint("dataPlan");
   const box=document.getElementById("dataPlans");
   const plans=Array.isArray(box?._shownPlans)?box._shownPlans:[];
   const found=plans.find(p=>String(p._value)===String(value));
@@ -8683,6 +8748,8 @@ document.addEventListener("DOMContentLoaded",()=>{updateRechargePinTotal();});
 
 async function showRechargePinSummary(){
   const network=document.getElementById("rechargePinNetwork")?.value||"";
+  if(!network){sparkleShowRequiredHint("rechargePinNetwork","Please select one of the network logos above.");sparkleScrollToRequiredHint("rechargePinNetwork");return;}
+  sparkleClearRequiredHint("rechargePinNetwork");
   const denomination=Number(document.getElementById("rechargePinDenomination")?.value||0);
   const quantityInput=document.getElementById("rechargePinQuantity");
   let quantity=Number(quantityInput?.value||0);
@@ -8706,8 +8773,8 @@ async function showRechargePinSummary(){
   if(!screen||!content){alert("Purchase review is temporarily unavailable. Please try again.");return;}
   window.sparkleSummaryReturnScroll=window.scrollY||0;
   const networkKey=network.toLowerCase()==="airtel"?"airtel":network.toLowerCase()==="mtn"?"mtn":network.toLowerCase()==="glo"?"glo":"nine";
-  const mark={mtn:"mtn",airtel:"at",glo:"glo",nine:"9m"}[networkKey];
-  content.innerHTML=`<div class="sparkle-summary-network"><span class="network-card-logo ${networkKey}">${mark}</span><div><div class="sparkle-summary-network-name">${escapeHtml(network)}</div><div class="sparkle-summary-network-label">Recharge card printing</div></div></div><div class="summary-line"><span>Service</span><strong>Recharge Pin Printing</strong></div><div class="summary-line"><span>Network</span><strong>${escapeHtml(network)}</strong></div><div class="summary-line"><span>Denomination</span><strong>${money(denomination)}</strong></div><div class="summary-line"><span>Selling price per card</span><strong>${money(unitPrice)}</strong></div><div class="summary-line"><span>Quantity</span><strong>${quantity} card(s)</strong></div><div class="summary-line"><span>Wallet charge</span><strong>${money(total)}</strong></div><div class="summary-line"><span>Available wallet balance</span><strong id="sparkleReviewWalletBalance">Checking…</strong></div><div class="sparkle-summary-total"><span>Total</span><strong>${money(total)}</strong></div><div id="sparkleReviewFundsMessage" role="status" style="display:none;margin:10px 0;padding:10px 12px;border-radius:10px;font-size:13px"></div><p class="electricity-note">After authorization, your order is processed and your Sparkle wallet is charged only after the order is confirmed successful. Do not submit twice.</p><button id="sparkle-recharge-pin-confirm" class="btn primary full sparkle-summary-confirm" disabled onclick="window.sparkleConfirmPurchase()">Checking wallet balance…</button><div id="sparkle-recharge-pin-result" style="margin-top:14px"></div>`;
+  const networkLogo=sparkleNetworkLogoMarkup(network);
+  content.innerHTML=`<div class="sparkle-summary-network">${networkLogo}<div><div class="sparkle-summary-network-name">${escapeHtml(network)}</div><div class="sparkle-summary-network-label">Recharge card printing</div></div></div><div class="summary-line"><span>Service</span><strong>Recharge Pin Printing</strong></div><div class="summary-line"><span>Network</span><strong>${escapeHtml(network)}</strong></div><div class="summary-line"><span>Denomination</span><strong>${money(denomination)}</strong></div><div class="summary-line"><span>Selling price per card</span><strong>${money(unitPrice)}</strong></div><div class="summary-line"><span>Quantity</span><strong>${quantity} card(s)</strong></div><div class="summary-line"><span>Wallet charge</span><strong>${money(total)}</strong></div><div class="summary-line"><span>Available wallet balance</span><strong id="sparkleReviewWalletBalance">Checking…</strong></div><div class="sparkle-summary-total"><span>Total</span><strong>${money(total)}</strong></div><div id="sparkleReviewFundsMessage" role="status" style="display:none;margin:10px 0;padding:10px 12px;border-radius:10px;font-size:13px"></div><p class="electricity-note">After authorization, your order is processed and your Sparkle wallet is charged only after the order is confirmed successful. Do not submit twice.</p><button id="sparkle-recharge-pin-confirm" class="btn primary full sparkle-summary-confirm" disabled onclick="window.sparkleConfirmPurchase()">Checking wallet balance…</button><div id="sparkle-recharge-pin-result" style="margin-top:14px"></div>`;
   sparkleCheckWalletReview(total,{buttonId:"sparkle-recharge-pin-confirm",buttonText:"Continue to Transaction PIN"});screen.scrollTop=0;
   window.sparkleSummaryBaseUrl=window.location.pathname+window.location.hash;
   try{if(new URLSearchParams(window.location.search).get("page")!=="confirm")window.history.pushState({sparklePurchaseReview:true},"",window.location.pathname+"?page=confirm"+window.location.hash);}catch(e){}
@@ -9183,9 +9250,19 @@ function getSinglePurchase(service){
 
 async function showPurchaseSummary(service){
   const p=getSinglePurchase(service);
-  if((service==="airtime"||service==="data")&&!/^0\d{10}$/.test(p.phone)){
-    alert("Enter a valid Nigerian mobile number. Use 10 digits, 080… or +234….");
-    return;
+  if(service==="airtime"||service==="data"){
+    sparkleClearTopupHints(service);
+    const missing=[];
+    if(!p.network)missing.push(service==="data"?"dataNetwork":"airtimeNetwork");
+    if(!/^0\d{10}$/.test(p.phone))missing.push(service==="data"?"dataPhone":"airtimePhone");
+    if(service==="data"&&p.network&&!p.serviceID)missing.push("dataService");
+    if(service==="data"&&p.network&&p.serviceID&&(!p.planValue||!p.amount||p.amount<=0))missing.push("dataPlan");
+    if(service==="airtime"&&(!Number.isFinite(p.amount)||p.amount<100))missing.push("airtimeAmount");
+    if(missing.length){
+      const messages={dataNetwork:"Please select a mobile network above.",airtimeNetwork:"Please select a mobile network above.",dataPhone:"Please enter a valid 11-digit Nigerian phone number.",airtimePhone:"Please enter a valid 11-digit Nigerian phone number.",dataService:"Please choose a data service (for example, Gifting or SME).",dataPlan:"Please select one of the available data plans.",airtimeAmount:"Please enter an airtime amount of at least ₦100."};
+      missing.forEach(key=>sparkleShowRequiredHint(key,messages[key]));
+      sparkleScrollToRequiredHint(missing[0]);return;
+    }
   }
   if(!p.phone || !p.amount || p.amount<=0 || (service==="data"&&!p.planValue) || (service==="cable"&&!p.planValue) || (service==="education"&&(!p.serviceID||!p.planValue)) || (service==="electricity"&&(!p.serviceID||!p.customerID))){
     alert(service==="data" ? "Enter a phone number and select a data plan." : service==="cable" ? "Enter the decoder number and select a package." : service==="education" ? "Select an exam pin and enter a valid phone number." : service==="electricity" ? "Complete the electricity details first." : "Enter a phone number and valid amount.");
@@ -9207,9 +9284,10 @@ async function showPurchaseSummary(service){
   const networkMark={mtn:"mtn",airtel:"at",glo:"glo",nine:"9m",cable:"TV",education:"PIN"}[networkKey];
   const summaryLabel=service==="data"?"Data purchase":service==="airtime"?"Airtime purchase":service==="education"?"Education PIN purchase":"Cable TV subscription";
   const topupReview=service==="airtime"||service==="data";
+  const networkLogo=topupReview?sparkleNetworkLogoMarkup(p.network):'<span class="network-card-logo '+networkKey+'">'+networkMark+'</span>';
   const summaryMarkup=`
     ${topupReview?'<div class="sparkle-airtime-data-review"><div class="sparkle-review-kicker"><span aria-hidden="true">✓</span> SECURE PURCHASE REVIEW</div>':""}
-    <div class="sparkle-summary-network"><span class="network-card-logo ${networkKey}">${networkMark}</span><div><div class="sparkle-summary-network-name">${escapeHtml(p.network||p.service)}</div><div class="sparkle-summary-network-label">${summaryLabel}</div></div></div>
+    <div class="sparkle-summary-network">${networkLogo}<div><div class="sparkle-summary-network-name">${escapeHtml(p.network||p.service)}</div><div class="sparkle-summary-network-label">${summaryLabel}</div></div></div>
     <div class="summary-line"><span>Service</span><strong>${escapeHtml(p.service)}</strong></div>
     <div class="summary-line"><span>${service==="cable"?"TV provider":service==="education"?"Examination":"Network"}</span><strong>${escapeHtml(p.network)}</strong></div>
     ${service==="data"?`<div class="summary-line"><span>Plan type</span><strong>${escapeHtml(p.serviceLabel||p.serviceID||"")}</strong></div>`:""}
