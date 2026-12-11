@@ -106,6 +106,47 @@ def main():
     if any(marker in telegram_source for marker in forbidden_telegram_share_markers):
         raise SystemExit("Telegram must not expose share-page or share-link controls")
 
+    # The three new digital purchase services must be wired to a server quote
+    # and purchase handler, with no preview-only checkout placeholders.
+    digital_purchase = ROOT / "supabase/functions/sparkle-resellcodes-purchase/index.ts"
+    if not digital_purchase.is_file():
+        raise SystemExit("Secure ReSellCodes purchase function is missing")
+    digital_purchase_source = digital_purchase.read_text(encoding="utf-8")
+    required_digital_purchase_markers = (
+        'admin.rpc("sparkle_digital_wallet_action"',
+        'getBybitRate(',
+        'p2p_rate_internal',
+        'sparkle-transaction-pin',
+        '/gift-cards/order',
+        '/top-ups/order',
+        'private").from("resellcodes_order_secrets")',
+        'action === "check"',
+    )
+    if any(marker not in digital_purchase_source for marker in required_digital_purchase_markers):
+        raise SystemExit("Secure Gift Card and Game Top Up purchase flow is incomplete")
+    if any(marker in catalogue_source for marker in (
+        "Checkout coming soon",
+        "checkout is not enabled yet",
+        "Checkout not enabled",
+    )):
+        raise SystemExit("Gift Card and Game Top Up must not remain preview-only")
+
+    digital_wallet_migration = ROOT / "supabase/migrations/20261211234000_private_resellcodes_order_records.sql"
+    if not digital_wallet_migration.is_file():
+        raise SystemExit("Digital-only wallet migration is missing")
+    digital_wallet_source = digital_wallet_migration.read_text(encoding="utf-8")
+    for marker in (
+        "create or replace function public.sparkle_digital_wallet_action",
+        "for update",
+        "grant execute on function public.sparkle_digital_wallet_action",
+        "resellcodes_order_secrets",
+    ):
+        if marker not in digital_wallet_source:
+            raise SystemExit("Digital-only wallet safeguards are incomplete")
+    telegram_purchase_source = (ROOT / "supabase/functions/sparkle-telegram-purchase/index.ts").read_text(encoding="utf-8")
+    if 'admin.rpc("sparkle_digital_wallet_action"' not in telegram_purchase_source:
+        raise SystemExit("Telegram must use the isolated digital wallet actions")
+
     with (ROOT / "vercel.json").open(encoding="utf-8") as f:
         json.load(f)
     ET.parse(ROOT / "sitemap.xml")
