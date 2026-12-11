@@ -61,6 +61,24 @@ async function supplierGet(path: string, cacheKey: string) {
 }
 
 
+async function supplierGetAllPages(path: string, cacheKey: string) {
+  const first = await supplierGet(`${path}?limit=100`, `${cacheKey}:page:1`) as Record<string, unknown>;
+  const rows: unknown[] = Array.isArray(first.data) ? [...first.data] : [];
+  let cursor = typeof first.next_cursor === "string" ? first.next_cursor : "";
+  let page = 1;
+  while (first.has_more === true && cursor && page < 30) {
+    page += 1;
+    const pageData = await supplierGet(
+      `${path}?limit=100&cursor=${encodeURIComponent(cursor)}`,
+      `${cacheKey}:page:${page}`
+    ) as Record<string, unknown>;
+    if (Array.isArray(pageData.data)) rows.push(...pageData.data);
+    cursor = typeof pageData.next_cursor === "string" ? pageData.next_cursor : "";
+    if (pageData.has_more !== true) break;
+  }
+  return { ...first, data: rows, total: Number(first.total) || rows.length, has_more: false, next_cursor: null };
+}
+
 async function getP2PBuyRate() {
   const key = "p2p-usdt-ngn-buy";
   const cached = cache.get(key);
@@ -186,7 +204,9 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const data = await supplierGet(path, cacheKey);
+    const data = ["gift_cards", "gift_card_brands", "topup_categories", "topup_brands"].includes(action)
+      ? await supplierGetAllPages(path, cacheKey)
+      : await supplierGet(path, cacheKey);
     return json({ success: true, action, data });
   } catch (error) {
     const typed = error as Error & { status?: number };
