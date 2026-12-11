@@ -1679,6 +1679,9 @@
   function buildPages() {
     var dashboard = document.getElementById("dashboard");
     if (!dashboard) return;
+    // Dynamic service screens belong inside the dashboard's main content area,
+    // before the social footer, not as siblings after the footer.
+    var contentRoot = dashboard.querySelector(".dashbody > .wrap") || dashboard;
 
     // Keep the approved Quick Services grid unchanged. Digital top-ups and
     // Gift Cards are distinct destinations inside the Market hub.
@@ -1752,7 +1755,7 @@
       var holder = document.createElement("div");
       holder.innerHTML = html;
       var page = holder.firstElementChild;
-      if (page && !document.getElementById(page.id)) dashboard.appendChild(page);
+      if (page && !document.getElementById(page.id)) contentRoot.appendChild(page);
     });
 
     if (!document.getElementById("sparkle-games-app-gift-cards-style")) {
@@ -1762,7 +1765,13 @@
         "#dashboard .sag-market-hub-card .sag-market-hub-art{font-size:44px;color:#fff;text-shadow:0 8px 20px rgba(5,40,125,.2)}",
         "#dashboard #sagGiftCardsTile .sag-market-hub-art{background:radial-gradient(circle at 70% 18%,#ffdca1,transparent 33%),linear-gradient(135deg,#9b4d08,#f39a21 72%,#ffd06a)}",
         "#dashboard #sagGamesTopupTile .sag-market-hub-art{background:radial-gradient(circle at 70% 18%,#c7baff,transparent 33%),linear-gradient(135deg,#3820bb,#6f56ee 72%,#9aa8ff)}",
-        "#dashboard .sag-page{max-width:860px;margin:0 auto;padding:0 0 24px}",        "#dashboard .sag-page-intro{font-size:12px;line-height:1.55;color:#667085;margin:0 0 12px;font-weight:600}",
+        "#dashboard .sag-page{width:100%;max-width:860px;min-width:0;box-sizing:border-box;margin:0 auto;padding:0 0 24px;overflow-x:hidden}",
+        "#dashboard #giftCardsPage,#dashboard #gamesTopupPage{width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:hidden}",
+        "#dashboard #giftCardsPage .sag-page,#dashboard #gamesTopupPage .sag-page{width:100%;max-width:860px;min-width:0;box-sizing:border-box;padding-left:0;padding-right:0}",
+        "#dashboard #giftCardsPage .sag-brand-grid,#dashboard #gamesTopupPage .sag-brand-grid,#dashboard #giftCardsPage .sag-region-grid,#dashboard #gamesTopupPage .sag-region-grid,#dashboard #giftCardsPage .sag-product-grid,#dashboard #gamesTopupPage .sag-product-grid{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0;width:100%}",
+        "#dashboard #giftCardsPage .sag-brand-card,#dashboard #gamesTopupPage .sag-brand-card,#dashboard #giftCardsPage .sag-region-choice,#dashboard #gamesTopupPage .sag-region-choice,#dashboard #giftCardsPage .sag-product-card,#dashboard #gamesTopupPage .sag-product-card{min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}",
+        "#dashboard #giftCardsPage img,#dashboard #gamesTopupPage img{max-width:100%}",
+        "#dashboard .sag-page-intro{font-size:12px;line-height:1.55;color:#667085;margin:0 0 12px;font-weight:600}",
         "#dashboard .sag-toolbar{display:flex;gap:8px;align-items:center;margin:8px 0 4px}",
         "#dashboard .sag-search-wrap{flex:1;min-width:0}",
         "#dashboard .sag-search{width:100%;height:42px;border:1px solid #e1e6ee;border-radius:11px;padding:0 12px;font-size:13px;background:#fff;color:#17233c;box-sizing:border-box}",
@@ -1855,7 +1864,7 @@
         "#dashboard #giftCardsPage .sag-denom-context-copy{min-width:0}",
         "#dashboard #giftCardsPage .sag-denom-context-copy h2{margin:0 0 3px;color:#111827;font-size:18px;line-height:1.25;font-weight:700}",
         "#dashboard #giftCardsPage .sag-denom-context-copy p{margin:0;color:#6b7280;font-size:12px}",
-        "#dashboard #giftCardsPage .sag-denom-card,#dashboard #giftCardsPage .sag-order-card{padding:14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff;box-shadow:none}",
+        "#dashboard #giftCardsPage .sag-denom-card,#dashboard #giftCardsPage .sag-order-card{width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff;box-shadow:none}",
         "#dashboard #giftCardsPage .sag-denom-card{margin-bottom:14px}",
         "#dashboard #giftCardsPage .sag-denom-card-head{display:flex;justify-content:space-between;gap:10px;margin:0 1px 10px;color:#6b7280;font-size:11px;font-weight:700;letter-spacing:.06em}",
         "#dashboard #giftCardsPage .sag-denom-search-wrap{position:relative;display:block;margin-bottom:9px}",
@@ -1963,7 +1972,7 @@
         "#dashboard #gamesTopupPage .sag-denom-context-copy{min-width:0}",
         "#dashboard #gamesTopupPage .sag-denom-context-copy h2{margin:0 0 3px;color:#111827;font-size:18px;line-height:1.25;font-weight:700}",
         "#dashboard #gamesTopupPage .sag-denom-context-copy p{margin:0;color:#6b7280;font-size:12px}",
-        "#dashboard #gamesTopupPage .sag-denom-card,#dashboard #gamesTopupPage .sag-order-card{padding:14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff;box-shadow:none}",
+        "#dashboard #gamesTopupPage .sag-denom-card,#dashboard #gamesTopupPage .sag-order-card{width:100%;max-width:100%;min-width:0;box-sizing:border-box;padding:14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff;box-shadow:none}",
         "#dashboard #gamesTopupPage .sag-denom-card{margin-bottom:14px}",
         "#dashboard #gamesTopupPage .sag-denom-card-head{display:flex;justify-content:space-between;gap:10px;margin:0 1px 10px;color:#6b7280;font-size:11px;font-weight:700;letter-spacing:.06em}",
         "#dashboard #gamesTopupPage .sag-denom-search-wrap{position:relative;display:block;margin-bottom:9px}",
