@@ -66,8 +66,14 @@ def main():
     if result.returncode:
         raise SystemExit(f"games-app-gift-cards.js failed syntax check:\\n{result.stderr}")
     checked += 1
-    if 'gsubzGet("catalogue")' not in catalogue_script.read_text(encoding="utf-8"):
-        raise SystemExit("Gift-card catalogue must classify every supplier brand from its product details")
+    catalogue_source = catalogue_script.read_text(encoding="utf-8")
+    required_catalogue_markers = (
+        'resellCall("gift_card_brands")',
+        'resellCall("topup_brands")',
+        "function classifyCatalogueProducts(mode)",
+    )
+    if any(marker not in catalogue_source for marker in required_catalogue_markers):
+        raise SystemExit("ReSellCodes gift-card and game catalogues must classify supplier products from their details")
 
     with (ROOT / "vercel.json").open(encoding="utf-8") as f:
         json.load(f)
