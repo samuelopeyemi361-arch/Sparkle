@@ -50,83 +50,6 @@
     });
   }
 
-  var lastRestoredShareRoute = "";
-  function catalogueRoutePath(mode) { return mode === "giftCards" ? "/gift-cards" : "/games-app-top-up"; }
-  function updateCatalogueRoute(mode, brandId, regionId) {
-    try {
-      var url = new URL(window.location.href);
-      url.pathname = catalogueRoutePath(mode);
-      url.search = "";
-      if (brandId) url.searchParams.set("brand", String(brandId));
-      if (regionId) url.searchParams.set("region", String(regionId));
-      window.history.replaceState(Object.assign({}, window.history.state || {}, { sparkleRoute: true }), "",
-        url.pathname + url.search + url.hash);
-    } catch (_) {}
-  }
-  function catalogueShareUrl(mode, brandId, regionId) {
-    var url = new URL(catalogueRoutePath(mode), "https://thesparkle.com.ng");
-    if (brandId) url.searchParams.set("brand", String(brandId));
-    if (regionId) url.searchParams.set("region", String(regionId));
-    return url.href;
-  }
-  function copyCatalogueLinkFallback(link, mode) {
-    try {
-      var field = document.createElement("textarea");
-      field.value = link; field.setAttribute("readonly", "readonly");
-      field.style.position = "fixed"; field.style.opacity = "0";
-      document.body.appendChild(field); field.select();
-      var copied = document.execCommand("copy"); field.remove();
-      if (copied) setStatus(mode, "Share link copied. You can send it to your customer.", "success");
-      return copied;
-    } catch (_) { return false; }
-  }
-  function shareCatalogueLink(mode, brandId, regionId) {
-    var link = catalogueShareUrl(mode, brandId, regionId);
-    var title = mode === "giftCards" ? "TheSparkle Gift Cards" : "TheSparkle Games & App Top Up";
-    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
-      navigator.share({ title: title, url: link }).catch(function (error) {
-        if (!error || error.name !== "AbortError") setStatus(mode, "Could not open sharing. Copy this link: " + link, "warning");
-      });
-      return;
-    }
-    try {
-      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-        navigator.clipboard.writeText(link).then(function () {
-          setStatus(mode, "Share link copied. You can send it to your customer.", "success");
-        }).catch(function () {
-          if (!copyCatalogueLinkFallback(link, mode)) window.prompt("Copy this Sparkle link", link);
-        });
-        return;
-      }
-    } catch (_) {}
-    if (!copyCatalogueLinkFallback(link, mode)) window.prompt("Copy this Sparkle link", link);
-  }
-  function catalogueShareButton(mode, brandId, regionId, label) {
-    return '<button type="button" class="sag-share-button" data-sag-share data-sag-share-mode="' + mode +
-      '" data-sag-brand="' + escapeHtml(brandId || "") + '" data-sag-region="' + escapeHtml(regionId || "") +
-      '" aria-label="Share link">↗ ' + escapeHtml(label || "Share link") + '</button>';
-  }
-  async function restoreSharedCatalogueRoute(mode) {
-    var path = String(window.location.pathname || "").replace(/\/+$/, "").toLowerCase() || "/";
-    if (path !== catalogueRoutePath(mode)) return;
-    var params = new URLSearchParams(window.location.search || "");
-    var brandId = String(params.get("brand") || "").trim();
-    var regionId = String(params.get("region") || "").trim();
-    if (!brandId) return;
-    var routeKey = mode + "::" + brandId + "::" + regionId;
-    if (lastRestoredShareRoute === routeKey) return;
-    lastRestoredShareRoute = routeKey;
-    var brand = catalogueCache && catalogueCache.games.find(function (item) { return String(item.gameID) === brandId; });
-    if (!brand) { setStatus(mode, "This shared brand is no longer listed. Refresh the catalogue.", "warning"); return; }
-    await openGameDetails(mode, brandId);
-    if (!regionId) return;
-    var group = resellCategoryIndex[brandId];
-    var region = group && Array.isArray(group.regions) ? group.regions.find(function (item) { return String(item.id) === regionId; }) : null;
-    if (!region) { setStatus(mode, "This region is no longer available for this brand. Choose another region.", "warning"); return; }
-    if (mode === "giftCards") await openGiftRegion(brandId, regionId, null);
-    else await openTopupRegion(brandId, regionId, null);
-  }
-
   function formatNaira(value) {
     var amount = Number(value);
     if (!Number.isFinite(amount) || amount < 0) return "Price unavailable";
@@ -1127,7 +1050,7 @@
 
     var requestKey = String(brandId) + "::" + String(regionId);
     selectedDetails.gamesTopup = requestKey;
-    updateCatalogueRoute("gamesTopup", brandId, regionId);
+
     var regionLabel = region.code ? region.code + " · " + region.name : region.name;
     var imageUrl = normalizeMedia(brand.image || region.image || (group.source && group.source.image));
     var thumb = imageUrl
@@ -1355,7 +1278,6 @@
     if (!brand || !group || !region || !parts.details) return;
     var regionRequestKey = String(brandId) + "::" + String(regionId);
     selectedDetails.giftCards = regionRequestKey;
-    updateCatalogueRoute("giftCards", brandId, regionId);
 
     var groupSource = group.source || brand.brandSource || {};
     var brandImage = normalizeMedia(brand.image || groupSource.image || groupSource.logo || region.image);
@@ -1534,7 +1456,7 @@
     });
     if (!game || !parts.list || !parts.details) return;
     selectedDetails[mode] = String(gameId);
-    updateCatalogueRoute(mode, gameId, null);
+
     parts.list.hidden = true;
     if (parts.search) parts.search.closest(".sag-search-wrap").hidden = true;
     parts.details.hidden = false;
@@ -1756,7 +1678,7 @@
     if (parts.list.dataset.loaded === "true" && !force && catalogueCache &&
         Date.now() - catalogueCache.loadedAt < CACHE_TTL_MS) {
       if (mode === "giftCards") preloadGiftCardProducts();
-      await restoreSharedCatalogueRoute(mode);
+
       return;
     }
     parts.list.dataset.loading = "true";
@@ -1772,7 +1694,7 @@
       // Gift Cards are warmed progressively in the background so the page
       // appears immediately while its complete supplier product lists load.
       if (mode === "giftCards") preloadGiftCardProducts();
-      await restoreSharedCatalogueRoute(mode);
+
     } catch (error) {
       parts.list.innerHTML = '<div class="sag-empty sag-error">Could not load the ReSellCodes catalogue. Please refresh and try again.</div>';
       setStatus(mode, error && error.message ? error.message : "ReSellCodes catalogue is temporarily unavailable.", "error");
@@ -2233,7 +2155,7 @@
         }
         if (parts.details) parts.details.hidden = true;
         if (parts.list) parts.list.hidden = false;
-        updateCatalogueRoute(mode, null, null);
+
         if (parts.search) parts.search.closest(".sag-search-wrap").hidden = false;
         if (mode === "gamesTopup") {
           var gamesSearchField = document.getElementById("sagGamesSearch");
