@@ -269,7 +269,6 @@ Deno.serve(async (req: Request) => {
   const type = text(body.type).toLowerCase();
   if (type !== "stars" && type !== "premium") return reply({ success: false, status: "not_started", error: "Choose Telegram Stars or Telegram Premium." }, 400);
   const username = text(body.telegram_username || body.username).replace(/^@+/, "");
-  if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) return reply({ success: false, status: "not_started", error: "Enter a valid public Telegram username." }, 400);
   const quantity = type === "stars" ? Number(body.quantity) : null;
   const months = type === "premium" ? Number(body.months) : null;
   if (type === "stars" && (!Number.isInteger(quantity) || quantity < 50 || quantity > 10000)) {
@@ -286,6 +285,7 @@ Deno.serve(async (req: Request) => {
     }
   }
   if (action !== "purchase") return reply({ success: false, status: "not_started", error: "Unsupported Telegram action." }, 400);
+  if (!/^[A-Za-z0-9_]{5,32}$/.test(username)) return reply({ success: false, status: "not_started", error: "Enter a valid public Telegram username." }, 400);
 
   const pin = text(body.pin);
   if (!/^\d{4}$/.test(pin)) return reply({ success: false, status: "not_started", error: "Enter your 4-digit transaction PIN." }, 400);
