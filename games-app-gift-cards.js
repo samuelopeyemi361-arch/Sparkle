@@ -16,7 +16,7 @@
   var giftPreloadPromise = null;
   var cataloguePageOrigin = { gamesTopup: "home", giftCards: "home" };
 
-  var STORAGE_PREFIX = "thesparkle:resellcodes-catalog:v5:";
+  var STORAGE_PREFIX = "thesparkle:resellcodes-catalog:v6:";
 
   function readPersistentCache(key) {
     try {
