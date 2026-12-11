@@ -172,7 +172,7 @@ async function verifyPin(url: string, anon: string, auth: string, pin: string) {
 }
 async function walletAction(admin: any, action: string, userId: string, reference: string, amount: number,
   service: string, phone: string, metadata: any) {
-  const result = await admin.rpc("sparkle_airtime_wallet_action", {
+  const result = await admin.rpc("sparkle_digital_wallet_action", {
     p_user_id: userId, p_action: action, p_reference: reference, p_amount: amount,
     p_service: service, p_phone: phone, p_metadata: metadata
   });
@@ -355,7 +355,7 @@ Deno.serve(async (req: Request) => {
     quantity, account_reference: phone, ...(type === "topup" ? { account_fields: fields } : {}),
     quoted_amount_ngn: quote.amountNgn, currency: "NGN", stage: "wallet_reserved"
   };
-  const reserve = await admin.rpc("sparkle_airtime_wallet_action", {
+  const reserve = await admin.rpc("sparkle_digital_wallet_action", {
     p_user_id: user.id, p_action: "reserve", p_reference: requestId, p_amount: quote.amountNgn,
     p_service: service, p_phone: phone, p_metadata: metadata
   });
