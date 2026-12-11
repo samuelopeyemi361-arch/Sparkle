@@ -50,6 +50,83 @@
     });
   }
 
+  var lastRestoredShareRoute = "";
+  function catalogueRoutePath(mode) { return mode === "giftCards" ? "/gift-cards" : "/games-app-top-up"; }
+  function updateCatalogueRoute(mode, brandId, regionId) {
+    try {
+      var url = new URL(window.location.href);
+      url.pathname = catalogueRoutePath(mode);
+      url.search = "";
+      if (brandId) url.searchParams.set("brand", String(brandId));
+      if (regionId) url.searchParams.set("region", String(regionId));
+      window.history.replaceState(Object.assign({}, window.history.state || {}, { sparkleRoute: true }), "",
+        url.pathname + url.search + url.hash);
+    } catch (_) {}
+  }
+  function catalogueShareUrl(mode, brandId, regionId) {
+    var url = new URL(catalogueRoutePath(mode), "https://thesparkle.com.ng");
+    if (brandId) url.searchParams.set("brand", String(brandId));
+    if (regionId) url.searchParams.set("region", String(regionId));
+    return url.href;
+  }
+  function copyCatalogueLinkFallback(link, mode) {
+    try {
+      var field = document.createElement("textarea");
+      field.value = link; field.setAttribute("readonly", "readonly");
+      field.style.position = "fixed"; field.style.opacity = "0";
+      document.body.appendChild(field); field.select();
+      var copied = document.execCommand("copy"); field.remove();
+      if (copied) setStatus(mode, "Share link copied. You can send it to your customer.", "success");
+      return copied;
+    } catch (_) { return false; }
+  }
+  function shareCatalogueLink(mode, brandId, regionId) {
+    var link = catalogueShareUrl(mode, brandId, regionId);
+    var title = mode === "giftCards" ? "TheSparkle Gift Cards" : "TheSparkle Games & App Top Up";
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      navigator.share({ title: title, url: link }).catch(function (error) {
+        if (!error || error.name !== "AbortError") setStatus(mode, "Could not open sharing. Copy this link: " + link, "warning");
+      });
+      return;
+    }
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(link).then(function () {
+          setStatus(mode, "Share link copied. You can send it to your customer.", "success");
+        }).catch(function () {
+          if (!copyCatalogueLinkFallback(link, mode)) window.prompt("Copy this Sparkle link", link);
+        });
+        return;
+      }
+    } catch (_) {}
+    if (!copyCatalogueLinkFallback(link, mode)) window.prompt("Copy this Sparkle link", link);
+  }
+  function catalogueShareButton(mode, brandId, regionId, label) {
+    return '<button type="button" class="sag-share-button" data-sag-share data-sag-share-mode="' + mode +
+      '" data-sag-brand="' + escapeHtml(brandId || "") + '" data-sag-region="' + escapeHtml(regionId || "") +
+      '" aria-label="Share link">↗ ' + escapeHtml(label || "Share link") + '</button>';
+  }
+  async function restoreSharedCatalogueRoute(mode) {
+    var path = String(window.location.pathname || "").replace(/\/+$/, "").toLowerCase() || "/";
+    if (path !== catalogueRoutePath(mode)) return;
+    var params = new URLSearchParams(window.location.search || "");
+    var brandId = String(params.get("brand") || "").trim();
+    var regionId = String(params.get("region") || "").trim();
+    if (!brandId) return;
+    var routeKey = mode + "::" + brandId + "::" + regionId;
+    if (lastRestoredShareRoute === routeKey) return;
+    lastRestoredShareRoute = routeKey;
+    var brand = catalogueCache && catalogueCache.games.find(function (item) { return String(item.gameID) === brandId; });
+    if (!brand) { setStatus(mode, "This shared brand is no longer listed. Refresh the catalogue.", "warning"); return; }
+    await openGameDetails(mode, brandId);
+    if (!regionId) return;
+    var group = resellCategoryIndex[brandId];
+    var region = group && Array.isArray(group.regions) ? group.regions.find(function (item) { return String(item.id) === regionId; }) : null;
+    if (!region) { setStatus(mode, "This region is no longer available for this brand. Choose another region.", "warning"); return; }
+    if (mode === "giftCards") await openGiftRegion(brandId, regionId, null);
+    else await openTopupRegion(brandId, regionId, null);
+  }
+
   function formatNaira(value) {
     var amount = Number(value);
     if (!Number.isFinite(amount) || amount < 0) return "Price unavailable";
@@ -1050,13 +1127,15 @@
 
     var requestKey = String(brandId) + "::" + String(regionId);
     selectedDetails.gamesTopup = requestKey;
+    updateCatalogueRoute("gamesTopup", brandId, regionId);
     var regionLabel = region.code ? region.code + " · " + region.name : region.name;
     var imageUrl = normalizeMedia(brand.image || region.image || (group.source && group.source.image));
     var thumb = imageUrl
       ? '<span class="sag-region-brand-thumb"><img src="' + escapeHtml(imageUrl) + '" alt="" loading="lazy"></span>'
       : '<span class="sag-region-brand-thumb sag-region-brand-thumb-fallback">🎮</span>';
     var detailRefreshMarkup = '<button type="button" class="sag-refresh sag-detail-refresh" data-sag-refresh-catalogue="gamesTopup" aria-label="Refresh game catalogue"><svg class="sag-refresh-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5"/><path d="M19.1 12a7.2 7.2 0 1 1-1.8-5.1L20 9"/></svg></button>';
-    var header = '<div class="sag-denom-backbar"><button type="button" class="sag-denom-back" data-sag-back="gamesTopup"><span class="sag-denom-back-icon" aria-hidden="true">‹</span><span>All regions</span></button>' + detailRefreshMarkup + '</div>' +
+    var header = '<div class="sag-denom-backbar"><button type="button" class="sag-denom-back" data-sag-back="gamesTopup"><span class="sag-denom-back-icon" aria-hidden="true">‹</span><span>All regions</span></button>' + detailRefreshMarkup +
+      catalogueShareButton("gamesTopup", brandId, regionId) + '</div>' +
       '<div class="sag-denom-context">' + thumb + '<div class="sag-denom-context-copy"><h2>' +
       escapeHtml(brand.name) + '</h2><p>' + escapeHtml(regionLabel) + '</p></div></div>';
 
@@ -1276,6 +1355,7 @@
     if (!brand || !group || !region || !parts.details) return;
     var regionRequestKey = String(brandId) + "::" + String(regionId);
     selectedDetails.giftCards = regionRequestKey;
+    updateCatalogueRoute("giftCards", brandId, regionId);
 
     var groupSource = group.source || brand.brandSource || {};
     var brandImage = normalizeMedia(brand.image || groupSource.image || groupSource.logo || region.image);
@@ -1285,7 +1365,8 @@
     var regionCode = /^[A-Z]{2}$/.test(String(region.code || "").trim().toUpperCase())
       ? String(region.code).trim().toUpperCase() : "";
     var regionLabel = regionCode ? regionCode + " · " + region.name : region.name;
-    var header = '<div class="sag-denom-backbar"><button type="button" class="sag-denom-back" data-sag-back="giftCards"><span class="sag-denom-back-icon" aria-hidden="true">‹</span><span>All regions</span></button></div>' +
+    var header = '<div class="sag-denom-backbar"><button type="button" class="sag-denom-back" data-sag-back="giftCards"><span class="sag-denom-back-icon" aria-hidden="true">‹</span><span>All regions</span></button>' +
+      catalogueShareButton("giftCards", brandId, regionId) + '</div>' +
       '<div class="sag-denom-context">' + brandThumb + '<div class="sag-denom-context-copy"><h2>' +
       escapeHtml(brand.name) + '</h2><p>' + escapeHtml(regionLabel) + '</p></div></div>';
     parts.details.innerHTML = header + '<div class="sag-loading"><span class="sag-spinner"></span><span>Loading denominations and checking stock…</span></div>';
@@ -1453,6 +1534,7 @@
     });
     if (!game || !parts.list || !parts.details) return;
     selectedDetails[mode] = String(gameId);
+    updateCatalogueRoute(mode, gameId, null);
     parts.list.hidden = true;
     if (parts.search) parts.search.closest(".sag-search-wrap").hidden = true;
     parts.details.hidden = false;
@@ -1469,7 +1551,8 @@
 
     function header() {
       return '<div class="sag-details-head"><button type="button" class="sag-back-button" data-sag-back="' + mode + '">← Back to catalogue</button><div><span class="sag-kicker">' + (mode === "giftCards" ? 'GIFT CARD BRAND' : 'GAME & APP TOP-UP') + '</span><h2>' + escapeHtml(game.name) + '</h2>' +
-        '<p>' + escapeHtml(game.note || (mode === "giftCards" ? 'Choose a country and denomination.' : 'Choose your region and top-up package.')) + '</p></div></div>';
+        '<p>' + escapeHtml(game.note || (mode === "giftCards" ? 'Choose a country and denomination.' : 'Choose your region and top-up package.')) + '</p></div>' +
+        catalogueShareButton(mode, gameId, null) + '</div>';
     }
 
     var cacheKey = String(gameId);
@@ -1514,7 +1597,8 @@
         return;
       }
       parts.details.innerHTML =
-        '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="' + mode + '"><span class="sag-region-back-icon" aria-hidden="true">‹</span><span>All brands</span></button></div>' +
+        '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="' + mode + '"><span class="sag-region-back-icon" aria-hidden="true">‹</span><span>All brands</span></button>' +
+          catalogueShareButton(mode, cacheKey, null) + '</div>' +
         '<div class="sag-region-context">' + brandThumb +
           '<div class="sag-region-context-copy"><h2>' + escapeHtml(game.name) + '</h2>' +
           '<p>Pick a region · ' + regions.length + (regions.length === 1 ? ' region' : ' regions') + '</p></div></div>' +
@@ -1672,6 +1756,7 @@
     if (parts.list.dataset.loaded === "true" && !force && catalogueCache &&
         Date.now() - catalogueCache.loadedAt < CACHE_TTL_MS) {
       if (mode === "giftCards") preloadGiftCardProducts();
+      await restoreSharedCatalogueRoute(mode);
       return;
     }
     parts.list.dataset.loading = "true";
@@ -1687,6 +1772,7 @@
       // Gift Cards are warmed progressively in the background so the page
       // appears immediately while its complete supplier product lists load.
       if (mode === "giftCards") preloadGiftCardProducts();
+      await restoreSharedCatalogueRoute(mode);
     } catch (error) {
       parts.list.innerHTML = '<div class="sag-empty sag-error">Could not load the ReSellCodes catalogue. Please refresh and try again.</div>';
       setStatus(mode, error && error.message ? error.message : "ReSellCodes catalogue is temporarily unavailable.", "error");
@@ -1769,8 +1855,8 @@
     }
 
     var pagesHtml = [
-      '<section class="page" id="gamesTopupPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="gamesTopup">‹</button><h1>Games &amp; App Top Up</h1></div><div class="sag-toolbar sag-gift-toolbar"><div class="sag-search-wrap sag-gift-search-wrap"><span class="sag-gift-search-icon" aria-hidden="true">⌕</span><input id="sagGamesSearch" class="sag-search" type="search" placeholder="Search a game or app" autocomplete="off" aria-label="Search games and apps"></div><button type="button" class="sag-refresh" id="sagGamesRefresh" aria-label="Refresh catalogue"><svg class="sag-refresh-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5"/><path d="M19.1 12a7.2 7.2 0 1 1-1.8-5.1L20 9"/></svg></button></div><div id="sagGamesStatus" class="sag-status" aria-live="polite"></div><div id="sagGamesList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGamesDetails" hidden></div><div class="sag-catalogue-foot">Catalogue checks are read-only. No wallet money is deducted while browsing.</div></div></section>',
-      '<section class="page" id="giftCardsPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="giftCards">‹</button><h1>Gift cards</h1></div><div class="sag-toolbar sag-gift-toolbar"><div class="sag-search-wrap sag-gift-search-wrap"><span class="sag-gift-search-icon" aria-hidden="true">⌕</span><input id="sagGiftSearch" class="sag-search" type="search" placeholder="Search a brand" autocomplete="off" aria-label="Search a gift card brand"></div></div><div id="sagGiftStatus" class="sag-status" aria-live="polite"></div><div id="sagGiftList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGiftDetails" hidden></div><div class="sag-catalogue-foot">Country and denomination availability is confirmed by the supplier. Browsing does not deduct wallet money.</div></div></section>'
+      '<section class="page" id="gamesTopupPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="gamesTopup">‹</button><h1>Games &amp; App Top Up</h1></div><div class="sag-toolbar sag-gift-toolbar"><div class="sag-search-wrap sag-gift-search-wrap"><span class="sag-gift-search-icon" aria-hidden="true">⌕</span><input id="sagGamesSearch" class="sag-search" type="search" placeholder="Search a game or app" autocomplete="off" aria-label="Search games and apps"></div><button type="button" class="sag-refresh" id="sagGamesRefresh" aria-label="Refresh catalogue"><svg class="sag-refresh-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5"/><path d="M19.1 12a7.2 7.2 0 1 1-1.8-5.1L20 9"/></svg></button>' + catalogueShareButton("gamesTopup", "", "", "Share page") + '</div><div id="sagGamesStatus" class="sag-status" aria-live="polite"></div><div id="sagGamesList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGamesDetails" hidden></div><div class="sag-catalogue-foot">Catalogue checks are read-only. No wallet money is deducted while browsing.</div></div></section>',
+      '<section class="page" id="giftCardsPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="giftCards">‹</button><h1>Gift cards</h1></div><div class="sag-toolbar sag-gift-toolbar"><div class="sag-search-wrap sag-gift-search-wrap"><span class="sag-gift-search-icon" aria-hidden="true">⌕</span><input id="sagGiftSearch" class="sag-search" type="search" placeholder="Search a brand" autocomplete="off" aria-label="Search a gift card brand"></div>' + catalogueShareButton("giftCards", "", "", "Share page") + '</div><div id="sagGiftStatus" class="sag-status" aria-live="polite"></div><div id="sagGiftList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGiftDetails" hidden></div><div class="sag-catalogue-foot">Country and denomination availability is confirmed by the supplier. Browsing does not deduct wallet money.</div></div></section>'
     ];
     pagesHtml.forEach(function (html) {
       var holder = document.createElement("div");
@@ -1796,7 +1882,10 @@
         "#dashboard .sag-toolbar{display:flex;gap:8px;align-items:center;margin:8px 0 4px}",
         "#dashboard .sag-search-wrap{flex:1;min-width:0}",
         "#dashboard .sag-search{width:100%;height:42px;border:1px solid #e1e6ee;border-radius:11px;padding:0 12px;font-size:13px;background:#fff;color:#17233c;box-sizing:border-box}",
-        "#dashboard .sag-refresh,#dashboard .sag-back-button{border:1px solid #e1e6ee;border-radius:10px;background:#fff;color:#1558c8;padding:10px 12px;font-weight:850;font-size:11px;cursor:pointer;white-space:nowrap}",
+        "#dashboard .sag-refresh,#dashboard .sag-back-button,#dashboard .sag-share-button{border:1px solid #e1e6ee;border-radius:10px;background:#fff;color:#1558c8;padding:9px 10px;font-weight:800;font-size:10px;cursor:pointer;white-space:nowrap}",
+        "#dashboard .sag-share-button{flex:0 0 auto;color:#1558c8;background:#f7faff;border-color:#d9e6fb}",
+        "#dashboard .sag-region-backbar,#dashboard .sag-denom-backbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
+        "#dashboard .sag-region-backbar .sag-share-button,#dashboard .sag-denom-backbar .sag-share-button{margin-left:auto}",
         "#dashboard .sag-status{font-size:11px;color:#667085;min-height:18px;margin:6px 0 10px;line-height:1.5}",
         "#dashboard .sag-status.is-success{color:#087443}#dashboard .sag-status.is-error{color:#b42318}#dashboard .sag-status.is-info{color:#536987}",
         "#dashboard .sag-brand-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}",
@@ -2077,6 +2166,7 @@
         "body.dark-mode #dashboard .sag-brand-copy h3,body.dark-mode #dashboard .sag-line-heading h3,body.dark-mode #dashboard .sag-details-head h2,body.dark-mode #dashboard .sag-product-card h4{color:#e5edfc}",
         "body.dark-mode #dashboard .sag-brand-mark,body.dark-mode #dashboard .sag-brand-image,body.dark-mode #dashboard .sag-empty,body.dark-mode #dashboard .sag-loading,body.dark-mode #dashboard .sag-catalogue-foot{background:#0d1c30;color:#a8b7cc;border-color:#273b59}",
         "body.dark-mode #dashboard .sag-search{background:#0f2036;color:#e5edfc;border-color:#30445f}",
+        "body.dark-mode #dashboard .sag-share-button{background:#102744;color:#b8d3ff;border-color:#2a4569}",
         "body.dark-mode #dashboard .sag-product-card.unavailable{background:#142238}body.dark-mode #dashboard .sag-product-card.unknown{background:#2a2618}"
       ].join("\n");
       document.head.appendChild(style);
@@ -2119,6 +2209,15 @@
         openGameDetails(openButton.getAttribute("data-sag-open"), openButton.getAttribute("data-game-id"));
         return;
       }
+      var shareButton = event.target.closest("[data-sag-share]");
+      if (shareButton) {
+        shareCatalogueLink(
+          shareButton.getAttribute("data-sag-share-mode") || "giftCards",
+          shareButton.getAttribute("data-sag-brand") || "",
+          shareButton.getAttribute("data-sag-region") || ""
+        );
+        return;
+      }
       var regionButton = event.target.closest("[data-sag-region]");
       if (regionButton) {
         var regionMode = regionButton.getAttribute("data-sag-region-mode") || "giftCards";
@@ -2143,6 +2242,7 @@
         }
         if (parts.details) parts.details.hidden = true;
         if (parts.list) parts.list.hidden = false;
+        updateCatalogueRoute(mode, null, null);
         if (parts.search) parts.search.closest(".sag-search-wrap").hidden = false;
         if (mode === "gamesTopup") {
           var gamesSearchField = document.getElementById("sagGamesSearch");
