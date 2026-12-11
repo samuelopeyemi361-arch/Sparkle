@@ -427,10 +427,31 @@ Deno.serve(async (req: Request) => {
     p_user_id: user.id, p_action: "reserve", p_reference: requestId, p_amount: quote.amountNgn,
     p_service: service, p_phone: phone, p_metadata: metadata
   });
-  if (reserve.error) return reply({ success: false, status: "not_started", error: "Wallet reservation failed. No supplier order was sent." }, 500);
-  if (!reserve.data?.success) return reply({ success: false, status: "not_started",
-    error: reserve.data?.error || "Wallet reservation failed." }, /insufficient/i.test(str(reserve.data?.error)) ? 402 : 400);
-  if (reserve.data?.duplicate) return reply({ success: false, status: "pending", reference: requestId,
+  let reservation = reserve.data;
+  if (reserve.error || !reservation?.success) {
+    // A response can be lost after Postgres commits. Verify the same reference
+    // before telling the customer no funds were reserved or allowing a retry.
+    const lookup = await admin.from("wallet_transactions")
+      .select("reference,user_id,amount,status,service")
+      .eq("user_id", user.id).eq("reference", requestId).maybeSingle();
+    if (lookup.error) {
+      return reply({ success: false, status: "pending", reference: requestId,
+        error: "Sparkle is checking the wallet reservation. Do not submit this order again yet." }, 202);
+    }
+    const found = lookup.data;
+    if (found && found.service === service && Number(found.amount) === quote.amountNgn &&
+        statusOf(found.status) === "pending") {
+      reservation = { success: true, recovered: true };
+    } else if (!found) {
+      const errorText = str(reservation?.error) || "Wallet reservation failed. No supplier order was sent.";
+      return reply({ success: false, status: "not_started", error: errorText },
+        /insufficient/i.test(errorText) ? 402 : 400);
+    } else {
+      return reply({ success: false, status: "pending", reference: requestId,
+        error: "Sparkle found an existing wallet transaction for this reference. Check its status before retrying." }, 409);
+    }
+  }
+  if (reservation?.duplicate) return reply({ success: false, status: "pending", reference: requestId,
     error: "This request was already reserved. Check its order status before retrying." }, 409);
 
   const endpoint = type === "gift_card" ? "/gift-cards/order" : "/top-ups/order";
