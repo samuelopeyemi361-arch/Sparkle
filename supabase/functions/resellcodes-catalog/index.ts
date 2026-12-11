@@ -59,9 +59,14 @@ async function supplierGet(path: string, cacheKey: string) {
   }
 
   if (!response.ok) {
-    const message = data && typeof data === "object"
-      ? String((data as Record<string, unknown>).message || (data as Record<string, unknown>).error || "")
-      : "";
+    const body = data && typeof data === "object" ? data as Record<string, unknown> : {};
+    const nestedError = body.error && typeof body.error === "object"
+      ? body.error as Record<string, unknown>
+      : {};
+    const message = String(
+      body.message || nestedError.message || nestedError.error ||
+      (typeof body.error === "string" ? body.error : "")
+    );
     const error = new Error(message || `ReSellCodes request failed (${response.status}).`);
     (error as Error & { status?: number }).status = response.status;
     throw error;
