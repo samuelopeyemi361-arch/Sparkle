@@ -29,7 +29,7 @@ async function supplierGet(path: string, cacheKey: string) {
   const apiKey = Deno.env.get("RESELLCODES_API_KEY");
   if (!apiKey) throw new Error("ReSellCodes API key is not configured.");
 
-  const response = await fetch(new URL(path.replace(/^\\/+/, ""), `${API_BASE}/`), {
+  const response = await fetch(new URL(path.startsWith("/") ? path.slice(1) : path, `${API_BASE}/`), {
     method: "GET",
     headers: {
       Authorization: `Bearer ${apiKey}`,
