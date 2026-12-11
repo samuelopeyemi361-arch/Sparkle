@@ -880,8 +880,9 @@
             (region.image || brandImage
               ? '<span class="sag-region-art"><img src="' + escapeHtml(region.image || brandImage) + '" alt="" loading="lazy"></span>'
               : '<span class="sag-region-art sag-region-choice-icon">🎁</span>') +
-            '<span class="sag-region-label">' + (code ? '<strong>' + escapeHtml(code) + '</strong>' : '') +
-            '<span>' + escapeHtml(region.name) + '</span></span></button>';
+            '<span class="sag-region-label"><span class="sag-region-flag" aria-hidden="true">' + escapeHtml(regionFlag(region)) + '</span>' +
+            (code ? '<strong>' + escapeHtml(code) + '</strong>' : '') +
+            '<span class="sag-region-name">' + escapeHtml(region.name) + '</span></span></button>';
         }).join("") + '</div>';
       var regionSearch = document.getElementById("sagRegionSearch");
       if (regionSearch) regionSearch.addEventListener("input", function () {
@@ -1104,7 +1105,10 @@
         "#dashboard #giftCardsPage .sag-region-art img{display:block;width:100%;height:100%;object-fit:contain;background:transparent}",
         "#dashboard #giftCardsPage .sag-region-choice-icon{font-size:34px;color:#9ca3af}",
         "#dashboard #giftCardsPage .sag-region-label{display:flex;align-items:center;gap:7px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#111827;font-size:13px;font-weight:550;line-height:1.35}",
+        "#dashboard #giftCardsPage .sag-region-label{gap:7px}",
+        "#dashboard #giftCardsPage .sag-region-flag{display:inline-grid;place-items:center;flex:0 0 21px;width:21px;height:15px;overflow:hidden;border-radius:3px;font-size:17px;line-height:1}",
         "#dashboard #giftCardsPage .sag-region-label strong{flex:0 0 auto;font-size:13px;font-weight:750;color:#111827}",
+        "#dashboard #giftCardsPage .sag-region-name{min-width:0;overflow:hidden;text-overflow:ellipsis}";
         "#dashboard #giftCardsPage .sag-region-choice[hidden]{display:none}",
         "body.dark-mode #dashboard #giftCardsPage .sag-region-back,body.dark-mode #dashboard #giftCardsPage .sag-region-context-copy h2,body.dark-mode #dashboard #giftCardsPage .sag-region-label,body.dark-mode #dashboard #giftCardsPage .sag-region-label strong{color:#111827}",
         "body.dark-mode #dashboard #giftCardsPage .sag-region-choice{background:#fff;border-color:#e5e7eb}",
