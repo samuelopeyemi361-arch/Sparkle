@@ -59,12 +59,11 @@ async function supplierGet(path: string, apiKey: string) {
   return data;
 }
 
-async function getP2PBuyRate(url: string, anon: string, serviceKey: string) {
+async function getP2PBuyRate(url: string, serviceKey: string) {
   const response = await fetch(url + "/functions/v1/resellcodes-catalog", {
     method: "POST",
     headers: {
-      Authorization: "Bearer " + serviceKey,
-      apikey: anon,
+      apikey: serviceKey,
       "Content-Type": "application/json"
     },
     body: JSON.stringify({ action: "p2p_rate_internal" }),
@@ -82,7 +81,7 @@ async function getLiveQuote(type: string, quantity: number | null, months: numbe
   apiKey: string, url: string, anon: string, serviceKey: string) {
   const [catalogue, rate] = await Promise.all([
     supplierGet(type === "stars" ? "/telegram/stars" : "/telegram/premium", apiKey),
-    getP2PBuyRate(url, anon, serviceKey)
+    getP2PBuyRate(url, serviceKey)
   ]);
   const root = rootObject(catalogue);
   let priceUsd: number | null = null;
