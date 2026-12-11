@@ -734,12 +734,18 @@
     if (game.catalogueType === "gift_group") {
       var grouped = resellCategoryIndex[cacheKey];
       var regions = grouped && Array.isArray(grouped.regions) ? grouped.regions : [];
-      parts.details.innerHTML = header() +
+      var brandImage = /^https:\/\//i.test(String(game.image || grouped.source.image || grouped.source.logo || "")) ?
+        String(game.image || grouped.source.image || grouped.source.logo) : "";
+      var brandImageBlock = brandImage
+        ? '<div class="sag-region-brand-visual"><img src="' + escapeHtml(brandImage) + '" alt="' + escapeHtml(game.name) + ' gift card" loading="lazy"></div>'
+        : '<div class="sag-region-brand-visual sag-region-brand-fallback"><span>🎁</span></div>';
+      parts.details.innerHTML = header() + brandImageBlock +
         '<p class="sag-region-instruction">Select a country or region to see its available denominations, live price and remaining stock.</p>' +
         '<div class="sag-region-grid">' + regions.map(function (region) {
           return '<button type="button" class="sag-region-choice" data-sag-region="' + escapeHtml(region.id) +
-            '" data-sag-brand="' + escapeHtml(cacheKey) + '"><span>' + escapeHtml(region.name) +
-            '</span><small>View prices and stock →</small></button>';
+            '" data-sag-brand="' + escapeHtml(cacheKey) + '">' +
+            (brandImage ? '<img src="' + escapeHtml(brandImage) + '" alt="" loading="lazy">' : '<span class="sag-region-choice-icon">🎁</span>') +
+            '<span>' + escapeHtml(region.name) + '</span><small>View prices and stock →</small></button>';
         }).join("") + '</div>';
       return;
     }
@@ -905,9 +911,14 @@
         "#dashboard .sag-details-head>div{min-width:0}#dashboard .sag-details-head h2{font-size:17px;color:#172b4d;margin:3px 0}#dashboard .sag-details-head p{font-size:11px;color:#6d7b93;margin:0;line-height:1.45}",
         "#dashboard .sag-back-button{align-self:flex-start;padding:9px 10px}",
         "#dashboard .sag-kicker{font-size:9px;font-weight:900;letter-spacing:.1em;color:#2462c2}",
+        "#dashboard .sag-region-brand-visual{display:flex;justify-content:center;align-items:center;margin:0 0 12px;padding:10px;border:1px solid #e5eaf2;border-radius:14px;background:#fff;min-height:112px}",
+        "#dashboard .sag-region-brand-visual img{display:block;max-width:100%;width:100%;height:112px;object-fit:contain;border-radius:9px}",
+        "#dashboard .sag-region-brand-fallback span{font-size:42px}",
         "#dashboard .sag-region-instruction{font-size:11px;color:#667085;line-height:1.5;margin:0 0 10px}",
         "#dashboard .sag-region-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}",
-        "#dashboard .sag-region-choice{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;border:1px solid #dfe7f2;border-radius:12px;background:#fff;padding:12px;color:#19365e;font-size:12px;font-weight:850;cursor:pointer}",
+        "#dashboard .sag-region-choice{display:flex;flex-direction:column;align-items:flex-start;gap:7px;text-align:left;border:1px solid #dfe7f2;border-radius:12px;background:#fff;padding:10px;color:#19365e;font-size:12px;font-weight:850;cursor:pointer;overflow:hidden}",
+        "#dashboard .sag-region-choice img{display:block;width:100%;height:76px;object-fit:contain;border-radius:8px;background:#f7f9fc}",
+        "#dashboard .sag-region-choice-icon{height:76px;width:100%;display:grid;place-items:center;font-size:32px;background:#f7f9fc;border-radius:8px}",
         "#dashboard .sag-region-choice small{font-size:9px;color:#2462c2;font-weight:750}",
         "#dashboard .sag-line-card{border:1px solid #e1e6ee;border-radius:13px;background:#fff;padding:12px;margin:0 0 10px}",
         "#dashboard .sag-line-heading{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:9px}",
