@@ -249,20 +249,25 @@
         return {
           id: id,
           name: String(subcategory.region || subcategory.country || subcategory.name || "Other region"),
+          image: normalizeMedia(subcategory.image || subcategory.icon || subcategory.logo || brandGroup.image || brandGroup.logo),
           source: subcategory
         };
       }).filter(Boolean);
       if (!regions.length) return;
       var groupId = "gift_brand_" + String(brandGroup.brand_id || brandGroup.id || brandName)
         .toLowerCase().replace(/[^a-z0-9]+/g, "_");
-      var source = Object.assign({}, brandGroup, { name: brandName });
+      // Some supplier brands publish artwork on their country entries rather than
+      // the brand record. Reuse the first available country image as the brand artwork.
+      var brandArtwork = normalizeMedia(brandGroup.image || brandGroup.logo ||
+        (regions.find(function (region) { return !!region.image; }) || {}).image);
+      var source = Object.assign({}, brandGroup, { name: brandName, image: brandArtwork });
       resellCategoryIndex[groupId] = {
         id: groupId, type: "gift_group", source: source, name: brandName, regions: regions
       };
       games.push({
         gameID: groupId,
         name: brandName,
-        image: normalizeMedia(brandGroup.image || brandGroup.logo),
+        image: brandArtwork,
         note: "Choose the country or region for this gift card.",
         products: 0,
         lines: [],
@@ -734,8 +739,9 @@
     if (game.catalogueType === "gift_group") {
       var grouped = resellCategoryIndex[cacheKey];
       var regions = grouped && Array.isArray(grouped.regions) ? grouped.regions : [];
-      var brandImage = /^https:\/\//i.test(String(game.image || grouped.source.image || grouped.source.logo || "")) ?
-        String(game.image || grouped.source.image || grouped.source.logo) : "";
+      var firstRegionArtwork = regions.find(function (region) { return !!region.image; });
+      var brandImage = normalizeMedia(game.image || grouped.source.image || grouped.source.logo ||
+        (firstRegionArtwork && firstRegionArtwork.image));
       var brandImageBlock = brandImage
         ? '<div class="sag-region-brand-visual"><img src="' + escapeHtml(brandImage) + '" alt="' + escapeHtml(game.name) + ' gift card" loading="lazy"></div>'
         : '<div class="sag-region-brand-visual sag-region-brand-fallback"><span>🎁</span></div>';
@@ -744,7 +750,9 @@
         '<div class="sag-region-grid">' + regions.map(function (region) {
           return '<button type="button" class="sag-region-choice" data-sag-region="' + escapeHtml(region.id) +
             '" data-sag-brand="' + escapeHtml(cacheKey) + '">' +
-            (brandImage ? '<img src="' + escapeHtml(brandImage) + '" alt="" loading="lazy">' : '<span class="sag-region-choice-icon">🎁</span>') +
+            (region.image || brandImage
+              ? '<img src="' + escapeHtml(region.image || brandImage) + '" alt="" loading="lazy">'
+              : '<span class="sag-region-choice-icon">🎁</span>') +
             '<span>' + escapeHtml(region.name) + '</span><small>View prices and stock →</small></button>';
         }).join("") + '</div>';
       return;
