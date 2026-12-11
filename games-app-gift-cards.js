@@ -12,7 +12,7 @@
   var giftPreloadPromise = null;
   var cataloguePageOrigin = { gamesTopup: "home", giftCards: "home" };
 
-  var STORAGE_PREFIX = "thesparkle:resellcodes-catalog:v4:";
+  var STORAGE_PREFIX = "thesparkle:resellcodes-catalog:v5:";
 
   function readPersistentCache(key) {
     try {
@@ -159,23 +159,61 @@
 
   function isInstantUseCategory() {
     var sources = Array.prototype.slice.call(arguments);
-    var flagKeys = ["instant_use", "instantUse", "is_instant_use", "isInstantUse", "instant", "is_instant"];
-    for (var i = 0; i < sources.length; i++) {
-      var item = sources[i] && typeof sources[i] === "object" ? sources[i] : {};
-      for (var j = 0; j < flagKeys.length; j++) {
-        var flag = item[flagKeys[j]];
-        if (flag === true || flag === 1 || /^(true|yes|1)$/i.test(String(flag || "").trim())) return true;
+    var visited = [];
+    function scan(value, depth, keyName) {
+      if (value == null || depth > 7) return false;
+      if (typeof value === "string") {
+        if (/instant[\s_-]*use/i.test(value)) return true;
+        if (/instant/i.test(String(keyName || "")) && /^(true|yes|1)$/i.test(value.trim())) return true;
+        return false;
       }
-      var descriptiveValues = [
-        item.name, item.title, item.label, item.display_name, item.slug,
-        item.category_id, item.variant, item.note, item.description,
-        item.redemption_type, item.delivery_type
-      ];
-      if (descriptiveValues.some(function (value) {
-        return /instant[\s_-]*use/i.test(String(value || ""));
-      })) return true;
+      if (typeof value === "boolean" || typeof value === "number") {
+        return /instant/i.test(String(keyName || "")) && (value === true || value === 1);
+      }
+      if (typeof value !== "object" || visited.indexOf(value) !== -1) return false;
+      visited.push(value);
+      if (Array.isArray(value)) {
+        return value.some(function (entry) { return scan(entry, depth + 1, keyName); });
+      }
+      return Object.keys(value).some(function (key) {
+        var child = value[key];
+        if (/instant[_\s-]*use|is[_\s-]*instant/i.test(key) &&
+            (child === true || child === 1 || /^(true|yes|1)$/i.test(String(child || "").trim()))) {
+          return true;
+        }
+        return scan(child, depth + 1, key);
+      });
     }
-    return false;
+    return sources.some(function (source) { return scan(source, 0, ""); });
+  }
+
+  function normalizedBrandKey(value) {
+    return String(value || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
+  }
+
+  function parseInstantGiftCategory(category) {
+    var name = String(category && (category.name || category.title || category.display_name || category.label) || "").trim();
+    var id = String(category && (category.category_id || category.id || category.slug) || "").trim();
+    var isInstant = isInstantUseCategory(category) || /instant[_-]*use$/i.test(id);
+    if (!isInstant) return null;
+
+    var cleanName = name.replace(/\s*[·•]\s*instant[\s_-]*use\s*$/i, "").trim();
+    var regionMatch = cleanName.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+    var brandName = regionMatch ? regionMatch[1].trim() : cleanName;
+    var rawRegion = regionMatch ? regionMatch[2].trim() : "Global";
+    if (!brandName || !id) return null;
+
+    var identity = getRegionIdentity({ region: rawRegion });
+    return {
+      id: id,
+      brandName: brandName,
+      regionName: identity.name,
+      code: identity.code,
+      flag: String(category.flag_emoji || category.flag || ""),
+      image: normalizeMedia(category.image || category.icon || category.logo),
+      instantUse: true,
+      source: category
+    };
   }
 
   function getRegionIdentity(subcategory) {
@@ -393,6 +431,68 @@
         brandSource: source
       });
     });
+    var flatGiftCategories = unwrapList(results[5]);
+    flatGiftCategories.forEach(function (category) {
+      var instantRegion = parseInstantGiftCategory(category);
+      if (!instantRegion) return;
+
+      var targetKey = normalizedBrandKey(instantRegion.brandName);
+      var brandGame = games.find(function (game) {
+        return normalizedBrandKey(game.name) === targetKey;
+      });
+      if (!brandGame) {
+        var groupId = "gift_brand_" + instantRegion.brandName.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+        brandGame = {
+          gameID: groupId,
+          name: instantRegion.brandName,
+          image: instantRegion.image,
+          note: "Choose the country or region for this gift card.",
+          products: 0,
+          lines: [],
+          catalogueLoaded: false,
+          catalogueType: "gift_group",
+          regionCount: 0,
+          instantUse: true,
+          instantUseRegionCount: 0,
+          regions: [],
+          brandSource: { name: instantRegion.brandName, image: instantRegion.image }
+        };
+        games.push(brandGame);
+      }
+
+      if (!Array.isArray(brandGame.regions)) brandGame.regions = [];
+      var alreadyListed = brandGame.regions.some(function (region) {
+        return String(region.id) === instantRegion.id;
+      });
+      if (!alreadyListed) brandGame.regions.push(instantRegion);
+
+      brandGame.regionCount = brandGame.regions.length;
+      brandGame.instantUseRegionCount = brandGame.regions.filter(function (region) {
+        return region.instantUse === true;
+      }).length;
+      brandGame.instantUse = brandGame.instantUseRegionCount > 0;
+      if (!brandGame.image && instantRegion.image) brandGame.image = instantRegion.image;
+
+      var indexedGroup = resellCategoryIndex[String(brandGame.gameID)];
+      if (!indexedGroup) {
+        indexedGroup = {
+          id: String(brandGame.gameID),
+          type: "gift_group",
+          source: brandGame.brandSource || { name: brandGame.name, image: brandGame.image },
+          name: brandGame.name,
+          regions: brandGame.regions
+        };
+        resellCategoryIndex[String(brandGame.gameID)] = indexedGroup;
+      } else {
+        indexedGroup.regions = brandGame.regions;
+        indexedGroup.name = brandGame.name;
+      }
+      if (indexedGroup.source && typeof indexedGroup.source === "object") {
+        indexedGroup.source.instantUseRegionCount = brandGame.instantUseRegionCount;
+      }
+      brandGame.brandSource = indexedGroup.source || brandGame.brandSource;
+    });
+
     var topupBrandGroups = unwrapList(results[1]);
     topupBrandGroups.forEach(function (brandGroup) {
       var subcategories = Array.isArray(brandGroup.subcategories) ? brandGroup.subcategories : [];
