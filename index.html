@@ -7914,7 +7914,6 @@ function sparkleDetectNgNetwork(value){
   const match=prefixes.find(item=>digits.startsWith(item.prefix));
   return match ? {network:match.network,prefix:match.prefix} : {network:"",prefix:""};
 }
-function renderNetworkPicker(service,network){
 function sparkleNetworkLogoMarkup(network,extraClass=""){
   const key=String(network||"").toLowerCase();
   const map={mtn:["mtn","MTN"],airtel:["airtel","Airtel"],glo:["glo","Glo"],"9mobile":["9mobile","9mobile"],etisalat:["9mobile","9mobile"]};
@@ -7953,6 +7952,7 @@ function selectRechargePinNetwork(network){
   select.value=network;renderRechargePinNetworkPicker();sparkleClearRequiredHint("rechargePinNetwork");updateRechargePinTotal();
 }
 
+function renderNetworkPicker(service,network){
   const picker=document.getElementById(service+"NetworkPicker");
   if(!picker)return;
   picker.querySelectorAll(".network-card").forEach(card=>{
