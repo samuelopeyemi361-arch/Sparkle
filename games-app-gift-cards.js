@@ -12,7 +12,7 @@
   var giftPreloadPromise = null;
   var cataloguePageOrigin = { gamesTopup: "home", giftCards: "home" };
 
-  var STORAGE_PREFIX = "thesparkle:resellcodes-catalog:v1:";
+  var STORAGE_PREFIX = "thesparkle:resellcodes-catalog:v2:";
 
   function readPersistentCache(key) {
     try {
@@ -275,7 +275,9 @@
         lines: [],
         catalogueLoaded: false,
         catalogueType: "gift_group",
-        regionCount: regions.length
+        regionCount: regions.length,
+        regions: regions,
+        brandSource: source
       });
     });
     unwrapList(results[1]).forEach(function (item) {
@@ -364,6 +366,13 @@
           games: savedCatalogue.games
         };
         catalogueCache.games.forEach(function (game) {
+          if (game && game.catalogueType === "gift_group" && Array.isArray(game.regions)) {
+            resellCategoryIndex[String(game.gameID)] = {
+              id: String(game.gameID), type: "gift_group",
+              source: game.brandSource || { name: game.name, image: game.image },
+              name: String(game.name || ""), regions: game.regions
+            };
+          }
           if (game && game.catalogueLoaded === true && Array.isArray(game.lines)) {
             productDetailsCache[String(game.gameID)] = game;
           }
@@ -842,10 +851,14 @@
 
     var cacheKey = String(gameId);
     if (game.catalogueType === "gift_group") {
-      var grouped = resellCategoryIndex[cacheKey];
-      var regions = grouped && Array.isArray(grouped.regions) ? grouped.regions : [];
+      var grouped = resellCategoryIndex[cacheKey] || {
+        source: game.brandSource || { name: game.name, image: game.image },
+        regions: Array.isArray(game.regions) ? game.regions : []
+      };
+      var regions = Array.isArray(grouped.regions) ? grouped.regions : [];
       var firstRegionArtwork = regions.find(function (region) { return !!region.image; });
-      var brandImage = normalizeMedia(game.image || grouped.source.image || grouped.source.logo ||
+      var brandSource = grouped.source || game.brandSource || {};
+      var brandImage = normalizeMedia(game.image || brandSource.image || brandSource.logo ||
         (firstRegionArtwork && firstRegionArtwork.image));
       var brandImageBlock = brandImage
         ? '<div class="sag-region-brand-visual"><img src="' + escapeHtml(brandImage) + '" alt="' + escapeHtml(game.name) + ' gift card" loading="lazy"></div>'
