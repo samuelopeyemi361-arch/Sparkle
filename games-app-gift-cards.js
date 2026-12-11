@@ -16,7 +16,7 @@
   var giftPreloadPromise = null;
   var cataloguePageOrigin = { gamesTopup: "home", giftCards: "home" };
 
-  var STORAGE_PREFIX = "thesparkle:resellcodes-catalog:v6:";
+  var STORAGE_PREFIX = "thesparkle:resellcodes-catalog:v7:";
 
   function readPersistentCache(key) {
     try {
@@ -1105,7 +1105,9 @@
             id: String(product.productID || product.id || product.name || products.length),
             name: String(product.name || product.productID || "Top-up package"),
             price: sparklePrice(product.price),
-            inStock: product.inStock,
+            // A supplier-listed top-up offer is available unless explicitly marked out of stock.
+            // Keep stockCount null when ReSellCodes does not publish an inventory quantity.
+            inStock: product.inStock === false ? false : true,
             stockCount: Number.isFinite(stockCount) ? stockCount : null,
             minQuantity: Math.min(100, Math.floor(minQuantity)),
             maxQuantity: Math.min(100, Math.floor(maxQuantity))
