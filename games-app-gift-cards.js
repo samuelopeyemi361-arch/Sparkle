@@ -196,8 +196,12 @@
         var naira = Number.isFinite(usd) && usd > 0 && rate && Number(rate.rate_ngn) > 0
           ? Math.ceil(usd * Number(rate.rate_ngn))
           : null;
-        var stockValue = offer.stock;
-        var inStock = stockValue == null ? true : Number(stockValue) > 0;
+        var stockValue = offer.stock_remaining != null ? offer.stock_remaining :
+          (offer.available_quantity != null ? offer.available_quantity :
+          (offer.quantity_available != null ? offer.quantity_available :
+          (offer.stock != null ? offer.stock : offer.quantity)));
+        var stockCount = stockValue == null || stockValue === "" ? null : Number(stockValue);
+        var inStock = stockCount == null ? (offer.in_stock === false || offer.available === false ? false : null) : stockCount > 0;
         var offerName = offer.name || offer.title || offer.label || offer.card_id || offer.offer_id ||
           (offer.months ? offer.months + " Months Telegram Premium" : "Digital product");
         return {
@@ -205,6 +209,7 @@
           name: String(offerName),
           price: naira,
           inStock: inStock,
+          stockCount: Number.isFinite(stockCount) ? stockCount : null,
           kind: category.type === "topup" ? "amount" : "pack",
           image: normalizeMedia(offer.image || offer.icon)
         };
@@ -237,16 +242,33 @@
     var games = [];
     unwrapList(results[0]).forEach(function (brandGroup) {
       var subcategories = Array.isArray(brandGroup.subcategories) ? brandGroup.subcategories : [];
-      subcategories.forEach(function (subcategory) {
-        var displayName = String(brandGroup.brand || brandGroup.name || "Gift Card") +
-          (subcategory.region || subcategory.country || subcategory.name
-            ? " · " + String(subcategory.region || subcategory.country || subcategory.name)
-            : "");
-        var normalized = normalizeResellCategory(Object.assign({}, subcategory, {
-          name: displayName,
-          image: subcategory.image || brandGroup.image || brandGroup.logo
-        }), "gift");
-        if (normalized) games.push(normalized);
+      var brandName = String(brandGroup.brand || brandGroup.name || "Gift Card");
+      var regions = subcategories.map(function (subcategory) {
+        var id = String(subcategory.category_id || subcategory.id || subcategory.slug || "");
+        if (!id) return null;
+        return {
+          id: id,
+          name: String(subcategory.region || subcategory.country || subcategory.name || "Other region"),
+          source: subcategory
+        };
+      }).filter(Boolean);
+      if (!regions.length) return;
+      var groupId = "gift_brand_" + String(brandGroup.brand_id || brandGroup.id || brandName)
+        .toLowerCase().replace(/[^a-z0-9]+/g, "_");
+      var source = Object.assign({}, brandGroup, { name: brandName });
+      resellCategoryIndex[groupId] = {
+        id: groupId, type: "gift_group", source: source, name: brandName, regions: regions
+      };
+      games.push({
+        gameID: groupId,
+        name: brandName,
+        image: normalizeMedia(brandGroup.image || brandGroup.logo),
+        note: "Choose the country or region for this gift card.",
+        products: 0,
+        lines: [],
+        catalogueLoaded: false,
+        catalogueType: "gift_group",
+        regionCount: regions.length
       });
     });
     unwrapList(results[1]).forEach(function (item) {
@@ -540,7 +562,7 @@
       var lines = loaded ? categoryLines(game, mode) : [];
       var name = String(game && game.name || "");
       var type = String(game && game.catalogueType || "");
-      var likelyGiftBrand = type === "gift" || type === "telegram_stars" || type === "telegram_premium";
+      var likelyGiftBrand = type === "gift_group" || type === "gift" || type === "telegram_stars" || type === "telegram_premium";
       var candidate = loaded ? lines.length > 0 :
         (mode === "giftCards" ? likelyGiftBrand : type === "topup");
       return { game: game, lines: lines, loaded: loaded, candidate: candidate };
@@ -582,10 +604,12 @@
         });
       });
       var image = /^https:\/\//i.test(String(game.image || "")) ? game.image : "";
-      var summary = item.loaded
-        ? regions.length + (regions.length === 1 ? ' region' : ' regions') + ' · ' +
-          lines.reduce(function (n, line) { return n + (Array.isArray(line.products) ? line.products.length : 0); }, 0) + ' options'
-        : (Number(game.lines) || 0) + ' product lines · ' + (Number(game.products) || 0) + ' listed products';
+      var summary = game.catalogueType === "gift_group"
+        ? Number(game.regionCount || 0) + (Number(game.regionCount || 0) === 1 ? " region" : " regions")
+        : item.loaded
+          ? regions.length + (regions.length === 1 ? ' region' : ' regions') + ' · ' +
+            lines.reduce(function (n, line) { return n + (Array.isArray(line.products) ? line.products.length : 0); }, 0) + ' options'
+          : (Number(game.lines) || 0) + ' product lines · ' + (Number(game.products) || 0) + ' listed products';
       var priceText = item.loaded
         ? (lowest != null ? 'From ' + formatNaira(lowest) : (hasAvailableOffer ? 'Price temporarily unavailable' : 'No confirmed stock'))
         : (game.catalogueError ? 'Tap to retry prices' : 'Open for live prices');
@@ -634,11 +658,61 @@
           '<div class="sag-product-top"><span class="sag-stock ' + stock.css + '">' + stock.label + '</span><span class="sag-product-kind">' + kindLabel + '</span></div>' +
           '<h4>' + escapeHtml(product.name || product.productID || "Product") + '</h4>' +
           '<div class="sag-product-price">' + (sell == null ? 'Price unavailable' : formatNaira(sell)) + '</div>' +
-          '<div class="sag-product-meta">P2P-converted price</div>' +
+          '<div class="sag-product-meta">' + (product.stockCount == null ? 'Remaining stock not supplied' : escapeHtml(String(product.stockCount)) + ' remaining') + '</div>' +
           '<button type="button" class="sag-disabled-buy" disabled>' + (product.inStock === true ? 'Checkout coming soon' : stock.label) + '</button>' +
           '</article>';
       }).join("") + '</div></section>';
   }
+  async function openGiftRegion(brandId, regionId) {
+    var parts = getPageParts("giftCards");
+    var brand = catalogueCache && catalogueCache.games.find(function (item) {
+      return String(item.gameID) === String(brandId);
+    });
+    var group = resellCategoryIndex[String(brandId)];
+    var region = group && Array.isArray(group.regions) ? group.regions.find(function (item) {
+      return String(item.id) === String(regionId);
+    }) : null;
+    if (!brand || !region || !parts.details) return;
+    var header = '<div class="sag-details-head"><button type="button" class="sag-back-button" data-sag-back="giftCards">← Back to regions</button><div><span class="sag-kicker">GIFT CARD REGION</span><h2>' +
+      escapeHtml(brand.name) + ' · ' + escapeHtml(region.name) + '</h2><p>Supplier-confirmed denominations, selling prices and remaining stock.</p></div></div>';
+    parts.details.innerHTML = header + '<div class="sag-loading"><span class="sag-spinner"></span><span>Checking current prices and stock…</span></div>';
+    try {
+      var response = await resellCall("gift_card_offers", { category_id: region.id });
+      var offers = unwrapList(response && (response.offers || response));
+      var rate = resellP2PRate;
+      if (!rate || !(Number(rate.rate_ngn) > 0)) {
+        try { rate = await resellCall("p2p_rate"); resellP2PRate = rate; } catch (_) { rate = null; }
+      }
+      var products = offers.map(function (offer) {
+        var usd = Number(offer.price_usd || offer.price || offer.amount_usd);
+        var naira = Number.isFinite(usd) && usd > 0 && rate && Number(rate.rate_ngn) > 0
+          ? Math.ceil(usd * Number(rate.rate_ngn)) : null;
+        var rawStock = offer.stock_remaining != null ? offer.stock_remaining :
+          (offer.available_quantity != null ? offer.available_quantity :
+          (offer.quantity_available != null ? offer.quantity_available :
+          (offer.stock != null ? offer.stock : offer.quantity)));
+        var stockCount = rawStock == null || rawStock === "" ? null : Number(rawStock);
+        var inStock = stockCount == null ? (offer.in_stock === false || offer.available === false ? false : null) : stockCount > 0;
+        return {
+          productID: String(offer.card_id || offer.offer_id || offer.id || offer.sku || offer.name || offer.title || "gift-card"),
+          name: String(offer.name || offer.title || offer.label || offer.denomination || offer.card_value || "Gift card"),
+          price: naira,
+          inStock: inStock,
+          stockCount: Number.isFinite(stockCount) ? stockCount : null,
+          kind: "pack",
+          image: normalizeMedia(offer.image || offer.icon)
+        };
+      });
+      var line = { name: region.name, region: region.name, requirements: [], products: products };
+      parts.details.innerHTML = header + (products.length
+        ? renderProductLine("giftCards", { name: brand.name, image: brand.image }, line)
+        : '<div class="sag-empty">No denominations are currently listed for this region.</div>');
+    } catch (error) {
+      parts.details.innerHTML = header + '<div class="sag-empty sag-error">Could not check this region right now. Please try again.</div>';
+      setStatus("giftCards", error && error.message ? error.message : "Supplier stock is temporarily unavailable.", "error");
+    }
+  }
+
   async function openGameDetails(mode, gameId) {
     var parts = getPageParts(mode);
     var game = catalogueCache && catalogueCache.games.find(function (item) {
@@ -656,6 +730,18 @@
     }
 
     var cacheKey = String(gameId);
+    if (game.catalogueType === "gift_group") {
+      var grouped = resellCategoryIndex[cacheKey];
+      var regions = grouped && Array.isArray(grouped.regions) ? grouped.regions : [];
+      parts.details.innerHTML = header() +
+        '<p class="sag-region-instruction">Select a country or region to see its available denominations, live price and remaining stock.</p>' +
+        '<div class="sag-region-grid">' + regions.map(function (region) {
+          return '<button type="button" class="sag-region-choice" data-sag-region="' + escapeHtml(region.id) +
+            '" data-sag-brand="' + escapeHtml(cacheKey) + '"><span>' + escapeHtml(region.name) +
+            '</span><small>View prices and stock →</small></button>';
+        }).join("") + '</div>';
+      return;
+    }
     var detail = productDetailsCache[cacheKey] || readPersistentCache("products:" + cacheKey);
     if (detail && !productDetailsCache[cacheKey]) productDetailsCache[cacheKey] = detail;
     if (!detail) {
@@ -818,6 +904,10 @@
         "#dashboard .sag-details-head>div{min-width:0}#dashboard .sag-details-head h2{font-size:17px;color:#172b4d;margin:3px 0}#dashboard .sag-details-head p{font-size:11px;color:#6d7b93;margin:0;line-height:1.45}",
         "#dashboard .sag-back-button{align-self:flex-start;padding:9px 10px}",
         "#dashboard .sag-kicker{font-size:9px;font-weight:900;letter-spacing:.1em;color:#2462c2}",
+        "#dashboard .sag-region-instruction{font-size:11px;color:#667085;line-height:1.5;margin:0 0 10px}",
+        "#dashboard .sag-region-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}",
+        "#dashboard .sag-region-choice{display:flex;flex-direction:column;align-items:flex-start;gap:5px;text-align:left;border:1px solid #dfe7f2;border-radius:12px;background:#fff;padding:12px;color:#19365e;font-size:12px;font-weight:850;cursor:pointer}",
+        "#dashboard .sag-region-choice small{font-size:9px;color:#2462c2;font-weight:750}",
         "#dashboard .sag-line-card{border:1px solid #e1e6ee;border-radius:13px;background:#fff;padding:12px;margin:0 0 10px}",
         "#dashboard .sag-line-heading{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:9px}",
         "#dashboard .sag-line-heading h3{font-size:13px;color:#172b4d;margin:3px 0}",
@@ -876,10 +966,23 @@
         openGameDetails(openButton.getAttribute("data-sag-open"), openButton.getAttribute("data-game-id"));
         return;
       }
+      var regionButton = event.target.closest("[data-sag-region]");
+      if (regionButton) {
+        openGiftRegion(regionButton.getAttribute("data-sag-brand"), regionButton.getAttribute("data-sag-region"));
+        return;
+      }
       var backButton = event.target.closest("[data-sag-back]");
       if (backButton) {
         var mode = backButton.getAttribute("data-sag-back");
         var parts = getPageParts(mode);
+        if (mode === "giftCards" && selectedDetails[mode] && String(selectedDetails[mode]).indexOf("::") !== -1) {
+          selectedDetails[mode] = selectedDetails[mode].split("::")[0];
+          var selectedBrand = catalogueCache && catalogueCache.games.find(function (item) {
+            return String(item.gameID) === selectedDetails[mode];
+          });
+          if (selectedBrand) openGameDetails("giftCards", selectedBrand.gameID);
+          return;
+        }
         if (parts.details) parts.details.hidden = true;
         if (parts.list) parts.list.hidden = false;
         if (parts.search) parts.search.closest(".sag-search-wrap").hidden = false;
