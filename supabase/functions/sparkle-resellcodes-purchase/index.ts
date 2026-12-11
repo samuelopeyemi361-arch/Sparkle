@@ -131,7 +131,7 @@ async function getCurrentQuote(type: "gift_card" | "topup", categoryId: string, 
     amountNgn,
     unitAmountNgn,
     productName: str(product.name || product.title || product.label || product.card_id || product.offer_id),
-    fields: Array.isArray(root.fields) ? root.fields : []
+    fields: Array.isArray(root.fields) ? root.fields : (Array.isArray(catalogueResult.data?.fields) ? catalogueResult.data.fields : [])
   };
 }
 function validateTopupFields(definitions: any[], supplied: unknown) {
@@ -335,9 +335,7 @@ Deno.serve(async (req: Request) => {
   let phone = "";
   if (type === "topup") {
     try {
-      const catalogue = await supplierRequest("/top-ups/categories/" + encodeURIComponent(categoryId) + "/offers", apiKey);
-      if (!catalogue.response.ok) throw new Error("The game account requirements could not be refreshed.");
-      fields = validateTopupFields(Array.isArray(rootObject(catalogue.data).fields) ? rootObject(catalogue.data).fields : [], body.fields);
+      fields = validateTopupFields(quote.fields, body.fields);
       phone = Object.values(fields)[0] || "";
     } catch (error) {
       return reply({ success: false, status: "not_started", error: error instanceof Error ? error.message : "Check the required game account details." }, 400);
