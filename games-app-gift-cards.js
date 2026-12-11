@@ -338,12 +338,22 @@
         var inStock = stockCount == null ? (offer.in_stock === false || offer.available === false ? false : null) : stockCount > 0;
         var offerName = offer.name || offer.title || offer.label || offer.card_id || offer.offer_id ||
           (offer.months ? offer.months + " Months Telegram Premium" : "Digital product");
+        var minQuantity = Number(offer.min_quantity || offer.minimum_quantity);
+        if (!Number.isFinite(minQuantity) || minQuantity < 1) minQuantity = 1;
+        minQuantity = Math.min(100, Math.floor(minQuantity));
+        var maxQuantity = Number(offer.max_quantity || offer.maximum_quantity);
+        if (!Number.isFinite(maxQuantity) || maxQuantity < 1) maxQuantity = 100;
+        maxQuantity = Math.min(100, Math.floor(maxQuantity));
+        if (Number.isFinite(stockCount)) maxQuantity = Math.min(maxQuantity, Math.max(0, Math.floor(stockCount)));
+        if (inStock === false) maxQuantity = 0;
         return {
           productID: String(offer.card_id || offer.offer_id || offer.id || offer.sku || offer.months || offerName),
           name: String(offerName),
           price: naira,
           inStock: inStock,
           stockCount: Number.isFinite(stockCount) ? stockCount : null,
+          minQuantity: minQuantity,
+          maxQuantity: maxQuantity,
           kind: category.type === "topup" ? "amount" : "pack",
           image: normalizeMedia(offer.image || offer.icon)
         };
@@ -959,6 +969,7 @@
     }) : null;
     var category = resellCategoryIndex[String(regionId)];
     if (!brand || !region || !category || !parts.details) return;
+
     var requestKey = String(brandId) + "::" + String(regionId);
     selectedDetails.gamesTopup = requestKey;
     var regionLabel = region.code ? region.code + " · " + region.name : region.name;
@@ -969,27 +980,184 @@
     var header = '<div class="sag-denom-backbar"><button type="button" class="sag-denom-back" data-sag-back="gamesTopup">‹ All regions</button></div>' +
       '<div class="sag-denom-context">' + thumb + '<div class="sag-denom-context-copy"><h2>' +
       escapeHtml(brand.name) + '</h2><p>' + escapeHtml(regionLabel) + '</p></div></div>';
+
     parts.list.hidden = true;
-    if (parts.search) parts.search.closest(".sag-search-wrap").hidden = true;
+    if (parts.search) {
+      var topupSearchWrap = parts.search.closest(".sag-search-wrap");
+      if (topupSearchWrap) topupSearchWrap.hidden = true;
+    }
     parts.details.hidden = false;
-    parts.details.innerHTML = header + '<div class="sag-loading"><span class="sag-spinner"></span><span>Loading top-up packages and account requirements…</span></div>';
+    parts.details.innerHTML = header + '<div class="sag-loading"><span class="sag-spinner"></span><span>Loading packages and account requirements…</span></div>';
+
     try {
       var synthetic = {
-        gameID: String(regionId), name: String(category.name || region.name),
+        gameID: String(regionId),
+        name: String(category.name || region.name),
         image: normalizeMedia(category.source && (category.source.image || category.source.icon) || region.image || brand.image),
         note: String(category.note || region.note || ""),
-        products: 0, lines: [], catalogueLoaded: false, catalogueType: "topup"
+        products: 0,
+        lines: [],
+        catalogueLoaded: false,
+        catalogueType: "topup"
       };
       var detail = await ensureGameDetails(synthetic, regionId);
       if (selectedDetails.gamesTopup !== requestKey) return;
+
       var lines = categoryLines(detail, "gamesTopup");
-      if (!lines.length) {
+      var products = [];
+      var requirements = [];
+      var requirementKeys = Object.create(null);
+      lines.forEach(function (line) {
+        (Array.isArray(line.requirements) ? line.requirements : []).forEach(function (requirement) {
+          var field = String(requirement.field || requirement.key || requirement.name || "").trim();
+          var label = String(requirement.label || field || "Account detail").trim();
+          var key = (field || label).toLowerCase();
+          if (!key || requirementKeys[key]) return;
+          requirementKeys[key] = true;
+          requirements.push({ field: field || label, label: label });
+        });
+        (Array.isArray(line.products) ? line.products : []).forEach(function (product) {
+          var stockCount = product.stockCount == null ? null : Number(product.stockCount);
+          var minQuantity = Number(product.minQuantity);
+          if (!Number.isFinite(minQuantity) || minQuantity < 1) minQuantity = 1;
+          var maxQuantity = Number(product.maxQuantity);
+          if (!Number.isFinite(maxQuantity) || maxQuantity < 0) maxQuantity = 100;
+          products.push({
+            id: String(product.productID || product.id || product.name || products.length),
+            name: String(product.name || product.productID || "Top-up package"),
+            price: sparklePrice(product.price),
+            inStock: product.inStock,
+            stockCount: Number.isFinite(stockCount) ? stockCount : null,
+            minQuantity: Math.min(100, Math.floor(minQuantity)),
+            maxQuantity: Math.min(100, Math.floor(maxQuantity))
+          });
+        });
+      });
+
+      if (!products.length) {
         parts.details.innerHTML = header + '<div class="sag-empty">No top-up packages are currently listed for this region.</div>';
         return;
       }
-      parts.details.innerHTML = header + lines.map(function (line) {
-        return renderProductLine("gamesTopup", detail, line);
-      }).join("");
+
+      var firstAvailable = products.findIndex(function (product) { return product.inStock === true; });
+      var initialIndex = firstAvailable >= 0 ? firstAvailable : 0;
+      var initialProduct = products[initialIndex];
+      var initialQuantity = initialProduct && initialProduct.maxQuantity >= initialProduct.minQuantity
+        ? initialProduct.minQuantity : 1;
+      var state = { selected: initialIndex, quantity: initialQuantity, fieldValues: Object.create(null) };
+      var notice = "Enter the required player or account details for " + String(brand.name) +
+        " in " + String(region.name) + ". Check the recipient details and selected package carefully before continuing.";
+
+      function walletBalance() {
+        var node = document.getElementById("walletBalance");
+        var raw = node ? String(node.textContent || "").replace(/[^\d.,]/g, "").replace(/,/g, "") : "";
+        var value = Number(raw);
+        return Number.isFinite(value) ? value : null;
+      }
+
+      function renderTopupOrderScreen() {
+        var selected = products[state.selected] || products[0];
+        var total = selected && selected.price != null ? selected.price * state.quantity : null;
+        var stockLabel = selected.stockCount != null
+          ? selected.stockCount.toLocaleString("en-NG")
+          : (selected.inStock === true ? "Available" : (selected.inStock === false ? "0" : "Not supplied"));
+        var balance = walletBalance();
+        var rows = products.map(function (product, index) {
+          var priceText = product.price == null ? "—" : formatNaira(product.price);
+          return '<button type="button" class="sag-denom-row' + (index === state.selected ? ' is-selected' : '') +
+            '" data-sag-topup-denom-index="' + index + '" aria-pressed="' + (index === state.selected ? 'true' : 'false') + '">' +
+            '<span class="sag-denom-name">' + escapeHtml(product.name) + '</span>' +
+            '<span class="sag-denom-price">' + escapeHtml(priceText) + '</span></button>';
+        }).join("");
+
+        var requirementMarkup = requirements.length
+          ? '<div class="sag-topup-requirements"><div class="sag-denom-section-label">ACCOUNT DETAILS</div>' +
+            requirements.map(function (requirement, index) {
+              var key = requirement.field || requirement.label;
+              var value = state.fieldValues[key] || "";
+              var inputId = "sagTopupField" + index;
+              return '<label class="sag-topup-field" for="' + escapeHtml(inputId) + '">' +
+                '<span>' + escapeHtml(requirement.label) + '</span>' +
+                '<input id="' + escapeHtml(inputId) + '" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" ' +
+                'data-sag-topup-field="' + escapeHtml(key) + '" value="' + escapeHtml(value) + '" placeholder="Enter ' +
+                escapeHtml(requirement.label.toLowerCase()) + '">' +
+                '</label>';
+            }).join("") + '</div>'
+          : "";
+
+        parts.details.innerHTML = header +
+          '<section class="sag-denom-card"><div class="sag-denom-card-head"><span>TOP-UP PACKAGES</span><span>PRICE</span></div>' +
+          '<label class="sag-denom-search-wrap"><span aria-hidden="true">⌕</span><input id="sagTopupDenomSearch" type="search" placeholder="Search packages" autocomplete="off" aria-label="Search top-up packages"></label>' +
+          '<div class="sag-denom-list" id="sagTopupDenomList">' + rows + '</div>' +
+          '<div class="sag-denom-no-results" id="sagTopupDenomNoResults" hidden>No matching packages.</div></section>' +
+          '<section class="sag-order-card"><div class="sag-denom-section-label">YOUR ORDER</div>' +
+          '<div class="sag-order-notice">' + escapeHtml(notice) + '</div>' +
+          requirementMarkup +
+          '<div class="sag-denom-section-label sag-quantity-label">QUANTITY</div>' +
+          '<div class="sag-quantity-row"><div class="sag-quantity-stepper">' +
+          '<button type="button" data-sag-topup-quantity="-1" aria-label="Decrease quantity"' +
+          (state.quantity <= selected.minQuantity ? ' disabled' : '') + '>−</button>' +
+          '<strong>' + state.quantity + '</strong>' +
+          '<button type="button" data-sag-topup-quantity="1" aria-label="Increase quantity"' +
+          (selected.inStock === false || state.quantity >= selected.maxQuantity ? ' disabled' : '') + '>+</button></div>' +
+          '<div class="sag-stock-count"><span>In stock</span><strong>' + escapeHtml(stockLabel) + '</strong></div></div>' +
+          '<div class="sag-order-summary">' +
+          '<div class="sag-order-summary-row"><span><i>🎮</i>Package</span><strong>' + escapeHtml(selected.name) + '</strong></div>' +
+          '<div class="sag-order-summary-row"><span><i>🏷</i>Per top-up</span><strong>' +
+          (selected.price == null ? 'Price unavailable' : formatNaira(selected.price)) + '</strong></div>' +
+          '<div class="sag-order-summary-row"><span><i>▣</i>Balance</span><strong>' +
+          (balance == null ? 'Unavailable' : formatNaira(balance)) + '</strong></div>' +
+          '<div class="sag-order-summary-row sag-order-total"><span>Total (' + state.quantity + ' item' +
+          (state.quantity === 1 ? '' : 's') + ')</span><strong>' +
+          (total == null ? 'Price unavailable' : formatNaira(total)) + '</strong></div></div>' +
+          '<p class="sag-denom-footnote">This is an order preview only. Game and app top-up checkout is not enabled yet.</p></section>';
+
+        var search = document.getElementById("sagTopupDenomSearch");
+        if (search) search.addEventListener("input", function () {
+          var query = search.value.trim().toLowerCase();
+          var visible = 0;
+          parts.details.querySelectorAll("[data-sag-topup-denom-index]").forEach(function (button) {
+            var product = products[Number(button.getAttribute("data-sag-topup-denom-index"))];
+            var match = product && product.name.toLowerCase().includes(query);
+            button.hidden = !match;
+            if (match) visible++;
+          });
+          var empty = document.getElementById("sagTopupDenomNoResults");
+          if (empty) empty.hidden = visible > 0;
+        });
+        parts.details.querySelectorAll("[data-sag-topup-field]").forEach(function (input) {
+          input.addEventListener("input", function () {
+            state.fieldValues[input.getAttribute("data-sag-topup-field")] = input.value;
+          });
+        });
+      }
+
+      renderTopupOrderScreen();
+      parts.details.__sagTopupState = state;
+      parts.details.addEventListener("click", function topupOrderActions(event) {
+        if (parts.details.__sagTopupState !== state) {
+          parts.details.removeEventListener("click", topupOrderActions);
+          return;
+        }
+        var denominationButton = event.target.closest("[data-sag-topup-denom-index]");
+        if (denominationButton) {
+          state.selected = Number(denominationButton.getAttribute("data-sag-topup-denom-index"));
+          var nextProduct = products[state.selected];
+          state.quantity = nextProduct && nextProduct.maxQuantity >= nextProduct.minQuantity
+            ? nextProduct.minQuantity : 1;
+          renderTopupOrderScreen();
+          return;
+        }
+        var quantityButton = event.target.closest("[data-sag-topup-quantity]");
+        if (quantityButton) {
+          var chosen = products[state.selected];
+          if (!chosen || chosen.inStock === false) return;
+          var next = Math.max(chosen.minQuantity, state.quantity + Number(quantityButton.getAttribute("data-sag-topup-quantity")));
+          next = Math.min(next, chosen.maxQuantity);
+          state.quantity = next;
+          renderTopupOrderScreen();
+        }
+      });
     } catch (error) {
       if (selectedDetails.gamesTopup !== requestKey) return;
       parts.details.innerHTML = header + '<div class="sag-empty sag-error">Could not load top-up packages for this region. Please try again.</div>';
@@ -1589,6 +1757,57 @@
         "#dashboard #gamesTopupPage .sag-region-label strong{flex:0 0 auto;font-size:13px;font-weight:750;color:#111827}",
         "#dashboard #gamesTopupPage .sag-region-name{min-width:0;overflow-wrap:anywhere}",
         "#dashboard #gamesTopupPage .sag-region-choice[hidden]{display:none}",
+
+        "#dashboard #gamesTopupPage .sag-denom-backbar{margin:1px 0 12px}",
+        "#dashboard #gamesTopupPage .sag-denom-back{border:0;background:transparent;color:#6b7280;padding:6px 2px;font:500 14px/1.3 inherit;cursor:pointer}",
+        "#dashboard #gamesTopupPage .sag-denom-context{display:flex;align-items:center;gap:11px;margin:0 0 16px}",
+        "#dashboard #gamesTopupPage .sag-denom-context-copy{min-width:0}",
+        "#dashboard #gamesTopupPage .sag-denom-context-copy h2{margin:0 0 3px;color:#111827;font-size:18px;line-height:1.25;font-weight:700}",
+        "#dashboard #gamesTopupPage .sag-denom-context-copy p{margin:0;color:#6b7280;font-size:12px}",
+        "#dashboard #gamesTopupPage .sag-denom-card,#dashboard #gamesTopupPage .sag-order-card{padding:14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff;box-shadow:none}",
+        "#dashboard #gamesTopupPage .sag-denom-card{margin-bottom:14px}",
+        "#dashboard #gamesTopupPage .sag-denom-card-head{display:flex;justify-content:space-between;gap:10px;margin:0 1px 10px;color:#6b7280;font-size:11px;font-weight:700;letter-spacing:.06em}",
+        "#dashboard #gamesTopupPage .sag-denom-search-wrap{position:relative;display:block;margin-bottom:9px}",
+        "#dashboard #gamesTopupPage .sag-denom-search-wrap>span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#9ca3af;font-size:21px;pointer-events:none}",
+        "#dashboard #gamesTopupPage .sag-denom-search-wrap input{box-sizing:border-box;width:100%;height:42px;padding:0 12px 0 38px;border:1px solid #e5e7eb;border-radius:9px;background:#fff;color:#111827;font-size:13px;outline:none}",
+        "#dashboard #gamesTopupPage .sag-denom-list{max-height:330px;overflow-y:auto;overscroll-behavior:contain}",
+        "#dashboard #gamesTopupPage .sag-denom-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 10px;border:0;border-bottom:1px solid #f3f4f6;border-radius:7px;background:#fff;color:#111827;text-align:left;cursor:pointer;font:inherit}",
+        "#dashboard #gamesTopupPage .sag-denom-row[hidden]{display:none}",
+        "#dashboard #gamesTopupPage .sag-denom-row.is-selected{background:#eef2ff}",
+        "#dashboard #gamesTopupPage .sag-denom-name{min-width:0;font-size:13px;font-weight:650;overflow-wrap:anywhere}",
+        "#dashboard #gamesTopupPage .sag-denom-price{flex:0 0 auto;padding:5px 9px;border-radius:7px;background:#f3f4f6;color:#4b5563;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}",
+        "#dashboard #gamesTopupPage .sag-denom-row.is-selected .sag-denom-price{background:#e0e7ff;color:#5b5ad0}",
+        "#dashboard #gamesTopupPage .sag-denom-no-results{padding:14px 5px;color:#6b7280;font-size:12px;text-align:center}",
+        "#dashboard #gamesTopupPage .sag-denom-section-label{color:#6b7280;font-size:11px;font-weight:700;letter-spacing:.06em;margin:0 0 8px}",
+        "#dashboard #gamesTopupPage .sag-order-notice{padding:12px;border-radius:9px;background:#f3f4f6;color:#4b5563;font-size:12px;line-height:1.5}",
+        "#dashboard #gamesTopupPage .sag-topup-requirements{margin-top:14px}",
+        "#dashboard #gamesTopupPage .sag-topup-field{display:block;margin:0 0 10px;color:#4b5563;font-size:11px;font-weight:650}",
+        "#dashboard #gamesTopupPage .sag-topup-field input{display:block;box-sizing:border-box;width:100%;height:42px;margin-top:6px;padding:0 12px;border:1px solid #e5e7eb;border-radius:9px;background:#fff;color:#111827;font-size:13px;outline:none}",
+        "#dashboard #gamesTopupPage .sag-topup-field input:focus{border-color:#a5b4fc;box-shadow:0 0 0 3px rgba(99,102,241,.10)}",
+        "#dashboard #gamesTopupPage .sag-quantity-label{margin-top:15px}",
+        "#dashboard #gamesTopupPage .sag-quantity-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}",
+        "#dashboard #gamesTopupPage .sag-quantity-stepper,#dashboard #gamesTopupPage .sag-stock-count{display:flex;align-items:center;justify-content:space-between;min-width:0;min-height:44px;border:1px solid #e5e7eb;border-radius:9px;background:#fff;overflow:hidden}",
+        "#dashboard #gamesTopupPage .sag-quantity-stepper button{align-self:stretch;width:38px;flex:0 0 38px;border:0;background:#fff;color:#111827;font-size:20px;cursor:pointer}",
+        "#dashboard #gamesTopupPage .sag-quantity-stepper button+strong{flex:1;text-align:center;font-size:14px;color:#111827}",
+        "#dashboard #gamesTopupPage .sag-quantity-stepper button:disabled{color:#c4c8d0;cursor:not-allowed}",
+        "#dashboard #gamesTopupPage .sag-quantity-stepper button:first-child{border-right:1px solid #e5e7eb}",
+        "#dashboard #gamesTopupPage .sag-quantity-stepper button:last-child{border-left:1px solid #e5e7eb}",
+        "#dashboard #gamesTopupPage .sag-stock-count{padding:0 10px;gap:6px;font-size:11px}",
+        "#dashboard #gamesTopupPage .sag-stock-count span{color:#6b7280}",
+        "#dashboard #gamesTopupPage .sag-stock-count strong{color:#111827;font-size:12px;text-align:right}",
+        "#dashboard #gamesTopupPage .sag-order-summary{margin-top:13px}",
+        "#dashboard #gamesTopupPage .sag-order-summary-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #f3f4f6;font-size:12px}",
+        "#dashboard #gamesTopupPage .sag-order-summary-row>span{display:flex;align-items:center;gap:8px;color:#6b7280}",
+        "#dashboard #gamesTopupPage .sag-order-summary-row i{display:grid;place-items:center;width:27px;height:27px;border-radius:7px;background:#f3f4f6;font-style:normal}",
+        "#dashboard #gamesTopupPage .sag-order-summary-row strong{color:#111827;font-size:12px;text-align:right;overflow-wrap:anywhere}",
+        "#dashboard #gamesTopupPage .sag-order-summary-row.sag-order-total{border-bottom:0;font-weight:700}",
+        "#dashboard #gamesTopupPage .sag-order-total>span,#dashboard #gamesTopupPage .sag-order-total strong{color:#111827}",
+        "#dashboard #gamesTopupPage .sag-denom-footnote{margin:10px 0 0;color:#9ca3af;font-size:10px;line-height:1.45}",
+        "body.dark-mode #dashboard #gamesTopupPage .sag-denom-card,body.dark-mode #dashboard #gamesTopupPage .sag-order-card{background:#fff;border-color:#e5e7eb}",
+        "body.dark-mode #dashboard #gamesTopupPage .sag-denom-context-copy h2,body.dark-mode #dashboard #gamesTopupPage .sag-denom-name,body.dark-mode #dashboard #gamesTopupPage .sag-order-summary-row strong{color:#111827}",
+        "body.dark-mode #dashboard #gamesTopupPage .sag-denom-search-wrap input,body.dark-mode #dashboard #gamesTopupPage .sag-topup-field input,body.dark-mode #dashboard #gamesTopupPage .sag-quantity-stepper,body.dark-mode #dashboard #gamesTopupPage .sag-stock-count{background:#fff;color:#111827;border-color:#e5e7eb}",
+        "@media(max-width:360px){#dashboard #gamesTopupPage .sag-denom-card,#dashboard #gamesTopupPage .sag-order-card{padding:11px}#dashboard #gamesTopupPage .sag-quantity-row{gap:7px}#dashboard #gamesTopupPage .sag-stock-count{padding:0 7px;font-size:10px}}",
+
         "body.dark-mode #dashboard #gamesTopupPage .sag-page{background:transparent}",
         "body.dark-mode #dashboard #gamesTopupPage .sag-brand-card.sag-gift-brand-card,body.dark-mode #dashboard #gamesTopupPage .sag-region-choice{background:#fff;border-color:#e5e7eb;color:#111827}",
         "body.dark-mode #dashboard #gamesTopupPage .sag-gift-brand-title,body.dark-mode #dashboard #gamesTopupPage .sag-region-label,body.dark-mode #dashboard #gamesTopupPage .sag-region-label strong,body.dark-mode #dashboard #gamesTopupPage .sag-region-context-copy h2{color:#111827}",
