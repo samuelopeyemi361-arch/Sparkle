@@ -203,14 +203,11 @@ async function checkOrder(admin: any, userId: string, reference: string, apiKey:
   const latestMeta = { ...meta, telegram_last_supplier_check: order, telegram_supplier_status: supplierStatus };
 
   if (["completed", "complete", "success", "successful"].includes(supplierStatus)) {
-    const chargedUsd = positive(order.charged_usd);
-    const fx = positive(meta.telegram_rate_ngn);
-    const finalAmount = chargedUsd && fx ? Math.ceil(chargedUsd * fx) : reserveAmount;
-    const settled = await walletAction(admin, "success", userId, reference, finalAmount, service, username, latestMeta);
+    const settled = await walletAction(admin, "success", userId, reference, reserveAmount, service, username, latestMeta);
     if (!settled) return reply({ success: false, status: "pending", reference, supplier_order_number: orderNumber,
       error: "Telegram confirms delivery, but Sparkle is still reconciling the wallet. Do not retry." }, 202);
     return reply({ success: true, status: "successful", reference, supplier_order_number: orderNumber,
-      amount: finalAmount, message: "Telegram delivery was confirmed." });
+      amount: reserveAmount, message: "Telegram delivery was confirmed." });
   }
 
   if (["refund", "refunded"].includes(supplierStatus)) {
@@ -399,13 +396,11 @@ Deno.serve(async (req: Request) => {
   }
 
   if (["completed", "complete", "success", "successful"].includes(supplierStatus)) {
-    const chargedUsd = positive(supplierOrder.charged_usd);
-    const finalAmount = chargedUsd ? Math.ceil(chargedUsd * quote.rateNgn) : quote.amountNgn;
-    const settled = await walletAction(admin, "success", user.id, reference, finalAmount, service, username,
+    const settled = await walletAction(admin, "success", user.id, reference, quote.amountNgn, service, username,
       { ...savedMeta, stage: "supplier_delivery_confirmed" });
     if (!settled) return reply({ success: false, status: "pending", reference, supplier_order_number: orderNumber,
       error: "The supplier confirms delivery, but Sparkle is reconciling your wallet transaction. Do not retry." }, 202);
-    return reply({ success: true, status: "successful", reference, supplier_order_number: orderNumber, amount: finalAmount,
+    return reply({ success: true, status: "successful", reference, supplier_order_number: orderNumber, amount: quote.amountNgn,
       message: "Telegram delivery was confirmed." });
   }
 
