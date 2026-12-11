@@ -27,6 +27,84 @@
     });
   }
 
+  function telegramShareUrl() {
+    var url = new URL("/telegram", "https://thesparkle.com.ng");
+    if (selectedProduct) {
+      url.searchParams.set("product", selectedProduct);
+      if (selectedProduct === "stars") url.searchParams.set("quantity", String(starsQuantity));
+      if (selectedProduct === "premium") url.searchParams.set("months", String(premiumMonths));
+    }
+    return url.href;
+  }
+  function updateTelegramShareRoute() {
+    try {
+      var url = new URL(window.location.href);
+      url.pathname = "/telegram"; url.search = "";
+      if (selectedProduct) {
+        url.searchParams.set("product", selectedProduct);
+        if (selectedProduct === "stars") url.searchParams.set("quantity", String(starsQuantity));
+        if (selectedProduct === "premium") url.searchParams.set("months", String(premiumMonths));
+      }
+      window.history.replaceState(Object.assign({}, window.history.state || {}, { sparkleRoute: true }), "",
+        url.pathname + url.search + url.hash);
+    } catch (_) {}
+  }
+  function copyTelegramLinkFallback(link) {
+    try {
+      var field = document.createElement("textarea");
+      field.value = link; field.setAttribute("readonly", "readonly");
+      field.style.position = "fixed"; field.style.opacity = "0";
+      document.body.appendChild(field); field.select();
+      var copied = document.execCommand("copy"); field.remove();
+      if (copied) setStatus("Telegram share link copied. You can send it to your customer.", "success");
+      return copied;
+    } catch (_) { return false; }
+  }
+  function shareTelegramLink() {
+    var link = telegramShareUrl();
+    var title = selectedProduct === "stars" ? "Telegram Stars on TheSparkle" :
+      (selectedProduct === "premium" ? "Telegram Premium on TheSparkle" : "Telegram Top Up on TheSparkle");
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      navigator.share({ title: title, url: link }).catch(function (error) {
+        if (!error || error.name !== "AbortError") setStatus("Could not open sharing. Copy this link: " + link, "warning");
+      });
+      return;
+    }
+    try {
+      if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+        navigator.clipboard.writeText(link).then(function () {
+          setStatus("Telegram share link copied. You can send it to your customer.", "success");
+        }).catch(function () {
+          if (!copyTelegramLinkFallback(link)) window.prompt("Copy this Sparkle Telegram link", link);
+        });
+        return;
+      }
+    } catch (_) {}
+    if (!copyTelegramLinkFallback(link)) window.prompt("Copy this Sparkle Telegram link", link);
+  }
+  function restoreTelegramSharedSelection() {
+    var params = new URLSearchParams(window.location.search || "");
+    var type = String(params.get("product") || "").toLowerCase();
+    if (type !== "stars" && type !== "premium") return;
+    function applySelection() {
+      if (type === "stars") {
+        var minimum = catalogue.stars && catalogue.stars.min || 50;
+        var maximum = catalogue.stars && catalogue.stars.max || 10000;
+        var requested = Number(params.get("quantity"));
+        if (!Number.isFinite(requested) || requested < minimum) requested = minimum;
+        starsQuantity = Math.min(maximum, Math.floor(requested));
+      } else {
+        var requestedMonths = Number(params.get("months"));
+        var allowedMonths = (catalogue.premium || []).map(function (plan) { return Number(plan.months); });
+        premiumMonths = allowedMonths.indexOf(requestedMonths) !== -1 ? requestedMonths : (allowedMonths[0] || 3);
+      }
+      selectedProduct = type;
+      renderTelegramDetails();
+    }
+    if (catalogue.loadedAt) applySelection();
+    else loadCatalogue(false).then(applySelection).catch(function () {});
+  }
+
   function formatNaira(value) {
     var amount = Number(value);
     if (!Number.isFinite(amount) || amount < 0) return "Price unavailable";
@@ -542,7 +620,7 @@
     var nameLabel = selectedProduct === "stars" ? "Stars" : "Premium plan";
 
     details.innerHTML =
-      '<div class="tqs-backbar"><button type="button" class="tqs-back" data-telegram-back>‹ Telegram services</button></div>' +
+      '<div class="tqs-backbar"><button type="button" class="tqs-back" data-telegram-back>‹ Telegram services</button><button type="button" class="tqs-share" data-telegram-share>↗ Share link</button></div>' +
       '<div class="tqs-context"><img class="tqs-telegram-logo" src="https://telegram.org/img/t_logo.png" alt="Telegram" width="42" height="42"><div><h2>' + title + '</h2><p>' + subtitle + '</p></div></div>' +
       '<section class="tqs-card"><div class="tqs-section-heading"><span>' +
         (selectedProduct === "stars" ? "SELECT STAR QUANTITY" : "CHOOSE SUBSCRIPTION") +
@@ -637,6 +715,7 @@
         if (!Number.isFinite(value)) value = min;
         starsQuantity = Math.max(min, Math.min(max, value));
         quantity.value = starsQuantity;
+        updateTelegramShareRoute();
         updateOrderSummary();
         refreshServerQuote();
       });
@@ -651,11 +730,13 @@
         : (catalogue.stars.min || 50);
     }
     if (type === "premium" && catalogue.premium.length) premiumMonths = catalogue.premium[0].months;
+    updateTelegramShareRoute();
     renderTelegramDetails();
   }
 
   function backToProducts() {
     selectedProduct = null;
+    updateTelegramShareRoute();
     var details = byId("telegramDetails");
     var products = byId("telegramProducts");
     if (details) details.hidden = true;
@@ -667,6 +748,8 @@
     if (!page || page.__telegramBound) return;
     page.__telegramBound = true;
     page.addEventListener("click", function (event) {
+      var shareButton = event.target.closest("[data-telegram-share], [data-telegram-share-service]");
+      if (shareButton) { shareTelegramLink(); return; }
       var productButton = event.target.closest("[data-telegram-product]");
       if (productButton) {
         openProduct(productButton.getAttribute("data-telegram-product"));
@@ -675,12 +758,14 @@
       var tier = event.target.closest("[data-stars-tier]");
       if (tier) {
         starsQuantity = Number(tier.getAttribute("data-stars-tier"));
+        updateTelegramShareRoute();
         renderTelegramDetails();
         return;
       }
       var plan = event.target.closest("[data-premium-months]");
       if (plan) {
         premiumMonths = Number(plan.getAttribute("data-premium-months"));
+        updateTelegramShareRoute();
         renderTelegramDetails();
         return;
       }
@@ -716,6 +801,7 @@
           '<div class="data-topbar">' +
             '<button type="button" class="data-back" onclick="showDashPage(\'home\',document.querySelector(\'.nav-item\'))" aria-label="Back to home">‹</button>' +
             '<h1>Telegram</h1>' +
+            '<button type="button" class="tqs-share" data-telegram-share-service aria-label="Share Telegram service link">↗</button>' +
             '<button type="button" class="tqs-refresh" data-telegram-refresh aria-label="Refresh Telegram prices">↻</button>' +
           '</div>' +
           '<p class="tqs-intro">Choose a Telegram service and prepare your order.</p>' +
@@ -738,7 +824,9 @@
         "#dashboard #telegramPage img{max-width:100%}",
         "#dashboard #telegramPage .data-topbar{display:flex;align-items:center;gap:10px;margin-bottom:12px}",
         "#dashboard #telegramPage .data-topbar h1{flex:1;min-width:0;margin:0;color:#111827;font-size:22px;font-weight:750;letter-spacing:-.03em}",
-        "#dashboard #telegramPage .tqs-refresh{width:40px;height:40px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;color:#6b7280;font-size:18px}",
+        "#dashboard #telegramPage .tqs-refresh,#dashboard #telegramPage .tqs-share{width:40px;height:40px;flex:0 0 40px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;color:#6b7280;font-size:16px;cursor:pointer}",
+        "#dashboard #telegramPage .tqs-share{color:#4f46e5;background:#f7f7ff;border-color:#e0dfff}",
+        "#dashboard #telegramPage .tqs-backbar{display:flex;align-items:center;justify-content:space-between;gap:10px}",
         "#dashboard #telegramPage .tqs-intro{margin:0 0 12px;color:#6b7280;font-size:12px;line-height:1.5}",
         "#dashboard #telegramPage .tqs-status{margin:7px 0 12px;color:#6b7280;font-size:11px;line-height:1.4}",
         "#dashboard #telegramPage .tqs-status.is-success{display:none}",
@@ -804,9 +892,8 @@
 
   function openTelegramPage() {
     if (!byId("telegramPage")) return;
-    if (!catalogue.loadedAt) {
-      loadCatalogue(false).catch(function () {});
-    }
+    if (!catalogue.loadedAt) loadCatalogue(false).catch(function () {});
+    restoreTelegramSharedSelection();
   }
 
   function init() {
