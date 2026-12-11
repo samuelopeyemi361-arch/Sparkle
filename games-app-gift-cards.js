@@ -65,6 +65,26 @@
     return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
   }
 
+  function isSupplierRecordRemoved(record) {
+    var item = record && typeof record === "object" ? record : {};
+    var removedFlags = ["deleted", "is_deleted", "removed", "is_removed", "archived", "is_archived"];
+    for (var i = 0; i < removedFlags.length; i++) {
+      var removedValue = item[removedFlags[i]];
+      if (removedValue === true || removedValue === 1 || /^(true|yes|1)$/i.test(String(removedValue == null ? "" : removedValue).trim())) return true;
+    }
+    var inactiveFlags = ["active", "is_active", "enabled", "is_enabled"];
+    for (var j = 0; j < inactiveFlags.length; j++) {
+      var flag = item[inactiveFlags[j]];
+      if (flag === false || flag === 0 || /^(false|no|0|off)$/i.test(String(flag == null ? "" : flag).trim())) return true;
+    }
+    var statusKeys = ["service_status", "catalogue_status", "status", "state"];
+    for (var k = 0; k < statusKeys.length; k++) {
+      var status = String(item[statusKeys[k]] == null ? "" : item[statusKeys[k]]).trim().toLowerCase().split(" ").join("_").replace(/-/g, "_");
+      if (/^(removed|deleted|inactive|disabled|archived|discontinued|cancelled|deactivated)$/.test(status)) return true;
+    }
+    return false;
+  }
+
   function readSupplierAvailability(offer) {
     var item = offer && typeof offer === "object" ? offer : {};
     var stockCount = null;
@@ -371,6 +391,7 @@
           });
         }
       }
+      products = products.filter(function (offer) { return !isSupplierRecordRemoved(offer); });
       var mapped = products.map(function (offer) {
         var usd = Number(offer.price_usd || offer.price || offer.amount_usd);
         var naira = Number.isFinite(usd) && usd > 0 && rate && Number(rate.rate_ngn) > 0
@@ -435,9 +456,11 @@
 
     var games = [];
     unwrapList(results[0]).forEach(function (brandGroup) {
+      if (isSupplierRecordRemoved(brandGroup)) return;
       var subcategories = groupedSubcategories(brandGroup);
       var brandName = String(brandGroup.brand || brandGroup.name || "Gift Card");
       var regions = subcategories.map(function (subcategory) {
+        if (isSupplierRecordRemoved(subcategory)) return null;
         var id = String(subcategory.category_id || subcategory.id || subcategory.slug || "");
         if (!id) return null;
         var identity = getRegionIdentity(subcategory);
@@ -486,6 +509,7 @@
     });
     var flatGiftCategories = unwrapList(results[5]);
     flatGiftCategories.forEach(function (category) {
+      if (isSupplierRecordRemoved(category)) return;
       var instantRegion = parseInstantGiftCategory(category);
       if (!instantRegion) return;
 
@@ -554,9 +578,11 @@
 
     var topupBrandGroups = unwrapList(results[1]);
     topupBrandGroups.forEach(function (brandGroup) {
+      if (isSupplierRecordRemoved(brandGroup)) return;
       var subcategories = Array.isArray(brandGroup.subcategories) ? brandGroup.subcategories : [];
       var brandName = String(brandGroup.brand || brandGroup.name || "Game top-up");
       var regions = subcategories.map(function (subcategory) {
+        if (isSupplierRecordRemoved(subcategory)) return null;
         var id = String(subcategory.category_id || subcategory.id || subcategory.slug || "");
         if (!id) return null;
         var identity = getRegionIdentity(subcategory);
@@ -604,6 +630,7 @@
     // Backward-compatible fallback if the grouped endpoint is temporarily empty.
     if (!topupBrandGroups.length) {
       unwrapList(await resellCall("topup_categories").catch(function () { return null; })).forEach(function (item) {
+        if (isSupplierRecordRemoved(item)) return;
         var normalized = normalizeResellCategory(item, "topup");
         if (normalized) games.push(normalized);
       });
@@ -1264,6 +1291,7 @@
         try { rate = await resellCall("p2p_rate"); resellP2PRate = rate; } catch (_) { rate = null; }
       }
       if (selectedDetails.giftCards !== regionRequestKey) return;
+      offers = offers.filter(function (offer) { return !isSupplierRecordRemoved(offer); });
       var products = offers.map(function (offer, index) {
         var usd = Number(offer.price_usd || offer.price || offer.amount_usd);
         var naira = Number.isFinite(usd) && usd > 0 && rate && Number(rate.rate_ngn) > 0
