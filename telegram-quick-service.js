@@ -487,19 +487,30 @@
         '<label class="tqs-field"><span>Telegram username</span>' +
           '<input id="telegramUsername" type="text" inputmode="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="33" placeholder="@username" value="' + escapeHtml(window.__sparkleTelegramUsername || "") + '">' +
           '<small>Use the public username of the person receiving the Stars or Premium.</small></label>' +
+        '<label class="tqs-field"><span>4-digit transaction PIN</span>' +
+          '<input id="telegramPin" type="password" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]*" placeholder="Enter transaction PIN">' +
+          '<small>Your PIN is verified securely by Sparkle. Never share it with anyone.</small></label>' +
         '<div class="tqs-order-summary">' +
           '<div class="tqs-summary-row"><span>' + nameLabel + '</span><strong>' + escapeHtml(quantity) + '</strong></div>' +
           '<div class="tqs-summary-row"><span>Telegram username</span><strong>' + (usernameValid ? "@" + escapeHtml(currentTelegramUsername()) : "Not entered") + '</strong></div>' +
           '<div class="tqs-summary-row"><span>Wallet balance</span><strong>' + (balance == null ? "Unavailable" : formatNaira(balance)) + '</strong></div>' +
           '<div class="tqs-summary-row tqs-total"><span>Estimated total</span><strong>' + priceLabel + '</strong></div>' +
         '</div>' +
-        '<p class="tqs-footnote">' + (catalogue.rate
-          ? "Price converted using the latest available Bybit P2P USDT/NGN buy rate. This is an order preview; checkout is not active yet."
-          : "Live P2P conversion is unavailable, so no estimated Naira price is shown. This is an order preview; checkout is not active yet.") +
-        '</p></section>' +
+        '<p class="tqs-footnote">' + (serverQuote && serverQuoteKey === currentSelectionKey()
+          ? "Price checked using current ReSellCodes pricing and the latest Bybit P2P USDT/NGN buy rate. It is checked again before the wallet is charged."
+          : (quoteLoading ? "Checking current supplier pricing and the Bybit P2P rate…" : (quoteError || "A current price is unavailable. Refresh before ordering."))) +
+        '</p>' +
+        '<button type="button" id="telegramPurchaseButton" class="tqs-purchase-button" data-telegram-purchase disabled>Confirm and Pay</button>' +
+        '<button type="button" id="telegramCheckStatusButton" class="tqs-check-button" data-telegram-check-order' + (pendingReference ? '' : ' hidden') + '>Check Order Status</button>' +
+      '</section>' +
+      '<div id="telegramPurchaseStatus" class="tqs-purchase-status" role="status" aria-live="polite">' +
+        (pendingReference ? 'A previous Telegram order is still awaiting a final supplier status. Check it before placing another order.' : '') +
+      '</div>' +
       '<div id="telegramInputStatus" class="tqs-input-status" role="status" aria-live="polite"></div>';
 
     bindDetailInputs();
+    updatePurchaseAvailability();
+    if (!skipQuoteRefresh) refreshServerQuote();
   }
 
   function updateOrderSummary() {
@@ -509,7 +520,10 @@
     var usernameRow = details.querySelector(".tqs-summary-row:nth-child(2) strong");
     if (usernameRow) usernameRow.textContent = validTelegramUsername(username) ? "@" + username : "Not entered";
     var priceRow = details.querySelector(".tqs-total strong");
-    if (priceRow) priceRow.textContent = currentProductPrice() == null ? "Price unavailable" : formatNaira(currentProductPrice());
+    if (priceRow) priceRow.textContent = currentProductPrice() == null
+      ? (quoteLoading ? "Checking live price…" : "Price unavailable")
+      : formatNaira(currentProductPrice());
+    updatePurchaseAvailability();
   }
 
   function bindDetailInputs() {
@@ -524,8 +538,14 @@
             ? "Enter a valid public Telegram username (5–32 letters, numbers or underscores)."
             : "";
         }
+        updatePurchaseAvailability();
       });
     }
+    var pin = byId("telegramPin");
+    if (pin) pin.addEventListener("input", function () {
+      pin.value = pin.value.replace(/[^0-9]/g, "").slice(0, 4);
+      updatePurchaseAvailability();
+    });
     var quantity = byId("telegramStarsQuantity");
     if (quantity) {
       quantity.addEventListener("input", function () {
@@ -549,6 +569,7 @@
         starsQuantity = Math.max(min, Math.min(max, value));
         quantity.value = starsQuantity;
         updateOrderSummary();
+        refreshServerQuote();
       });
     }
   }
@@ -592,6 +613,14 @@
       if (plan) {
         premiumMonths = Number(plan.getAttribute("data-premium-months"));
         renderTelegramDetails();
+        return;
+      }
+      if (event.target.closest("[data-telegram-purchase]")) {
+        startTelegramPurchase();
+        return;
+      }
+      if (event.target.closest("[data-telegram-check-order]")) {
+        manuallyCheckTelegramOrder();
         return;
       }
       if (event.target.closest("[data-telegram-back]")) backToProducts();
@@ -670,6 +699,14 @@
         "#dashboard #telegramPage .tqs-summary-row.tqs-total{border-bottom:0;font-weight:700}",
         "#dashboard #telegramPage .tqs-summary-row.tqs-total strong{font-size:15px}",
         "#dashboard #telegramPage .tqs-footnote,#dashboard #telegramPage .tqs-page-foot{margin:10px 0 0;color:#9ca3af;font-size:10px;line-height:1.5}",
+        "#dashboard #telegramPage .tqs-purchase-button{display:block;width:100%;min-height:46px;margin-top:14px;border:0;border-radius:10px;background:#4f46e5;color:#fff;font-size:13px;font-weight:750;cursor:pointer}",
+        "#dashboard #telegramPage .tqs-purchase-button:disabled{background:#c7c9d2;color:#f8fafc;cursor:not-allowed}",
+        "#dashboard #telegramPage .tqs-check-button{display:block;width:100%;min-height:42px;margin-top:8px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;color:#374151;font-size:12px;font-weight:700;cursor:pointer}",
+        "#dashboard #telegramPage .tqs-purchase-status{margin:8px 0 12px;color:#6b7280;font-size:11px;line-height:1.5}",
+        "#dashboard #telegramPage .tqs-purchase-status.is-success{color:#087443}",
+        "#dashboard #telegramPage .tqs-purchase-status.is-warning{color:#936a16}",
+        "#dashboard #telegramPage .tqs-purchase-status.is-error{color:#b42318}",
+        "#dashboard #telegramPage .tqs-purchase-status.is-pending{color:#536987}",
         "#dashboard #telegramPage .tqs-input-status{margin:-4px 0 12px;color:#b42318;font-size:10px;line-height:1.4}",
         "body.dark-mode #dashboard #telegramPage .tqs-page{background:transparent}",
         "body.dark-mode #dashboard #telegramPage .tqs-product-card,body.dark-mode #dashboard #telegramPage .tqs-card{background:#fff;border-color:#e5e7eb}",
