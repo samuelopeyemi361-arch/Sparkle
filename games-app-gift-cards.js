@@ -795,8 +795,9 @@
         });
       }
       renderDenominationScreen();
+      parts.details.__sagDenomState = state;
       parts.details.addEventListener("click", function denominationActions(event) {
-        if (String(selectedDetails.giftCards || "") !== String(brandId) + "::" + String(regionId)) {
+        if (parts.details.__sagDenomState !== state) {
           parts.details.removeEventListener("click", denominationActions);
           return;
         }
