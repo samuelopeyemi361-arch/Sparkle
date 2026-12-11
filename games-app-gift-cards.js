@@ -435,7 +435,8 @@
           name: region,
           region: region,
           requirements: fields.map(function (field) {
-            return { field: String(field.key || field.name || ""), label: String(field.label || field.key || field.name || "Required detail") };
+            return { field: String(field.key || field.name || ""), label: String(field.label || field.key || field.name || "Required detail"),
+              required: field.required !== false, type: String(field.type || "text") };
           }),
           products: mapped
         }]
@@ -1005,6 +1006,273 @@
     return { label: "Stock unknown", css: "unknown" };
   }
 
+  function createResellPurchaseReference() {
+    var value = window.crypto && typeof window.crypto.randomUUID === "function"
+      ? window.crypto.randomUUID() : (Date.now().toString(36) + Math.random().toString(36).slice(2));
+    return "SPK-RSC-" + value.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 70);
+  }
+
+  async function invokeResellPurchase(body) {
+    if (typeof supabaseClient === "undefined" || !supabaseClient.functions) {
+      throw new Error("Sparkle purchase service is not available. Sign in again and retry.");
+    }
+    var result = await supabaseClient.functions.invoke("sparkle-resellcodes-purchase", { body: body });
+    if (result.error) {
+      var payload = result.data || null;
+      if (!payload) {
+        try {
+          var context = result.error.context;
+          if (context && typeof context.clone === "function") {
+            payload = await context.clone().json();
+          }
+        } catch (_) {}
+      }
+      if (payload && typeof payload === "object") return payload;
+      var error = new Error(result.error.message || "Sparkle could not complete the request.");
+      error.status = result.error.status || 0;
+      throw error;
+    }
+    return result.data || {};
+  }
+
+  function readDigitalPendingReference(storageKey) {
+    try {
+      var value = window.sessionStorage.getItem(storageKey) || "";
+      return /^SPK-RSC-[A-Za-z0-9_-]{8,100}$/.test(value) ? value : "";
+    } catch (_) { return ""; }
+  }
+  function saveDigitalPendingReference(storageKey, reference) {
+    try {
+      if (reference) window.sessionStorage.setItem(storageKey, reference);
+      else window.sessionStorage.removeItem(storageKey);
+    } catch (_) {}
+  }
+
+  function digitalCheckoutMarkup(state) {
+    var codes = Array.isArray(state.codes) ? state.codes : [];
+    return '<section class="sag-order-card sag-digital-checkout">' +
+      '<div class="sag-denom-section-label">SECURE CHECKOUT</div>' +
+      '<label class="sag-digital-pin-label"><span>4-digit transaction PIN</span>' +
+        '<input type="password" inputmode="numeric" autocomplete="off" maxlength="4" pattern="[0-9]*" ' +
+        'id="sagDigitalPurchasePin" value="' + escapeHtml(state.pin || "") + '" placeholder="Enter transaction PIN">' +
+      '</label>' +
+      '<p class="sag-denom-footnote">Sparkle checks the live supplier price and Bybit P2P rate again before payment. Your PIN is verified securely.</p>' +
+      '<button type="button" class="sag-digital-purchase-button" data-sag-digital-purchase>' +
+        (state.busy ? "Submitting order…" : (state.pendingReference ? "Order processing…" : (state.quoteLoading ? "Verifying final price…" : (state.quote == null ? "Refresh final price" : "Confirm and Pay"))) ) +
+      '</button>' +
+      '<button type="button" class="sag-digital-check-button" data-sag-digital-check' + (state.pendingReference ? "" : " hidden") + '>Check Order Status</button>' +
+      '<div class="sag-digital-purchase-status' + (state.messageKind ? " is-" + escapeHtml(state.messageKind) : "") + '" role="status" aria-live="polite">' +
+        escapeHtml(state.message || "") + (state.pendingReference ? " Reference: " + escapeHtml(state.pendingReference) : "") +
+      '</div>' +
+      (codes.length ? '<div class="sag-digital-codes"><strong>Delivered gift card codes</strong>' +
+        codes.map(function (code) { return '<div class="sag-digital-code">' + escapeHtml(code) + '</div>'; }).join("") +
+      '</div>' : "") +
+    '</section>';
+  }
+
+  function updateDigitalCheckoutControls(parts, state, options) {
+    if (!parts.details) return;
+    var purchase = parts.details.querySelector("[data-sag-digital-purchase]");
+    if (purchase) {
+      var quoteFresh = state.quote != null && state.quoteAt > 0 && Date.now() - state.quoteAt < 45000;
+      var validation = quoteFresh && typeof options.validate === "function" ? options.validate() : "";
+      var needsRefresh = !quoteFresh && !state.quoteLoading;
+      purchase.disabled = !!state.busy || !!state.pendingReference || !!state.quoteLoading ||
+        (!needsRefresh && (!quoteFresh || !!validation || !/^\d{4}$/.test(state.pin || "")));
+      if (needsRefresh && !state.busy && !state.pendingReference) purchase.disabled = false;
+      purchase.textContent = state.busy ? "Submitting order…" :
+        (state.pendingReference ? "Order processing…" :
+          (state.quoteLoading ? "Verifying final price…" : (needsRefresh ? "Refresh final price" : "Confirm and Pay")));
+    }
+    var check = parts.details.querySelector("[data-sag-digital-check]");
+    if (check) check.hidden = !state.pendingReference;
+  }
+
+  async function refreshDigitalQuote(parts, state, options) {
+    if (state.pendingReference || state.busy) return;
+    var requestKey = options.quoteKey();
+    var sequence = (state.quoteSequence || 0) + 1;
+    state.quoteSequence = sequence;
+    state.quoteKey = requestKey;
+    state.quote = null;
+    state.quoteAt = 0;
+    state.quoteLoading = true;
+    state.message = "Checking the current supplier price and Bybit P2P rate…";
+    state.messageKind = "info";
+    options.render();
+    try {
+      var result = await invokeResellPurchase(Object.assign({ action: "quote" }, options.makeQuoteBody()));
+      if (sequence !== state.quoteSequence || requestKey !== options.quoteKey()) return;
+      var amount = Number(result && result.quote && result.quote.amountNgn);
+      if (!result || result.success !== true || !Number.isSafeInteger(amount) || amount < 1) {
+        throw new Error(result && result.error || "Sparkle could not verify the current final price.");
+      }
+      state.quote = amount;
+      state.quoteAt = Date.now();
+      state.message = "Final price verified by Sparkle.";
+      state.messageKind = "success";
+    } catch (error) {
+      if (sequence !== state.quoteSequence) return;
+      state.quote = null;
+      state.quoteAt = 0;
+      state.message = error && error.message ? error.message : "The live final price is unavailable. Refresh and try again.";
+      state.messageKind = "error";
+    } finally {
+      if (sequence === state.quoteSequence) {
+        state.quoteLoading = false;
+        options.render();
+      }
+    }
+  }
+
+  function wireDigitalCheckout(parts, state, options) {
+    if (!parts.details) return;
+    var pin = parts.details.querySelector("#sagDigitalPurchasePin");
+    if (pin) pin.addEventListener("input", function () {
+      state.pin = String(pin.value || "").replace(/[^0-9]/g, "").slice(0, 4);
+      pin.value = state.pin;
+      updateDigitalCheckoutControls(parts, state, options);
+    });
+
+    var purchase = parts.details.querySelector("[data-sag-digital-purchase]");
+    if (purchase) purchase.addEventListener("click", async function () {
+      if (state.busy || state.pendingReference) return;
+      var quoteFresh = state.quote != null && state.quoteAt > 0 && Date.now() - state.quoteAt < 45000;
+      if (!quoteFresh) {
+        await refreshDigitalQuote(parts, state, options);
+        return;
+      }
+      var validation = typeof options.validate === "function" ? options.validate() : "";
+      if (validation) {
+        state.message = validation;
+        state.messageKind = "error";
+        options.render();
+        return;
+      }
+      if (!/^\d{4}$/.test(state.pin || "")) {
+        state.message = "Enter your 4-digit transaction PIN.";
+        state.messageKind = "error";
+        options.render();
+        return;
+      }
+      state.busy = true;
+      state.requestId = state.requestId || createResellPurchaseReference();
+      saveDigitalPendingReference(options.storageKey, state.requestId);
+      state.message = "Verifying your PIN and submitting the order securely…";
+      state.messageKind = "info";
+      options.render();
+      var requestId = state.requestId;
+      try {
+        var result = await invokeResellPurchase(Object.assign({}, options.makePurchaseBody(), {
+          action: "purchase",
+          expected_amount_ngn: state.quote,
+          pin: state.pin,
+          request_id: requestId
+        }));
+        state.pin = "";
+        if (result && (result.success === true || ["successful", "success", "completed"].includes(String(result.status || "").toLowerCase()))) {
+          state.pendingReference = "";
+          state.requestId = "";
+          state.codes = Array.isArray(result.codes) ? result.codes : [];
+          state.message = options.type === "gift_card"
+            ? (state.codes.length ? "Purchase successful. Your gift card codes are shown below." : "Purchase successful. Your gift card order is complete.")
+            : "Game top-up successful. Delivery has been confirmed.";
+          state.messageKind = "success";
+          saveDigitalPendingReference(options.storageKey, "");
+        } else if (result && result.status === "pending") {
+          state.pendingReference = result.reference || requestId;
+          state.requestId = state.pendingReference;
+          state.message = result.error || "Your order is processing. Your funds remain reserved; do not submit it again.";
+          state.messageKind = "warning";
+          saveDigitalPendingReference(options.storageKey, state.pendingReference);
+        } else if (result && result.status === "refunded") {
+          state.pendingReference = "";
+          state.requestId = "";
+          state.message = result.error || "The supplier returned the charge. Your Sparkle wallet has been refunded.";
+          state.messageKind = "warning";
+          saveDigitalPendingReference(options.storageKey, "");
+        } else {
+          state.pendingReference = "";
+          state.requestId = "";
+          state.message = result && result.error || "The order was not started. No money was deducted.";
+          state.messageKind = "error";
+          saveDigitalPendingReference(options.storageKey, "");
+          if (result && result.refresh_required) {
+            state.quote = null;
+            state.quoteAt = 0;
+            options.render();
+            await refreshDigitalQuote(parts, state, options);
+            return;
+          }
+        }
+      } catch (error) {
+        var payload = error && error.payload;
+        if (payload && payload.status === "not_started") {
+          state.pendingReference = "";
+          state.requestId = "";
+          state.message = payload.error || error.message || "The order was not started.";
+          state.messageKind = "error";
+          saveDigitalPendingReference(options.storageKey, "");
+        } else {
+          state.pendingReference = requestId;
+          state.requestId = requestId;
+          state.message = "Sparkle could not confirm the response yet. Your order may already have been submitted. Check its status before trying again.";
+          state.messageKind = "warning";
+          saveDigitalPendingReference(options.storageKey, requestId);
+        }
+      } finally {
+        state.busy = false;
+        options.render();
+      }
+    });
+
+    var check = parts.details.querySelector("[data-sag-digital-check]");
+    if (check) check.addEventListener("click", async function () {
+      if (!state.pendingReference || state.busy) return;
+      state.busy = true;
+      state.message = "Checking the supplier’s latest order status…";
+      state.messageKind = "info";
+      options.render();
+      var reference = state.pendingReference;
+      try {
+        var result = await invokeResellPurchase({ action: "check", reference: reference });
+        if (result && (result.success === true || ["successful", "success", "completed"].includes(String(result.status || "").toLowerCase()))) {
+          state.pendingReference = "";
+          state.requestId = "";
+          state.codes = Array.isArray(result.codes) ? result.codes : [];
+          state.message = options.type === "gift_card"
+            ? (state.codes.length ? "Purchase successful. Your gift card codes are shown below." : "Gift card order completed.")
+            : "Game top-up delivery is confirmed.";
+          state.messageKind = "success";
+          saveDigitalPendingReference(options.storageKey, "");
+        } else if (result && result.status === "refunded") {
+          state.pendingReference = "";
+          state.requestId = "";
+          state.message = result.error || "Your Sparkle wallet has been refunded.";
+          state.messageKind = "warning";
+          saveDigitalPendingReference(options.storageKey, "");
+        } else if (result && result.status === "not_found") {
+          state.pendingReference = "";
+          state.requestId = reference;
+          state.message = "No reserved order was found. You can safely try again with this same reference.";
+          state.messageKind = "warning";
+          saveDigitalPendingReference(options.storageKey, "");
+        } else {
+          state.message = result && result.error || "The order is still processing. Your funds remain reserved.";
+          state.messageKind = "warning";
+        }
+      } catch (error) {
+        state.message = error && error.message ? error.message : "Order status is temporarily unavailable.";
+        state.messageKind = "warning";
+      } finally {
+        state.busy = false;
+        options.render();
+      }
+    });
+    updateDigitalCheckoutControls(parts, state, options);
+  }
+
+
   function renderProductLine(mode, game, line) {
     var products = Array.isArray(line.products) ? line.products : [];
     var requirements = Array.isArray(line.requirements) ? line.requirements : [];
@@ -1029,7 +1297,7 @@
           '<h4>' + escapeHtml(product.name || product.productID || "Product") + '</h4>' +
           '<div class="sag-product-price">' + (sell == null ? 'Price unavailable' : formatNaira(sell)) + '</div>' +
           '<div class="sag-product-meta">' + (product.stockCount == null ? (mode === "gamesTopup" ? 'Live supplier listing · quantity not published' : 'Stock count not supplied by supplier') : 'Stock remaining: ' + escapeHtml(String(product.stockCount))) + '</div>' +
-          '<button type="button" class="sag-disabled-buy" disabled>' + (product.inStock === true ? 'Checkout coming soon' : stock.label) + '</button>' +
+          '<div class="sag-product-meta sag-product-order-note">' + (product.inStock === true ? 'Select a region and option to continue' : stock.label) + '</div>' +
           '</article>';
       }).join("") + '</div></section>';
   }
@@ -1095,7 +1363,7 @@
           var key = (field || label).toLowerCase();
           if (!key || requirementKeys[key]) return;
           requirementKeys[key] = true;
-          requirements.push({ field: field || label, label: label });
+          requirements.push({ field: field || label, label: label, required: requirement.required !== false });
         });
         (Array.isArray(line.products) ? line.products : []).forEach(function (product) {
           var stockCount = product.stockCount == null ? null : Number(product.stockCount);
@@ -1111,8 +1379,8 @@
             // Keep stockCount null when ReSellCodes does not publish an inventory quantity.
             inStock: product.inStock === false ? false : true,
             stockCount: Number.isFinite(stockCount) ? stockCount : null,
-            minQuantity: Math.min(100, Math.floor(minQuantity)),
-            maxQuantity: Math.min(100, Math.floor(maxQuantity))
+            minQuantity: 1,
+            maxQuantity: 1
           });
         });
       });
@@ -1127,14 +1395,14 @@
         ? products.findIndex(function (product) { return product.id === preserveState.selectedProductId; }) : -1;
       var initialIndex = preservedIndex >= 0 ? preservedIndex : (firstAvailable >= 0 ? firstAvailable : 0);
       var initialProduct = products[initialIndex];
-      var initialQuantity = initialProduct && initialProduct.maxQuantity >= initialProduct.minQuantity ? initialProduct.minQuantity : 1;
-      var requestedQuantity = Number(preserveState && preserveState.quantity);
-      if (Number.isFinite(requestedQuantity) && requestedQuantity > 0 && initialProduct && initialProduct.inStock !== false) {
-        initialQuantity = Math.max(initialProduct.minQuantity, Math.min(initialProduct.maxQuantity, Math.floor(requestedQuantity)));
-      }
+      var initialQuantity = 1;
       var restoredFields = preserveState && preserveState.fieldValues && typeof preserveState.fieldValues === "object"
         ? Object.assign(Object.create(null), preserveState.fieldValues) : Object.create(null);
-      var state = { selected: initialIndex, selectedProductId: initialProduct && initialProduct.id, quantity: initialQuantity, fieldValues: restoredFields };
+      var checkoutStorageKey = "thesparkle:resellcodes:topup:" + String(regionId);
+      var restoredPending = readDigitalPendingReference(checkoutStorageKey);
+      var state = { selected: initialIndex, selectedProductId: initialProduct && initialProduct.id, quantity: 1,
+        fieldValues: restoredFields, pin: "", quote: null, quoteAt: 0, quoteLoading: false, quoteSequence: 0,
+        busy: false, requestId: restoredPending, pendingReference: restoredPending, message: "", messageKind: "", codes: [] };
       var notice = "Enter the required player or account details for " + String(brand.name) +
         " in " + String(region.name) + ". Check the recipient details and selected package carefully before continuing.";
 
@@ -1144,6 +1412,25 @@
         var value = Number(raw);
         return Number.isFinite(value) ? value : null;
       }
+
+      var checkoutOptions = {
+        type: "topup",
+        storageKey: checkoutStorageKey,
+        quoteKey: function () { var item = products[state.selected] || products[0]; return "topup:" + String(item && item.id) + ":1"; },
+        makeQuoteBody: function () { var item = products[state.selected] || products[0]; return { type: "topup", category_id: String(regionId), offer_id: String(item && item.id) }; },
+        makePurchaseBody: function () { var item = products[state.selected] || products[0]; return { type: "topup", category_id: String(regionId), offer_id: String(item && item.id), fields: state.fieldValues }; },
+        validate: function () {
+          for (var i = 0; i < requirements.length; i++) {
+            var requirement = requirements[i];
+            var key = requirement.field || requirement.label;
+            if (requirement.required !== false && !String(state.fieldValues[key] || "").trim()) {
+              return "Enter " + String(requirement.label || key) + ".";
+            }
+          }
+          return "";
+        },
+        render: renderTopupOrderScreen
+      };
 
       function renderTopupOrderScreen() {
         var selected = products[state.selected] || products[0];
@@ -1188,23 +1475,18 @@
           '<div class="sag-order-notice">' + escapeHtml(notice) + '</div>' +
           requirementMarkup +
           '<div class="sag-denom-section-label sag-quantity-label">QUANTITY</div>' +
-          '<div class="sag-quantity-row"><div class="sag-quantity-stepper">' +
-          '<button type="button" data-sag-topup-quantity="-1" aria-label="Decrease quantity"' +
-          (state.quantity <= selected.minQuantity ? ' disabled' : '') + '>−</button>' +
-          '<strong>' + state.quantity + '</strong>' +
-          '<button type="button" data-sag-topup-quantity="1" aria-label="Increase quantity"' +
-          (selected.inStock === false || state.quantity >= selected.maxQuantity ? ' disabled' : '') + '>+</button></div>' +
-          '<div class="sag-stock-count"><span>' + (selected.stockCount != null ? 'In stock' : 'Availability') + '</span><strong>' + escapeHtml(stockLabel) + '</strong></div></div>' +
+          '<div class="sag-quantity-row"><div class="sag-stock-count"><span>Per order</span><strong>1 top-up</strong></div>' +
+          '<div class="sag-stock-count"><span>Availability</span><strong>' + escapeHtml(stockLabel) + '</strong></div></div>' +
           '<div class="sag-order-summary">' +
           '<div class="sag-order-summary-row"><span><i>🎮</i>Package</span><strong>' + escapeHtml(selected.name) + '</strong></div>' +
           '<div class="sag-order-summary-row"><span><i>🏷</i>Per top-up</span><strong>' +
-          (selected.price == null ? 'Price unavailable' : formatNaira(selected.price)) + '</strong></div>' +
+          (state.quote != null ? formatNaira(state.quote) : (selected.price == null ? 'Price unavailable' : formatNaira(selected.price))) + '</strong></div>' +
           '<div class="sag-order-summary-row"><span><i>▣</i>Balance</span><strong>' +
           (balance == null ? 'Unavailable' : formatNaira(balance)) + '</strong></div>' +
-          '<div class="sag-order-summary-row sag-order-total"><span>Total (' + state.quantity + ' item' +
-          (state.quantity === 1 ? '' : 's') + ')</span><strong>' +
-          (total == null ? 'Price unavailable' : formatNaira(total)) + '</strong></div></div>' +
-          '<p class="sag-denom-footnote">This is an order preview only. Game and app top-up checkout is not enabled yet.</p></section>';
+          '<div class="sag-order-summary-row sag-order-total"><span>Final total</span><strong>' +
+          (state.quote != null ? formatNaira(state.quote) : (state.quoteLoading ? 'Verifying…' : 'Refresh price')) + '</strong></div></div>' +
+          '<p class="sag-denom-footnote">Game top-ups are processed one at a time. Confirm the player or account details before paying.</p>' +
+          digitalCheckoutMarkup(state) + '</section>';
 
         var search = document.getElementById("sagTopupDenomSearch");
         if (search) search.addEventListener("input", function () {
@@ -1222,11 +1504,14 @@
         parts.details.querySelectorAll("[data-sag-topup-field]").forEach(function (input) {
           input.addEventListener("input", function () {
             state.fieldValues[input.getAttribute("data-sag-topup-field")] = input.value;
+            updateDigitalCheckoutControls(parts, state, checkoutOptions);
           });
         });
+        wireDigitalCheckout(parts, state, checkoutOptions);
       }
 
       renderTopupOrderScreen();
+      refreshDigitalQuote(parts, state, checkoutOptions);
       parts.details.__sagTopupState = state;
       parts.details.addEventListener("click", function topupOrderActions(event) {
         if (parts.details.__sagTopupState !== state) {
@@ -1238,20 +1523,16 @@
           state.selected = Number(denominationButton.getAttribute("data-sag-topup-denom-index"));
           var nextProduct = products[state.selected];
           state.selectedProductId = nextProduct && nextProduct.id;
-          state.quantity = nextProduct && nextProduct.maxQuantity >= nextProduct.minQuantity
-            ? nextProduct.minQuantity : 1;
+          state.quantity = 1;
+          state.pin = "";
+          state.message = "";
+          state.codes = [];
           renderTopupOrderScreen();
+          refreshDigitalQuote(parts, state, checkoutOptions);
           return;
         }
         var quantityButton = event.target.closest("[data-sag-topup-quantity]");
-        if (quantityButton) {
-          var chosen = products[state.selected];
-          if (!chosen || chosen.inStock === false) return;
-          var next = Math.max(chosen.minQuantity, state.quantity + Number(quantityButton.getAttribute("data-sag-topup-quantity")));
-          next = Math.min(next, chosen.maxQuantity);
-          state.quantity = next;
-          renderTopupOrderScreen();
-        }
+        if (quantityButton) return;
       });
     } catch (error) {
       if (selectedDetails.gamesTopup !== requestKey) return;
@@ -1351,7 +1632,20 @@
       if (Number.isFinite(requestedQuantity) && requestedQuantity > 0 && initialProduct && initialProduct.inStock !== false) {
         initialQuantity = Math.max(initialProduct.minQuantity, Math.min(initialProduct.maxQuantity, Math.floor(requestedQuantity)));
       }
-      var state = { selected: initialIndex, selectedProductId: initialProduct && initialProduct.id, quantity: initialQuantity };
+      var checkoutStorageKey = "thesparkle:resellcodes:gift:" + String(region.id);
+      var restoredPending = readDigitalPendingReference(checkoutStorageKey);
+      var state = { selected: initialIndex, selectedProductId: initialProduct && initialProduct.id, quantity: initialQuantity,
+        pin: "", quote: null, quoteAt: 0, quoteLoading: false, quoteSequence: 0, busy: false,
+        requestId: restoredPending, pendingReference: restoredPending, message: "", messageKind: "", codes: [] };
+      var checkoutOptions = {
+        type: "gift_card",
+        storageKey: checkoutStorageKey,
+        quoteKey: function () { var item = products[state.selected] || products[0]; return "gift:" + String(item && item.id) + ":" + String(state.quantity); },
+        makeQuoteBody: function () { var item = products[state.selected] || products[0]; return { type: "gift_card", category_id: String(region.id), card_id: String(item && item.id), quantity: state.quantity }; },
+        makePurchaseBody: function () { var item = products[state.selected] || products[0]; return { type: "gift_card", category_id: String(region.id), card_id: String(item && item.id), quantity: state.quantity }; },
+        validate: function () { return ""; },
+        render: renderDenominationScreen
+      };
       var escapedRegion = escapeHtml(region.name);
       var notice = 'Only redeem this gift card in the supported ' + escapedRegion +
         ' store or account region. Check the region and denomination carefully before continuing.';
@@ -1397,9 +1691,10 @@
           '<div class="sag-order-summary-row"><span><i>🎁</i>Denomination</span><strong>' + escapeHtml(selected.name) + '</strong></div>' +
           '<div class="sag-order-summary-row"><span><i>🏷</i>Per card</span><strong>' + (selected.price == null ? 'Price unavailable' : formatNaira(selected.price)) + '</strong></div>' +
           '<div class="sag-order-summary-row"><span><i>▣</i>Balance</span><strong>' + (balance == null ? 'Unavailable' : formatNaira(balance)) + '</strong></div>' +
-          '<div class="sag-order-summary-row sag-order-total"><span>Total (' + state.quantity + ' card' + (state.quantity === 1 ? '' : 's') + ')</span><strong>' +
-          (total == null ? 'Price unavailable' : formatNaira(total)) + '</strong></div></div>' +
-          '<p class="sag-denom-footnote">This is an order preview only. Gift card checkout is not enabled yet.</p></section>';
+          '<div class="sag-order-summary-row sag-order-total"><span>Final total (' + state.quantity + ' card' + (state.quantity === 1 ? '' : 's') + ')</span><strong>' +
+          (state.quote != null ? formatNaira(state.quote) : (state.quoteLoading ? 'Verifying…' : 'Refresh price')) + '</strong></div></div>' +
+          '<p class="sag-denom-footnote">Check the selected country and card denomination carefully before paying.</p>' +
+          digitalCheckoutMarkup(state) + '</section>';
 
         var search = document.getElementById("sagDenomSearch");
         if (search) search.addEventListener("input", function () {
@@ -1413,8 +1708,10 @@
           var empty = document.getElementById("sagDenomNoResults");
           if (empty) empty.hidden = visible > 0;
         });
+        wireDigitalCheckout(parts, state, checkoutOptions);
       }
       renderDenominationScreen();
+      refreshDigitalQuote(parts, state, checkoutOptions);
       parts.details.__sagDenomState = state;
       parts.details.addEventListener("click", function denominationActions(event) {
         if (parts.details.__sagDenomState !== state) {
@@ -1428,7 +1725,11 @@
           state.selectedProductId = nextProduct && nextProduct.id;
           state.quantity = nextProduct && nextProduct.maxQuantity >= nextProduct.minQuantity
             ? nextProduct.minQuantity : 1;
+          state.pin = "";
+          state.message = "";
+          state.codes = [];
           renderDenominationScreen();
+          refreshDigitalQuote(parts, state, checkoutOptions);
           return;
         }
         var quantityButton = event.target.closest("[data-sag-quantity]");
@@ -1440,6 +1741,7 @@
           next = Math.min(next, chosen.maxQuantity);
           state.quantity = next;
           renderDenominationScreen();
+          refreshDigitalQuote(parts, state, checkoutOptions);
         }
       });
     } catch (error) {
@@ -1934,6 +2236,17 @@
         "#dashboard #giftCardsPage .sag-order-summary-row.sag-order-total{border-bottom:0;font-weight:700}",
         "#dashboard #giftCardsPage .sag-order-total>span,#dashboard #giftCardsPage .sag-order-total strong{color:#111827}",
         "#dashboard #giftCardsPage .sag-denom-footnote{margin:10px 0 0;color:#9ca3af;font-size:10px;line-height:1.45}",
+        "#dashboard .sag-digital-checkout{margin-top:12px;padding:12px;border:1px solid #dfe6f1;border-radius:12px;background:#fff}",
+        "#dashboard .sag-digital-pin-label{display:block;margin:8px 0 10px;color:#344054;font-size:11px;font-weight:700}",
+        "#dashboard .sag-digital-pin-label input{display:block;width:100%;height:42px;box-sizing:border-box;margin-top:6px;padding:0 12px;border:1px solid #d0d5dd;border-radius:9px;background:#fff;color:#111827;font-size:16px;letter-spacing:.18em}",
+        "#dashboard .sag-digital-purchase-button{display:block;width:100%;min-height:42px;margin-top:10px;border:0;border-radius:9px;background:#1768ed;color:#fff;font-size:12px;font-weight:800;cursor:pointer}",
+        "#dashboard .sag-digital-purchase-button:disabled{opacity:.5;cursor:not-allowed}",
+        "#dashboard .sag-digital-check-button{display:block;width:100%;min-height:38px;margin-top:8px;border:1px solid #d0d5dd;border-radius:9px;background:#fff;color:#344054;font-size:11px;font-weight:750}",
+        "#dashboard .sag-digital-check-button[hidden]{display:none}",
+        "#dashboard .sag-digital-purchase-status{margin-top:9px;color:#667085;font-size:10px;line-height:1.45;overflow-wrap:anywhere}",
+        "#dashboard .sag-digital-purchase-status.is-success{color:#087443}#dashboard .sag-digital-purchase-status.is-error{color:#b42318}#dashboard .sag-digital-purchase-status.is-warning{color:#946200}",
+        "#dashboard .sag-digital-codes{margin-top:10px;padding:10px;border-radius:9px;background:#f0fdf4;color:#166534;font-size:11px}",
+        "#dashboard .sag-digital-code{margin-top:6px;padding:8px;border:1px solid #bbf7d0;border-radius:7px;background:#fff;color:#111827;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere;user-select:all}",
         "@media(max-width:360px){#dashboard #giftCardsPage .sag-denom-card,#dashboard #giftCardsPage .sag-order-card{padding:11px}#dashboard #giftCardsPage .sag-quantity-row{gap:7px}#dashboard #giftCardsPage .sag-stock-count{padding:0 7px;font-size:10px}}",
         "#dashboard #giftCardsPage .sag-gift-toolbar{display:block;margin:0 0 14px}",
         "#dashboard #giftCardsPage .sag-gift-search-wrap{position:relative;width:100%}",
