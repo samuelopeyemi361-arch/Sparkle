@@ -1135,7 +1135,7 @@
       : '<span class="sag-region-brand-thumb sag-region-brand-thumb-fallback">🎮</span>';
     var detailRefreshMarkup = '<button type="button" class="sag-refresh sag-detail-refresh" data-sag-refresh-catalogue="gamesTopup" aria-label="Refresh game catalogue"><svg class="sag-refresh-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5"/><path d="M19.1 12a7.2 7.2 0 1 1-1.8-5.1L20 9"/></svg></button>';
     var header = '<div class="sag-denom-backbar"><button type="button" class="sag-denom-back" data-sag-back="gamesTopup"><span class="sag-denom-back-icon" aria-hidden="true">‹</span><span>All regions</span></button>' + detailRefreshMarkup +
-      catalogueShareButton("gamesTopup", brandId, regionId) + '</div>' +
+      '</div>' +
       '<div class="sag-denom-context">' + thumb + '<div class="sag-denom-context-copy"><h2>' +
       escapeHtml(brand.name) + '</h2><p>' + escapeHtml(regionLabel) + '</p></div></div>';
 
@@ -1366,7 +1366,7 @@
       ? String(region.code).trim().toUpperCase() : "";
     var regionLabel = regionCode ? regionCode + " · " + region.name : region.name;
     var header = '<div class="sag-denom-backbar"><button type="button" class="sag-denom-back" data-sag-back="giftCards"><span class="sag-denom-back-icon" aria-hidden="true">‹</span><span>All regions</span></button>' +
-      catalogueShareButton("giftCards", brandId, regionId) + '</div>' +
+      '</div>' +
       '<div class="sag-denom-context">' + brandThumb + '<div class="sag-denom-context-copy"><h2>' +
       escapeHtml(brand.name) + '</h2><p>' + escapeHtml(regionLabel) + '</p></div></div>';
     parts.details.innerHTML = header + '<div class="sag-loading"><span class="sag-spinner"></span><span>Loading denominations and checking stock…</span></div>';
@@ -1552,7 +1552,7 @@
     function header() {
       return '<div class="sag-details-head"><button type="button" class="sag-back-button" data-sag-back="' + mode + '">← Back to catalogue</button><div><span class="sag-kicker">' + (mode === "giftCards" ? 'GIFT CARD BRAND' : 'GAME & APP TOP-UP') + '</span><h2>' + escapeHtml(game.name) + '</h2>' +
         '<p>' + escapeHtml(game.note || (mode === "giftCards" ? 'Choose a country and denomination.' : 'Choose your region and top-up package.')) + '</p></div>' +
-        catalogueShareButton(mode, gameId, null) + '</div>';
+        '</div>';
     }
 
     var cacheKey = String(gameId);
@@ -1598,7 +1598,7 @@
       }
       parts.details.innerHTML =
         '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="' + mode + '"><span class="sag-region-back-icon" aria-hidden="true">‹</span><span>All brands</span></button>' +
-          catalogueShareButton(mode, cacheKey, null) + '</div>' +
+          '</div>' +
         '<div class="sag-region-context">' + brandThumb +
           '<div class="sag-region-context-copy"><h2>' + escapeHtml(game.name) + '</h2>' +
           '<p>Pick a region · ' + regions.length + (regions.length === 1 ? ' region' : ' regions') + '</p></div></div>' +
@@ -1855,8 +1855,8 @@
     }
 
     var pagesHtml = [
-      '<section class="page" id="gamesTopupPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="gamesTopup">‹</button><h1>Games &amp; App Top Up</h1></div><div class="sag-toolbar sag-gift-toolbar"><div class="sag-search-wrap sag-gift-search-wrap"><span class="sag-gift-search-icon" aria-hidden="true">⌕</span><input id="sagGamesSearch" class="sag-search" type="search" placeholder="Search a game or app" autocomplete="off" aria-label="Search games and apps"></div><button type="button" class="sag-refresh" id="sagGamesRefresh" aria-label="Refresh catalogue"><svg class="sag-refresh-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5"/><path d="M19.1 12a7.2 7.2 0 1 1-1.8-5.1L20 9"/></svg></button>' + catalogueShareButton("gamesTopup", "", "", "Share page") + '</div><div id="sagGamesStatus" class="sag-status" aria-live="polite"></div><div id="sagGamesList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGamesDetails" hidden></div><div class="sag-catalogue-foot">Catalogue checks are read-only. No wallet money is deducted while browsing.</div></div></section>',
-      '<section class="page" id="giftCardsPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="giftCards">‹</button><h1>Gift cards</h1></div><div class="sag-toolbar sag-gift-toolbar"><div class="sag-search-wrap sag-gift-search-wrap"><span class="sag-gift-search-icon" aria-hidden="true">⌕</span><input id="sagGiftSearch" class="sag-search" type="search" placeholder="Search a brand" autocomplete="off" aria-label="Search a gift card brand"></div>' + catalogueShareButton("giftCards", "", "", "Share page") + '</div><div id="sagGiftStatus" class="sag-status" aria-live="polite"></div><div id="sagGiftList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGiftDetails" hidden></div><div class="sag-catalogue-foot">Country and denomination availability is confirmed by the supplier. Browsing does not deduct wallet money.</div></div></section>'
+      '<section class="page" id="gamesTopupPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="gamesTopup">‹</button><h1>Games &amp; App Top Up</h1></div><div class="sag-toolbar sag-gift-toolbar"><div class="sag-search-wrap sag-gift-search-wrap"><span class="sag-gift-search-icon" aria-hidden="true">⌕</span><input id="sagGamesSearch" class="sag-search" type="search" placeholder="Search a game or app" autocomplete="off" aria-label="Search games and apps"></div><button type="button" class="sag-refresh" id="sagGamesRefresh" aria-label="Refresh catalogue"><svg class="sag-refresh-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 7v5h-5"/><path d="M19.1 12a7.2 7.2 0 1 1-1.8-5.1L20 9"/></svg></button></div><div id="sagGamesStatus" class="sag-status" aria-live="polite"></div><div id="sagGamesList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGamesDetails" hidden></div><div class="sag-catalogue-foot">Catalogue checks are read-only. No wallet money is deducted while browsing.</div></div></section>',
+      '<section class="page" id="giftCardsPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="giftCards">‹</button><h1>Gift cards</h1></div><div class="sag-toolbar sag-gift-toolbar"><div class="sag-search-wrap sag-gift-search-wrap"><span class="sag-gift-search-icon" aria-hidden="true">⌕</span><input id="sagGiftSearch" class="sag-search" type="search" placeholder="Search a brand" autocomplete="off" aria-label="Search a gift card brand"></div></div><div id="sagGiftStatus" class="sag-status" aria-live="polite"></div><div id="sagGiftList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGiftDetails" hidden></div><div class="sag-catalogue-foot">Country and denomination availability is confirmed by the supplier. Browsing does not deduct wallet money.</div></div></section>'
     ];
     pagesHtml.forEach(function (html) {
       var holder = document.createElement("div");
@@ -1882,10 +1882,10 @@
         "#dashboard .sag-toolbar{display:flex;gap:8px;align-items:center;margin:8px 0 4px}",
         "#dashboard .sag-search-wrap{flex:1;min-width:0}",
         "#dashboard .sag-search{width:100%;height:42px;border:1px solid #e1e6ee;border-radius:11px;padding:0 12px;font-size:13px;background:#fff;color:#17233c;box-sizing:border-box}",
-        "#dashboard .sag-refresh,#dashboard .sag-back-button,#dashboard .sag-share-button{border:1px solid #e1e6ee;border-radius:10px;background:#fff;color:#1558c8;padding:9px 10px;font-weight:800;font-size:10px;cursor:pointer;white-space:nowrap}",
-        "#dashboard .sag-share-button{flex:0 0 auto;color:#1558c8;background:#f7faff;border-color:#d9e6fb}",
+        "#dashboard .sag-refresh,#dashboard .sag-back-button{border:1px solid #e1e6ee;border-radius:10px;background:#fff;color:#1558c8;padding:9px 10px;font-weight:800;font-size:10px;cursor:pointer;white-space:nowrap}",
+
         "#dashboard .sag-region-backbar,#dashboard .sag-denom-backbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}",
-        "#dashboard .sag-region-backbar .sag-share-button,#dashboard .sag-denom-backbar .sag-share-button{margin-left:auto}",
+
         "#dashboard .sag-status{font-size:11px;color:#667085;min-height:18px;margin:6px 0 10px;line-height:1.5}",
         "#dashboard .sag-status.is-success{color:#087443}#dashboard .sag-status.is-error{color:#b42318}#dashboard .sag-status.is-info{color:#536987}",
         "#dashboard .sag-brand-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}",
@@ -2166,7 +2166,7 @@
         "body.dark-mode #dashboard .sag-brand-copy h3,body.dark-mode #dashboard .sag-line-heading h3,body.dark-mode #dashboard .sag-details-head h2,body.dark-mode #dashboard .sag-product-card h4{color:#e5edfc}",
         "body.dark-mode #dashboard .sag-brand-mark,body.dark-mode #dashboard .sag-brand-image,body.dark-mode #dashboard .sag-empty,body.dark-mode #dashboard .sag-loading,body.dark-mode #dashboard .sag-catalogue-foot{background:#0d1c30;color:#a8b7cc;border-color:#273b59}",
         "body.dark-mode #dashboard .sag-search{background:#0f2036;color:#e5edfc;border-color:#30445f}",
-        "body.dark-mode #dashboard .sag-share-button{background:#102744;color:#b8d3ff;border-color:#2a4569}",
+
         "body.dark-mode #dashboard .sag-product-card.unavailable{background:#142238}body.dark-mode #dashboard .sag-product-card.unknown{background:#2a2618}"
       ].join("\n");
       document.head.appendChild(style);
@@ -2207,15 +2207,6 @@
       var openButton = event.target.closest("[data-sag-open]");
       if (openButton) {
         openGameDetails(openButton.getAttribute("data-sag-open"), openButton.getAttribute("data-game-id"));
-        return;
-      }
-      var shareButton = event.target.closest("[data-sag-share]");
-      if (shareButton) {
-        shareCatalogueLink(
-          shareButton.getAttribute("data-sag-share-mode") || "giftCards",
-          shareButton.getAttribute("data-sag-brand") || "",
-          shareButton.getAttribute("data-sag-region") || ""
-        );
         return;
       }
       var regionButton = event.target.closest("[data-sag-region]");
