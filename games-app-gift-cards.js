@@ -1297,7 +1297,7 @@
           '<h4>' + escapeHtml(product.name || product.productID || "Product") + '</h4>' +
           '<div class="sag-product-price">' + (sell == null ? 'Price unavailable' : formatNaira(sell)) + '</div>' +
           '<div class="sag-product-meta">' + (product.stockCount == null ? (mode === "gamesTopup" ? 'Live supplier listing · quantity not published' : 'Stock count not supplied by supplier') : 'Stock remaining: ' + escapeHtml(String(product.stockCount))) + '</div>' +
-          '<button type="button" class="sag-disabled-buy" disabled>' + (product.inStock === true ? 'Checkout coming soon' : stock.label) + '</button>' +
+          '<div class="sag-product-meta sag-product-order-note">' + (product.inStock === true ? 'Select a region and option to continue' : stock.label) + '</div>' +
           '</article>';
       }).join("") + '</div></section>';
   }
@@ -1363,7 +1363,7 @@
           var key = (field || label).toLowerCase();
           if (!key || requirementKeys[key]) return;
           requirementKeys[key] = true;
-          requirements.push({ field: field || label, label: label });
+          requirements.push({ field: field || label, label: label, required: requirement.required !== false });
         });
         (Array.isArray(line.products) ? line.products : []).forEach(function (product) {
           var stockCount = product.stockCount == null ? null : Number(product.stockCount);
@@ -1480,7 +1480,7 @@
           '<div class="sag-order-summary">' +
           '<div class="sag-order-summary-row"><span><i>🎮</i>Package</span><strong>' + escapeHtml(selected.name) + '</strong></div>' +
           '<div class="sag-order-summary-row"><span><i>🏷</i>Per top-up</span><strong>' +
-          (selected.price == null ? 'Price unavailable' : formatNaira(selected.price)) + '</strong></div>' +
+          (state.quote != null ? formatNaira(state.quote) : (selected.price == null ? 'Price unavailable' : formatNaira(selected.price))) + '</strong></div>' +
           '<div class="sag-order-summary-row"><span><i>▣</i>Balance</span><strong>' +
           (balance == null ? 'Unavailable' : formatNaira(balance)) + '</strong></div>' +
           '<div class="sag-order-summary-row sag-order-total"><span>Final total</span><strong>' +
