@@ -5853,7 +5853,11 @@ if(sparkleWelcomeUserId&&window.__sparkleLoginWelcomeShownUserId!==sparkleWelcom
     window.__sparklePendingLoginWelcome={user,name:welcomeName,userId:sparkleWelcomeUserId};
   }
 }
-showDashPage("home",document.querySelector('.sidebar-nav .nav-item'));
+// A repeated auth/session initialization must not force an already-open service
+// or profile screen back to Home. Only choose Home when no dashboard page is active.
+if(!document.querySelector("#dashboard .page.active")){
+  showDashPage("home",document.querySelector('.sidebar-nav .nav-item'));
+}
 
 
 let profile=null;
@@ -10515,6 +10519,8 @@ window.currentSparkleUser = null;
 window.__sparkleLoginWelcomeShownUserId = null;
 if(typeof sparkleAdminSetVisible === "function") sparkleAdminSetVisible(false);
 document.getElementById("dashboard").classList.remove("active");
+// Clear the previous account's selected screen so a fresh login starts on Home.
+document.querySelectorAll("#dashboard .page.active").forEach(page=>page.classList.remove("active"));
 document.getElementById("homepage").classList.remove("hidden");
 document.documentElement.classList.remove("sparkle-auth-pending");
 }
