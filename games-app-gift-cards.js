@@ -129,6 +129,41 @@
     return "";
   }
 
+  function getRegionIdentity(subcategory) {
+    var item = subcategory || {};
+    var rawRegion = String(item.region || item.country || item.name || item.title || "").trim();
+    var explicitCode = String(item.country_code || item.region_code || item.iso_code || item.code || "").trim().toUpperCase();
+    var code = /^[A-Z]{2}$/.test(explicitCode) ? explicitCode : "";
+    var normalizedRaw = rawRegion.toUpperCase();
+    if (!code && /^[A-Z]{2}$/.test(normalizedRaw)) code = normalizedRaw;
+    if (!code) {
+      var idMatch = String(item.category_id || item.id || item.slug || "").toUpperCase().match(/(?:^|[_-])([A-Z]{2})$/);
+      if (idMatch) code = idMatch[1];
+    }
+
+    var candidateName = String(item.country_name || item.region_name || item.country_label || item.name || item.title || "").trim();
+    if (!candidateName || candidateName.toUpperCase() === code || /^[A-Z]{2}$/.test(candidateName.toUpperCase())) {
+      candidateName = "";
+    }
+
+    var specialNames = { GB: "United Kingdom", UK: "United Kingdom", US: "United States", EU: "Europe", GLOBAL: "Global", WW: "Worldwide" };
+    var name = candidateName;
+    if (!name && code) {
+      name = specialNames[code] || "";
+      if (!name && typeof Intl !== "undefined" && typeof Intl.DisplayNames === "function") {
+        try {
+          name = new Intl.DisplayNames(["en"], { type: "region" }).of(code) || "";
+          if (name.toUpperCase() === code) name = "";
+        } catch (_) {}
+      }
+      if (!name) name = code;
+    }
+    if (!name) name = rawRegion || "Other region";
+    if (/^GLOBAL$/i.test(name)) name = "Global";
+    if (/^WORLDWIDE$/i.test(name)) name = "Worldwide";
+    return { code: code, name: name };
+  }
+
   function normalizeResellCategory(item, type) {
     var id = String(item.category_id || item.id || item.slug || "");
     if (!id) return null;
@@ -231,7 +266,7 @@
 
     var results = await Promise.all([
       resellCall("gift_card_brands"),
-      resellCall("topup_categories"),
+      resellCall("topup_categories").catch(function () { return null; }),
       resellCall("telegram_stars").catch(function () { return null; }),
       resellCall("telegram_premium").catch(function () { return null; }),
       resellCall("p2p_rate").catch(function () { return null; })
@@ -246,10 +281,11 @@
       var regions = subcategories.map(function (subcategory) {
         var id = String(subcategory.category_id || subcategory.id || subcategory.slug || "");
         if (!id) return null;
+        var identity = getRegionIdentity(subcategory);
         return {
           id: id,
-          name: String(subcategory.region || subcategory.country || subcategory.name || "Other region"),
-          code: String(subcategory.country_code || subcategory.region_code || subcategory.iso_code || subcategory.code || ""),
+          name: identity.name,
+          code: identity.code,
           flag: String(subcategory.flag_emoji || subcategory.flag || ""),
           image: normalizeMedia(subcategory.image || subcategory.icon || subcategory.logo || brandGroup.image || brandGroup.logo),
           source: subcategory
@@ -686,19 +722,27 @@
     var brand = catalogueCache && catalogueCache.games.find(function (item) {
       return String(item.gameID) === String(brandId);
     });
-    var group = resellCategoryIndex[String(brandId)];
+    var group = resellCategoryIndex[String(brandId)] || (brand ? {
+      id: String(brandId),
+      type: "gift_group",
+      source: brand.brandSource || { name: brand.name, image: brand.image },
+      name: String(brand.name || ""),
+      regions: Array.isArray(brand.regions) ? brand.regions : []
+    } : null);
     var region = group && Array.isArray(group.regions) ? group.regions.find(function (item) {
       return String(item.id) === String(regionId);
     }) : null;
-    if (!brand || !region || !parts.details) return;
+    if (!brand || !group || !region || !parts.details) return;
     selectedDetails.giftCards = String(brandId) + "::" + String(regionId);
 
-    var brandImage = normalizeMedia(brand.image || group.source.image || group.source.logo || region.image);
+    var groupSource = group.source || brand.brandSource || {};
+    var brandImage = normalizeMedia(brand.image || groupSource.image || groupSource.logo || region.image);
     var brandThumb = brandImage
       ? '<span class="sag-region-brand-thumb"><img src="' + escapeHtml(brandImage) + '" alt="" loading="lazy"></span>'
       : '<span class="sag-region-brand-thumb sag-region-brand-thumb-fallback">🎁</span>';
-    var regionCode = String(region.code || "").trim().toUpperCase().match(/[A-Z]{2}/);
-    var regionLabel = regionCode ? regionCode[0] : region.name;
+    var regionCode = /^[A-Z]{2}$/.test(String(region.code || "").trim().toUpperCase())
+      ? String(region.code).trim().toUpperCase() : "";
+    var regionLabel = regionCode ? regionCode + " · " + region.name : region.name;
     var header = '<div class="sag-denom-backbar"><button type="button" class="sag-denom-back" data-sag-back="giftCards">‹ All regions</button></div>' +
       '<div class="sag-denom-context">' + brandThumb + '<div class="sag-denom-context-copy"><h2>' +
       escapeHtml(brand.name) + '</h2><p>' + escapeHtml(regionLabel) + '</p></div></div>';
@@ -729,12 +773,22 @@
         if (currency && !denominationLabel.toUpperCase().includes(String(currency).toUpperCase())) {
           denominationLabel += " " + String(currency).toUpperCase();
         }
+        var minQuantity = Number(offer.min_quantity);
+        if (!Number.isFinite(minQuantity) || minQuantity < 1) minQuantity = 1;
+        minQuantity = Math.min(100, Math.floor(minQuantity));
+        var maxQuantity = Number(offer.max_quantity);
+        if (!Number.isFinite(maxQuantity) || maxQuantity < 1) maxQuantity = 100;
+        maxQuantity = Math.min(100, Math.floor(maxQuantity));
+        if (Number.isFinite(stockCount)) maxQuantity = Math.min(maxQuantity, Math.max(0, Math.floor(stockCount)));
+        if (inStock === false) maxQuantity = 0;
         return {
           id: String(offer.card_id || offer.offer_id || offer.id || offer.sku || index),
           name: denominationLabel,
           price: naira,
           inStock: inStock,
-          stockCount: Number.isFinite(stockCount) ? stockCount : null
+          stockCount: Number.isFinite(stockCount) ? stockCount : null,
+          minQuantity: minQuantity,
+          maxQuantity: maxQuantity
         };
       });
 
@@ -744,7 +798,10 @@
       }
 
       var firstAvailable = products.findIndex(function (product) { return product.inStock === true; });
-      var state = { selected: firstAvailable >= 0 ? firstAvailable : 0, quantity: 1 };
+      var initialProduct = products[firstAvailable >= 0 ? firstAvailable : 0];
+      var initialQuantity = initialProduct && initialProduct.maxQuantity >= initialProduct.minQuantity
+        ? initialProduct.minQuantity : 1;
+      var state = { selected: firstAvailable >= 0 ? firstAvailable : 0, quantity: initialQuantity };
       var escapedRegion = escapeHtml(region.name);
       var notice = 'Only redeem this gift card in the supported ' + escapedRegion +
         ' store or account region. Check the region and denomination carefully before continuing.';
@@ -777,10 +834,10 @@
           '<div class="sag-order-notice">' + escapeHtml(notice) + '</div>' +
           '<div class="sag-denom-section-label sag-quantity-label">QUANTITY</div>' +
           '<div class="sag-quantity-row"><div class="sag-quantity-stepper">' +
-          '<button type="button" data-sag-quantity="-1" aria-label="Decrease quantity"' + (state.quantity <= 1 ? ' disabled' : '') + '>−</button>' +
+          '<button type="button" data-sag-quantity="-1" aria-label="Decrease quantity"' + (state.quantity <= selected.minQuantity ? ' disabled' : '') + '>−</button>' +
           '<strong>' + state.quantity + '</strong>' +
           '<button type="button" data-sag-quantity="1" aria-label="Increase quantity"' +
-          (selected.stockCount != null && state.quantity >= selected.stockCount ? ' disabled' : '') + '>+</button></div>' +
+          (selected.inStock === false || state.quantity >= selected.maxQuantity ? ' disabled' : '') + '>+</button></div>' +
           '<div class="sag-stock-count"><span>In stock</span><strong>' + escapeHtml(stockLabel) + '</strong></div></div>' +
           '<div class="sag-order-summary">' +
           '<div class="sag-order-summary-row"><span><i>🎁</i>Denomination</span><strong>' + escapeHtml(selected.name) + '</strong></div>' +
@@ -813,7 +870,9 @@
         var denominationButton = event.target.closest("[data-sag-denom-index]");
         if (denominationButton) {
           state.selected = Number(denominationButton.getAttribute("data-sag-denom-index"));
-          state.quantity = 1;
+          var nextProduct = products[state.selected];
+          state.quantity = nextProduct && nextProduct.maxQuantity >= nextProduct.minQuantity
+            ? nextProduct.minQuantity : 1;
           renderDenominationScreen();
           return;
         }
@@ -821,8 +880,9 @@
         if (quantityButton) {
           var delta = Number(quantityButton.getAttribute("data-sag-quantity"));
           var chosen = products[state.selected];
-          var next = Math.max(1, state.quantity + delta);
-          if (chosen.stockCount != null) next = Math.min(next, Math.max(1, chosen.stockCount));
+          if (chosen.inStock === false) return;
+          var next = Math.max(chosen.minQuantity, state.quantity + delta);
+          next = Math.min(next, chosen.maxQuantity);
           state.quantity = next;
           renderDenominationScreen();
         }
@@ -868,8 +928,7 @@
         : '<span class="sag-region-brand-thumb sag-region-brand-thumb-fallback">🎁</span>';
       function regionCode(region) {
         var raw = String(region.code || "").trim().toUpperCase();
-        var match = raw.match(/[A-Z]{2}/);
-        return match ? match[0] : "";
+        return /^[A-Z]{2}$/.test(raw) ? raw : "";
       }
       function regionFlag(region) {
         var supplied = String(region.flag || "").trim();
