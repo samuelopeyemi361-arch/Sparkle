@@ -169,6 +169,14 @@ Deno.serve(async (req: Request) => {
       path = "/telegram/premium";
       cacheKey = "telegram-premium";
       break;
+    case "gift_card_brands":
+      path = "/gift-cards/brands";
+      cacheKey = "gift-card-brands";
+      break;
+    case "p2p_rate": {
+      const rate = await getP2PBuyRate();
+      return json({ success: true, action, data: rate });
+    }
     case "balance":
       path = "/me";
       cacheKey = "balance";
