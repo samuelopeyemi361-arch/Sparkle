@@ -324,7 +324,10 @@
         var id = String(subcategory.category_id || subcategory.id || subcategory.slug || "");
         if (!id) return null;
         var identity = getRegionIdentity(subcategory);
-        var regionName = identity.name;
+        var rawTopupRegion = String(subcategory.region || subcategory.country || "").trim();
+        var regionName = rawTopupRegion
+          ? (/^[A-Z]{2}$/i.test(rawTopupRegion) ? getRegionIdentity({ region: rawTopupRegion }).name : rawTopupRegion)
+          : identity.name;
         var variant = String(subcategory.variant || "").trim();
         if (variant) regionName += " · " + variant;
         resellCategoryIndex[id] = { id: id, type: "topup", source: subcategory, name: String(subcategory.name || regionName), note: String(subcategory.note || "") };
@@ -451,9 +454,9 @@
           games: savedCatalogue.games
         };
         catalogueCache.games.forEach(function (game) {
-          if (game && game.catalogueType === "gift_group" && Array.isArray(game.regions)) {
+          if (game && (game.catalogueType === "gift_group" || game.catalogueType === "topup_group") && Array.isArray(game.regions)) {
             resellCategoryIndex[String(game.gameID)] = {
-              id: String(game.gameID), type: "gift_group",
+              id: String(game.gameID), type: game.catalogueType,
               source: game.brandSource || { name: game.name, image: game.image },
               name: String(game.name || ""), regions: game.regions
             };
@@ -661,8 +664,9 @@
       var name = String(game && game.name || "");
       var type = String(game && game.catalogueType || "");
       var likelyGiftBrand = type === "gift_group" || type === "gift" || type === "telegram_stars" || type === "telegram_premium";
+      var likelyTopupBrand = type === "topup_group" || type === "topup";
       var candidate = loaded ? lines.length > 0 :
-        (mode === "giftCards" ? likelyGiftBrand : type === "topup");
+        (mode === "giftCards" ? likelyGiftBrand : likelyTopupBrand);
       return { game: game, lines: lines, loaded: loaded, candidate: candidate };
     }).filter(function (item) {
       var matchesSearch = !query || brandTitle(item.game, mode).toLowerCase().includes(query) ||
@@ -701,7 +705,7 @@
         });
       });
       var image = /^https?:\/\//i.test(String(game.image || "")) ? game.image : "";
-      var summary = game.catalogueType === "gift_group"
+      var summary = game.catalogueType === "gift_group" || game.catalogueType === "topup_group"
         ? Number(game.regionCount || 0) + (Number(game.regionCount || 0) === 1 ? " region" : " regions")
         : item.loaded
           ? regions.length + (regions.length === 1 ? ' region' : ' regions') + ' · ' +
