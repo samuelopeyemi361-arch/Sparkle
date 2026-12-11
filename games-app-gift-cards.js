@@ -898,13 +898,10 @@
           (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<span>' + escapeHtml(String(game.name || "?").slice(0, 1)) + '</span>') +
           '</span><span class="sag-gift-brand-copy"><span class="sag-gift-brand-title">' + escapeHtml(brandTitle(game, mode)) + '</span></span></button>';
       }
-      return '<article class="sag-brand-card">' +
-        '<div class="sag-brand-mark">' +
+      return '<button type="button" class="sag-brand-card sag-gift-brand-card" data-sag-open="gamesTopup" data-game-id="' + escapeHtml(game.gameID) + '">' +
+        '<span class="sag-brand-mark sag-gift-brand-art">' +
         (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<span>' + escapeHtml(String(game.name || "?").slice(0, 1)) + '</span>') +
-        '</div><div class="sag-brand-copy"><h3>' + escapeHtml(brandTitle(game, mode)) + '</h3>' +
-        '<p>' + summary + '</p>' +
-        '<strong>' + priceText + '</strong>' +
-        '<button type="button" class="sag-open-button" data-sag-open="' + escapeHtml(mode) + '" data-game-id="' + escapeHtml(game.gameID) + '">View options</button></div></article>';
+        '</span><span class="sag-gift-brand-copy"><span class="sag-gift-brand-title">' + escapeHtml(brandTitle(game, mode)) + '</span></span></button>';
     }).join("") + '</div>';
 
     setStatus(mode,
@@ -1247,7 +1244,7 @@
             (region.image || brandImage
               ? '<span class="sag-region-art"><img src="' + escapeHtml(region.image || brandImage) + '" alt="" loading="lazy"></span>'
               : '<span class="sag-region-art sag-region-choice-icon">' + (isTopupGroup ? '🎮' : '🎁') + '</span>') +
-            '<span class="sag-region-label"><span class="sag-region-flag" aria-hidden="true">' + (isTopupGroup ? '🎮' : escapeHtml(regionFlag(region))) + '</span>' +
+            '<span class="sag-region-label"><span class="sag-region-flag" aria-hidden="true">' + escapeHtml(regionFlag(region)) + '</span>' +
             (code ? '<strong>' + escapeHtml(code) + '</strong>' : '') +
             '<span class="sag-region-name">' + escapeHtml(region.name) + '</span></span></button>';
         }).join("") + '</div>';
@@ -1384,7 +1381,7 @@
     }
 
     var pagesHtml = [
-      '<section class="page" id="gamesTopupPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="gamesTopup">‹</button><h1>Games &amp; App Top Up</h1></div><p class="sag-page-intro">Choose a game or app to view available top-up options and supported account regions.</p><div class="sag-toolbar"><div class="sag-search-wrap"><input id="sagGamesSearch" class="sag-search" type="search" placeholder="Search games and apps" autocomplete="off"></div><button type="button" class="sag-refresh" id="sagGamesRefresh">↻ Refresh</button></div><div id="sagGamesStatus" class="sag-status" aria-live="polite"></div><div id="sagGamesList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGamesDetails" hidden></div><div class="sag-catalogue-foot">Catalogue checks are read-only. No wallet money is deducted while browsing.</div></div></section>',
+      '<section class="page" id="gamesTopupPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="gamesTopup">‹</button><h1>Games &amp; App Top Up</h1></div><div class="sag-toolbar sag-gift-toolbar"><div class="sag-search-wrap sag-gift-search-wrap"><span class="sag-gift-search-icon" aria-hidden="true">⌕</span><input id="sagGamesSearch" class="sag-search" type="search" placeholder="Search a game or app" autocomplete="off" aria-label="Search games and apps"></div><button type="button" class="sag-refresh" id="sagGamesRefresh" aria-label="Refresh catalogue">↻</button></div><div id="sagGamesStatus" class="sag-status" aria-live="polite"></div><div id="sagGamesList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGamesDetails" hidden></div><div class="sag-catalogue-foot">Catalogue checks are read-only. No wallet money is deducted while browsing.</div></div></section>',
       '<section class="page" id="giftCardsPage"><div class="service-page sag-page"><div class="data-topbar"><button class="data-back" type="button" data-sag-page-back="giftCards">‹</button><h1>Gift cards</h1></div><div class="sag-toolbar sag-gift-toolbar"><div class="sag-search-wrap sag-gift-search-wrap"><span class="sag-gift-search-icon" aria-hidden="true">⌕</span><input id="sagGiftSearch" class="sag-search" type="search" placeholder="Search a brand" autocomplete="off" aria-label="Search a gift card brand"></div></div><div id="sagGiftStatus" class="sag-status" aria-live="polite"></div><div id="sagGiftList"><div class="sag-loading"><span class="sag-spinner"></span><span>Loading catalogue…</span></div></div><div id="sagGiftDetails" hidden></div><div class="sag-catalogue-foot">Country and denomination availability is confirmed by the supplier. Browsing does not deduct wallet money.</div></div></section>'
     ];
     pagesHtml.forEach(function (html) {
@@ -1551,6 +1548,53 @@
         "body.dark-mode #dashboard #giftCardsPage .sag-brand-card.sag-gift-brand-card{background:#fff;border-color:#e5e7eb;color:#111827}",
         "body.dark-mode #dashboard #giftCardsPage .sag-gift-brand-title{color:#111827}",
         "body.dark-mode #dashboard #giftCardsPage .sag-brand-mark.sag-gift-brand-art{background:#f8f9fa}",
+
+        "#dashboard #gamesTopupPage .sag-page{max-width:760px;padding:0 2px 24px;background:#f8f9fa}",
+        "#dashboard #gamesTopupPage .data-topbar{margin-bottom:16px}",
+        "#dashboard #gamesTopupPage .data-topbar h1{font-size:22px;font-weight:750;letter-spacing:-.03em;color:#111827}",
+        "#dashboard #gamesTopupPage .sag-gift-toolbar{display:flex;align-items:center;gap:8px;margin:0 0 14px}",
+        "#dashboard #gamesTopupPage .sag-gift-search-wrap{position:relative;flex:1;width:100%;min-width:0}",
+        "#dashboard #gamesTopupPage .sag-gift-search-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:22px;line-height:1;color:#9ca3af;pointer-events:none}",
+        "#dashboard #gamesTopupPage .sag-search{height:44px;border:1px solid #e5e7eb;border-radius:10px;padding:0 13px 0 42px;background:#fff;color:#111827;font-size:14px;font-weight:400;box-shadow:none}",
+        "#dashboard #gamesTopupPage .sag-search::placeholder{color:#9ca3af;opacity:1}",
+        "#dashboard #gamesTopupPage .sag-refresh{width:44px;height:44px;flex:0 0 44px;padding:0;border:1px solid #e5e7eb;border-radius:10px;background:#fff;color:#6b7280;font-size:18px;box-shadow:none}",
+        "#dashboard #gamesTopupPage .sag-status.is-success{display:none}",
+        "#dashboard #gamesTopupPage .sag-brand-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}",
+        "#dashboard #gamesTopupPage .sag-brand-card.sag-gift-brand-card{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:10px;width:100%;min-width:0;padding:12px;border:1px solid #e5e7eb;border-radius:12px;background:#fff;box-shadow:none;color:#111827;text-align:left;cursor:pointer;font:inherit}",
+        "#dashboard #gamesTopupPage .sag-brand-card.sag-gift-brand-card:active{background:#f9fafb}",
+        "#dashboard #gamesTopupPage .sag-brand-mark.sag-gift-brand-art{display:grid;place-items:center;width:100%;height:auto;aspect-ratio:1/1;flex:0 0 auto;overflow:hidden;border-radius:9px;background:#f8f9fa}",
+        "#dashboard #gamesTopupPage .sag-brand-mark.sag-gift-brand-art .sag-brand-image{display:block;width:100%;height:100%;object-fit:contain;background:transparent}",
+        "#dashboard #gamesTopupPage .sag-brand-mark.sag-gift-brand-art>span{font-size:34px;font-weight:700;color:#6b7280}",
+        "#dashboard #gamesTopupPage .sag-gift-brand-copy{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden}",
+        "#dashboard #gamesTopupPage .sag-gift-brand-title{display:-webkit-box;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow:hidden;color:#111827;font-size:13px;font-weight:650;line-height:1.35;overflow-wrap:anywhere;word-break:normal;text-overflow:ellipsis;white-space:normal;-webkit-box-orient:vertical;-webkit-line-clamp:2}",
+        "#dashboard #gamesTopupPage .sag-region-backbar{margin:2px 0 15px}",
+        "#dashboard #gamesTopupPage .sag-region-back{border:0;background:transparent;color:#111827;padding:7px 2px;font:500 14px/1.3 inherit;cursor:pointer}",
+        "#dashboard #gamesTopupPage .sag-region-context{display:flex;align-items:center;gap:12px;margin:0 0 15px}",
+        "#dashboard #gamesTopupPage .sag-region-brand-thumb{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;overflow:hidden;border:1px solid #e5e7eb;border-radius:9px;background:#fff}",
+        "#dashboard #gamesTopupPage .sag-region-brand-thumb img{display:block;width:100%;height:100%;object-fit:contain}",
+        "#dashboard #gamesTopupPage .sag-region-brand-thumb-fallback{font-size:24px}",
+        "#dashboard #gamesTopupPage .sag-region-context-copy{min-width:0}",
+        "#dashboard #gamesTopupPage .sag-region-context-copy h2{margin:0 0 3px;color:#111827;font-size:18px;line-height:1.25;font-weight:700}",
+        "#dashboard #gamesTopupPage .sag-region-context-copy p{margin:0;color:#6b7280;font-size:12px;font-weight:400}",
+        "#dashboard #gamesTopupPage .sag-region-search-wrap{position:relative;margin:0 0 15px}",
+        "#dashboard #gamesTopupPage .sag-region-search-wrap>span{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:22px;line-height:1;color:#9ca3af;pointer-events:none}",
+        "#dashboard #gamesTopupPage .sag-region-search-wrap .sag-search{padding-left:42px}",
+        "#dashboard #gamesTopupPage .sag-region-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}",
+        "#dashboard #gamesTopupPage .sag-region-choice{display:flex;flex-direction:column;align-items:stretch;gap:10px;min-width:0;padding:12px;border:1px solid #e5e7eb;border-radius:12px;background:#fff;color:#111827;box-shadow:none;text-align:left;cursor:pointer;font:inherit}",
+        "#dashboard #gamesTopupPage .sag-region-art{display:grid;place-items:center;width:100%;aspect-ratio:1/1;overflow:hidden;border-radius:9px;background:#f8f9fa}",
+        "#dashboard #gamesTopupPage .sag-region-art img{display:block;width:100%;height:100%;object-fit:contain;background:transparent}",
+        "#dashboard #gamesTopupPage .sag-region-choice-icon{font-size:34px;color:#9ca3af}",
+        "#dashboard #gamesTopupPage .sag-region-label{display:flex;align-items:center;gap:7px;min-width:0;white-space:normal;overflow-wrap:anywhere;color:#111827;font-size:13px;font-weight:550;line-height:1.35}",
+        "#dashboard #gamesTopupPage .sag-region-flag{display:inline-grid;place-items:center;flex:0 0 21px;width:21px;height:15px;overflow:hidden;border-radius:3px;font-size:17px;line-height:1}",
+        "#dashboard #gamesTopupPage .sag-region-label strong{flex:0 0 auto;font-size:13px;font-weight:750;color:#111827}",
+        "#dashboard #gamesTopupPage .sag-region-name{min-width:0;overflow-wrap:anywhere}",
+        "#dashboard #gamesTopupPage .sag-region-choice[hidden]{display:none}",
+        "body.dark-mode #dashboard #gamesTopupPage .sag-page{background:transparent}",
+        "body.dark-mode #dashboard #gamesTopupPage .sag-brand-card.sag-gift-brand-card,body.dark-mode #dashboard #gamesTopupPage .sag-region-choice{background:#fff;border-color:#e5e7eb;color:#111827}",
+        "body.dark-mode #dashboard #gamesTopupPage .sag-gift-brand-title,body.dark-mode #dashboard #gamesTopupPage .sag-region-label,body.dark-mode #dashboard #gamesTopupPage .sag-region-label strong,body.dark-mode #dashboard #gamesTopupPage .sag-region-context-copy h2{color:#111827}",
+        "body.dark-mode #dashboard #gamesTopupPage .sag-region-art,body.dark-mode #dashboard #gamesTopupPage .sag-brand-mark.sag-gift-brand-art{background:#f8f9fa}",
+        "@media(max-width:360px){#dashboard #gamesTopupPage .sag-brand-grid,#dashboard #gamesTopupPage .sag-region-grid{gap:10px}#dashboard #gamesTopupPage .sag-brand-card.sag-gift-brand-card,#dashboard #gamesTopupPage .sag-region-choice{padding:9px}#dashboard #gamesTopupPage .sag-gift-brand-title,#dashboard #gamesTopupPage .sag-region-label{font-size:12px}}",
+
         "body.dark-mode #dashboard #giftCardsPage .data-topbar h1{color:#111827}",
         "@media(max-width:430px){#dashboard .sag-brand-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#dashboard .sag-brand-card{align-items:flex-start;flex-direction:column;gap:8px}#dashboard .sag-brand-mark{width:58px;height:58px;flex-basis:58px}#dashboard .sag-brand-copy{width:100%}#dashboard .sag-product-grid{grid-template-columns:1fr 1fr}#dashboard .sag-toolbar{gap:6px}#dashboard .sag-refresh{padding:9px;font-size:10px}}",
         "body.dark-mode #dashboard .sag-brand-card,body.dark-mode #dashboard .sag-line-card,body.dark-mode #dashboard .sag-product-card{background:#10213a;border-color:#273b59}",
