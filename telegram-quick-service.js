@@ -300,6 +300,18 @@
     return new Promise(function (resolve) { window.setTimeout(resolve, ms); });
   }
 
+  async function readTelegramInvokeError(error) {
+    try {
+      var context = error && error.context;
+      if (context && typeof context.clone === "function") {
+        var response = context.clone();
+        var payload = await response.json().catch(function () { return null; });
+        if (payload && typeof payload === "object") return payload;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   async function checkTelegramOrder(reference) {
     var result = await supabaseClient.functions.invoke("sparkle-telegram-purchase", {
       body: { action: "check", reference: reference }
@@ -409,12 +421,18 @@
       var result = await supabaseClient.functions.invoke("sparkle-telegram-purchase", { body: body });
       if (pinInput) pinInput.value = "";
       if (result.error) {
-        var checked = await checkTelegramOrder(reference).catch(function () { return null; });
-        if (checked && checked.status && checked.status !== "not_found") {
-          if (applyTelegramOrderResult(checked, reference) === "pending") pollTelegramOrder(reference, 5);
+        var errorPayload = await readTelegramInvokeError(result.error);
+        if (errorPayload && errorPayload.status === "not_started") {
+          setPurchaseStatus(errorPayload.error || "The Telegram request was not started. No wallet deduction was made.", "error");
+          if (errorPayload.refresh_required) await refreshServerQuote();
         } else {
-          savePendingReference(reference);
-          setPurchaseStatus(result.data && result.data.error || result.error.message || "The response is uncertain. Check this same reference before trying again: " + reference, "warning");
+          var checked = await checkTelegramOrder(reference).catch(function () { return null; });
+          if (checked && checked.status && checked.status !== "not_found") {
+            if (applyTelegramOrderResult(checked, reference) === "pending") pollTelegramOrder(reference, 5);
+          } else {
+            savePendingReference(reference);
+            setPurchaseStatus(errorPayload && errorPayload.error || result.error.message || "The response is uncertain. Check this same reference before trying again: " + reference, "warning");
+          }
         }
       } else {
         var response = result.data || {};
