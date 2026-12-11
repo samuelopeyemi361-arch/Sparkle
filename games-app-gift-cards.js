@@ -1098,7 +1098,7 @@
         parts.details.innerHTML =
           '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="' + mode + '">‹ All brands</button></div>' +
           '<div class="sag-region-context">' + brandThumb +
-            '<div class="sag-region-context-copy"><h2>' + escapeHtml(brand.name) + '</h2>' +
+            '<div class="sag-region-context-copy"><h2>' + escapeHtml(game.name) + '</h2>' +
             '<p>No supported regions are currently listed.</p></div></div>' +
           '<div class="sag-empty">The supplier has not returned any regions for this brand. Go back and refresh the catalogue.</div>';
         return;
@@ -1106,7 +1106,7 @@
       parts.details.innerHTML =
         '<div class="sag-region-backbar"><button type="button" class="sag-region-back" data-sag-back="' + mode + '">‹ All brands</button></div>' +
         '<div class="sag-region-context">' + brandThumb +
-          '<div class="sag-region-context-copy"><h2>' + escapeHtml(brand.name) + '</h2>' +
+          '<div class="sag-region-context-copy"><h2>' + escapeHtml(game.name) + '</h2>' +
           '<p>Pick a region · ' + regions.length + (regions.length === 1 ? ' region' : ' regions') + '</p></div></div>' +
         '<div class="sag-region-search-wrap"><span aria-hidden="true">⌕</span><input id="sagRegionSearch" class="sag-search" type="search" placeholder="Region" autocomplete="off" aria-label="Search region"></div>' +
         '<div class="sag-region-grid">' + regions.map(function (region) {
