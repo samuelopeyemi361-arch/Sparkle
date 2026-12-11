@@ -73,14 +73,14 @@ async function supplierGet(path: string, cacheKey: string) {
 
 
 async function supplierGetAllPages(path: string, cacheKey: string) {
-  const first = await supplierGet(`${path}?limit=100`, `${cacheKey}:page:1`) as Record<string, unknown>;
+  const first = await supplierGet(`${path}${path.includes("?") ? "&" : "?"}limit=100`, `${cacheKey}:page:1`) as Record<string, unknown>;
   const rows: unknown[] = Array.isArray(first.data) ? [...first.data] : [];
   let cursor = typeof first.next_cursor === "string" ? first.next_cursor : "";
   let page = 1;
   while (first.has_more === true && cursor && page < 30) {
     page += 1;
     const pageData = await supplierGet(
-      `${path}?limit=100&cursor=${encodeURIComponent(cursor)}`,
+      `${path}${path.includes("?") ? "&" : "?"}limit=100&cursor=${encodeURIComponent(cursor)}`,
       `${cacheKey}:page:${page}`
     ) as Record<string, unknown>;
     if (Array.isArray(pageData.data)) rows.push(...pageData.data);
@@ -199,8 +199,10 @@ Deno.serve(async (req: Request) => {
       cacheKey = "telegram-premium";
       break;
     case "gift_card_brands":
-      path = "/gift-cards/brands";
-      cacheKey = "gift-card-brands";
+      // Build brand/region groups from the documented categories endpoint.
+      // The supplier's /gift-cards/brands route is currently returning an HTML 404.
+      path = "/gift-cards/categories?q=";
+      cacheKey = "gift-card-brands-from-categories";
       break;
     case "p2p_rate": {
       try {
@@ -221,9 +223,52 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const data = ["gift_cards", "gift_card_brands", "topup_categories", "topup_brands"].includes(action)
+    let data = ["gift_cards", "gift_card_brands", "topup_categories", "topup_brands"].includes(action)
       ? await supplierGetAllPages(path, cacheKey)
       : await supplierGet(path, cacheKey);
+
+    if (action === "gift_card_brands") {
+      // Normalize supplier categories into one brand tile with regions beneath it.
+      // Supplier naming is inconsistent: some records expose brand/region fields,
+      // while others append the country to the category name.
+      const categories = Array.isArray((data as Record<string, unknown>)?.data)
+        ? (data as Record<string, unknown>).data as Array<Record<string, unknown>>
+        : [];
+      const groups = new Map<string, { brand: string; subcategories: Array<Record<string, unknown>>; image?: unknown }>();
+      const textValue = (value: unknown): string =>
+        typeof value === "string" || typeof value === "number" ? String(value).trim() : "";
+      const regionSuffix = /(?:\s*[-–—|:,]\s*|\s+)(United States(?: of America)?|USA|US|United Kingdom|UK|Canada|Australia|New Zealand|Germany|France|Italy|Spain|South Africa|Nigeria|Ghana|India|Japan|Singapore|UAE|United Arab Emirates|Saudi Arabia|Turkey|Brazil|Mexico|[A-Z]{2})\s*$/i;
+      for (const item of categories) {
+        const id = textValue(item.category_id || item.id || item.slug);
+        if (!id) continue;
+        const originalName = textValue(item.name || item.title || item.label || id);
+        const explicitBrand = textValue(item.brand_name || item.brand || item.brand_title || item.product_brand);
+        const explicitRegion = textValue(item.region_name || item.country_name || item.country || item.region);
+        const explicitCode = textValue(item.country_code || item.region_code || item.iso_code || item.code);
+        const suffix = originalName.match(regionSuffix);
+        let brand = explicitBrand || (suffix ? originalName.slice(0, suffix.index).trim() : originalName);
+        let region = explicitRegion || (suffix ? suffix[1].trim() : "") || explicitCode;
+        // Collapse common Apple/iTunes naming variants into one single brand tile.
+        if (/\b(apple|itunes|app\s*store)\b/i.test(brand)) brand = "Apple Gift Card";
+        const key = brand.toLocaleLowerCase().replace(/\s+/g, " ").trim();
+        if (!key) continue;
+        let group = groups.get(key);
+        if (!group) {
+          group = { brand, subcategories: [], image: item.image || item.icon || item.logo };
+          groups.set(key, group);
+        }
+        const regionLabel = region || originalName;
+        const codeMatch = explicitCode.match(/^[A-Za-z]{2}$/);
+        group.subcategories.push({
+          category_id: id,
+          name: originalName,
+          region: regionLabel,
+          country_code: codeMatch ? explicitCode.toUpperCase() : "",
+          image: item.image || item.icon || item.logo || group.image || null
+        });
+      }
+      data = { object: "gift_card_brands", total: groups.size, data: Array.from(groups.values()) };
+    }
     return json({ success: true, action, data });
   } catch (error) {
     const typed = error as Error & { status?: number };
