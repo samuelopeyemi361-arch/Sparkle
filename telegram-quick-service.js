@@ -184,13 +184,13 @@
     list.innerHTML =
       '<div class="tqs-product-grid">' +
         '<button type="button" class="tqs-product-card" data-telegram-product="stars">' +
-          '<span class="tqs-product-art tqs-stars-art" aria-hidden="true">✦</span>' +
+          '<span class="tqs-product-art tqs-stars-art"><img src="https://kupistars.ru/storage/278/conversions/6maOkCDFEO6RkUsaT3PnlR3rwtd8JH-metaNTU1NS5wbmc%3D--full.jpg" alt="Telegram Stars" loading="eager"></span>' +
           '<span class="tqs-product-name">' + starsTitle + '</span>' +
           '<span class="tqs-product-description">' + starsDescription + '</span>' +
           '<span class="tqs-product-action">Choose Stars <b>›</b></span>' +
         '</button>' +
         '<button type="button" class="tqs-product-card" data-telegram-product="premium">' +
-          '<span class="tqs-product-art tqs-premium-art" aria-hidden="true">♛</span>' +
+          '<span class="tqs-product-art tqs-premium-art"><img src="https://telegram.org/file/464001305/110b0/-bpC5P3HJp4.6317/a2b79589744c739331" alt="Telegram Premium" loading="eager"></span>' +
           '<span class="tqs-product-name">' + premiumTitle + '</span>' +
           '<span class="tqs-product-description">' + premiumDescription + '</span>' +
           '<span class="tqs-product-action">Choose Premium <b>›</b></span>' +
@@ -512,8 +512,7 @@
 
     details.innerHTML =
       '<div class="tqs-backbar"><button type="button" class="tqs-back" data-telegram-back>‹ Telegram services</button></div>' +
-      '<div class="tqs-context"><span class="tqs-context-art ' + (selectedProduct === "stars" ? "tqs-stars-art" : "tqs-premium-art") + '">' +
-        (selectedProduct === "stars" ? "✦" : "♛") + '</span><div><h2>' + title + '</h2><p>' + subtitle + '</p></div></div>' +
+      '<div class="tqs-context"><img class="tqs-telegram-logo" src="https://telegram.org/img/t_logo.png" alt="Telegram" width="42" height="42"><div><h2>' + title + '</h2><p>' + subtitle + '</p></div></div>' +
       '<section class="tqs-card"><div class="tqs-section-heading"><span>' +
         (selectedProduct === "stars" ? "SELECT STAR QUANTITY" : "CHOOSE SUBSCRIPTION") +
         '</span><span>PRICE</span></div>' + selection + '</section>' +
@@ -674,6 +673,8 @@
   function buildPage() {
     var dashboard = byId("dashboard");
     if (!dashboard || byId("telegramPage")) return;
+    // Keep the dynamic page inside dashboard main content, above its social footer.
+    var contentRoot = dashboard.querySelector(".dashbody > .wrap") || dashboard;
     var holder = document.createElement("div");
     holder.innerHTML =
       '<section class="page" id="telegramPage">' +
@@ -691,13 +692,16 @@
         '</div>' +
       '</section>';
     var page = holder.firstElementChild;
-    if (page) dashboard.appendChild(page);
+    if (page) contentRoot.appendChild(page);
 
     if (!byId("sparkle-telegram-service-style")) {
       var style = document.createElement("style");
       style.id = "sparkle-telegram-service-style";
       style.textContent = [
-        "#dashboard #telegramPage .tqs-page{max-width:760px;margin:0 auto;padding:0 2px 24px;background:#f8f9fa}",
+        "#dashboard #telegramPage{width:100%;max-width:100%;min-width:0;box-sizing:border-box;overflow-x:hidden}",
+        "#dashboard #telegramPage .tqs-page{width:100%;max-width:760px;min-width:0;box-sizing:border-box;overflow-x:hidden;margin:0 auto;padding:0 2px 24px;background:#f8f9fa}",
+        "#dashboard #telegramPage .tqs-page *{min-width:0;box-sizing:border-box}",
+        "#dashboard #telegramPage img{max-width:100%}",
         "#dashboard #telegramPage .data-topbar{display:flex;align-items:center;gap:10px;margin-bottom:12px}",
         "#dashboard #telegramPage .data-topbar h1{flex:1;min-width:0;margin:0;color:#111827;font-size:22px;font-weight:750;letter-spacing:-.03em}",
         "#dashboard #telegramPage .tqs-refresh{width:40px;height:40px;border:1px solid #e5e7eb;border-radius:10px;background:#fff;color:#6b7280;font-size:18px}",
@@ -708,7 +712,8 @@
         "#dashboard #telegramPage .tqs-status.is-error{color:#b42318}",
         "#dashboard #telegramPage .tqs-product-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}",
         "#dashboard #telegramPage .tqs-product-card{display:flex;flex-direction:column;align-items:stretch;gap:10px;min-width:0;padding:12px;border:1px solid #e5e7eb;border-radius:12px;background:#fff;color:#111827;text-align:left;box-shadow:none;cursor:pointer;font:inherit}",
-        "#dashboard #telegramPage .tqs-product-art{display:grid;place-items:center;width:100%;aspect-ratio:1/1;border-radius:9px;background:#f8f9fa;font-size:54px;font-weight:700}",
+        "#dashboard #telegramPage .tqs-product-art{display:grid;place-items:center;width:100%;aspect-ratio:4/3;overflow:hidden;border-radius:9px;background:#f8f9fa;font-size:54px;font-weight:700}",
+        "#dashboard #telegramPage .tqs-product-art img{display:block;width:100%;height:100%;max-width:100%;object-fit:contain;border-radius:9px}",
         "#dashboard #telegramPage .tqs-stars-art{color:#8a5cf6;background:linear-gradient(145deg,#f0eaff,#e7eaff)}",
         "#dashboard #telegramPage .tqs-premium-art{color:#c08b1d;background:linear-gradient(145deg,#fff4d8,#f7e8bb)}",
         "#dashboard #telegramPage .tqs-product-name{color:#111827;font-size:14px;font-weight:700;line-height:1.35}",
@@ -716,7 +721,8 @@
         "#dashboard #telegramPage .tqs-product-action{display:flex;justify-content:space-between;align-items:center;padding-top:8px;border-top:1px solid #f3f4f6;color:#4f46e5;font-size:11px;font-weight:700}",
         "#dashboard #telegramPage .tqs-backbar{margin:2px 0 14px}",
         "#dashboard #telegramPage .tqs-back{border:0;background:transparent;color:#111827;padding:7px 2px;font-size:14px;cursor:pointer}",
-        "#dashboard #telegramPage .tqs-context{display:flex;align-items:center;gap:11px;margin:0 0 16px}",
+        "#dashboard #telegramPage .tqs-context{display:flex;align-items:center;gap:11px;min-width:0;margin:0 0 16px}",
+        "#dashboard #telegramPage .tqs-context .tqs-telegram-logo{display:block;width:42px;height:42px;flex:0 0 42px;object-fit:contain;border:0;border-radius:50%}",
         "#dashboard #telegramPage .tqs-context-art{display:grid;place-items:center;width:48px;height:48px;flex:0 0 48px;border:1px solid #e5e7eb;border-radius:10px;font-size:26px}",
         "#dashboard #telegramPage .tqs-context h2{margin:0 0 3px;color:#111827;font-size:18px;line-height:1.25;font-weight:700}",
         "#dashboard #telegramPage .tqs-context p{margin:0;color:#6b7280;font-size:12px}",
@@ -752,7 +758,8 @@
         "body.dark-mode #dashboard #telegramPage .tqs-product-card,body.dark-mode #dashboard #telegramPage .tqs-card{background:#fff;border-color:#e5e7eb}",
         "body.dark-mode #dashboard #telegramPage .tqs-product-name,body.dark-mode #dashboard #telegramPage .tqs-context h2,body.dark-mode #dashboard #telegramPage .tqs-back,body.dark-mode #dashboard #telegramPage .tqs-summary-row strong{color:#111827}",
         "body.dark-mode #dashboard #telegramPage .tqs-field input{background:#fff;color:#111827;border-color:#e5e7eb}",
-        "@media(max-width:360px){#dashboard #telegramPage .tqs-product-grid{gap:10px}#dashboard #telegramPage .tqs-product-card,#dashboard #telegramPage .tqs-card{padding:10px}#dashboard #telegramPage .tqs-product-art{font-size:44px}#dashboard #telegramPage .tqs-product-name{font-size:13px}}"
+        "@media(max-width:380px){#dashboard #telegramPage .tqs-product-grid{gap:9px}#dashboard #telegramPage .tqs-product-card,#dashboard #telegramPage .tqs-card{padding:9px}#dashboard #telegramPage .tqs-product-name{font-size:12px}#dashboard #telegramPage .tqs-product-description{font-size:10px}}",
+        "@media(max-width:340px){#dashboard #telegramPage .tqs-product-grid{grid-template-columns:1fr}}"
       ].join("\n");
       document.head.appendChild(style);
     }
