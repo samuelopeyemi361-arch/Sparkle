@@ -683,9 +683,18 @@
     }) : null;
     if (!brand || !region || !parts.details) return;
     selectedDetails.giftCards = String(brandId) + "::" + String(regionId);
-    var header = '<div class="sag-details-head"><button type="button" class="sag-back-button" data-sag-back="giftCards">← Back to regions</button><div><span class="sag-kicker">GIFT CARD REGION</span><h2>' +
-      escapeHtml(brand.name) + ' · ' + escapeHtml(region.name) + '</h2><p>Supplier-confirmed denominations, selling prices and remaining stock.</p></div></div>';
-    parts.details.innerHTML = header + '<div class="sag-loading"><span class="sag-spinner"></span><span>Checking current prices and stock…</span></div>';
+
+    var brandImage = normalizeMedia(brand.image || group.source.image || group.source.logo || region.image);
+    var brandThumb = brandImage
+      ? '<span class="sag-region-brand-thumb"><img src="' + escapeHtml(brandImage) + '" alt="" loading="lazy"></span>'
+      : '<span class="sag-region-brand-thumb sag-region-brand-thumb-fallback">🎁</span>';
+    var regionCode = String(region.code || "").trim().toUpperCase().match(/[A-Z]{2}/);
+    var regionLabel = regionCode ? regionCode[0] : region.name;
+    var header = '<div class="sag-denom-backbar"><button type="button" class="sag-denom-back" data-sag-back="giftCards">‹ All regions</button></div>' +
+      '<div class="sag-denom-context">' + brandThumb + '<div class="sag-denom-context-copy"><h2>' +
+      escapeHtml(brand.name) + '</h2><p>' + escapeHtml(regionLabel) + '</p></div></div>';
+    parts.details.innerHTML = header + '<div class="sag-loading"><span class="sag-spinner"></span><span>Loading denominations and checking stock…</span></div>';
+
     try {
       var response = await resellCall("gift_card_offers", { category_id: region.id });
       var offers = unwrapList(response && (response.offers || response));
@@ -693,7 +702,7 @@
       if (!rate || !(Number(rate.rate_ngn) > 0)) {
         try { rate = await resellCall("p2p_rate"); resellP2PRate = rate; } catch (_) { rate = null; }
       }
-      var products = offers.map(function (offer) {
+      var products = offers.map(function (offer, index) {
         var usd = Number(offer.price_usd || offer.price || offer.amount_usd);
         var naira = Number.isFinite(usd) && usd > 0 && rate && Number(rate.rate_ngn) > 0
           ? Math.ceil(usd * Number(rate.rate_ngn)) : null;
@@ -702,21 +711,112 @@
           (offer.quantity_available != null ? offer.quantity_available :
           (offer.stock != null ? offer.stock : offer.quantity)));
         var stockCount = rawStock == null || rawStock === "" ? null : Number(rawStock);
-        var inStock = stockCount == null ? (offer.in_stock === false || offer.available === false ? false : null) : stockCount > 0;
+        var inStock = stockCount == null ? (offer.in_stock === false || offer.available === false ? false :
+          (offer.in_stock === true || offer.available === true ? true : null)) : stockCount > 0;
+        var denomination = offer.denomination || offer.card_value || offer.value || offer.amount ||
+          offer.name || offer.title || offer.label || "Gift card";
+        var currency = offer.currency_code || offer.currency || offer.currency_name || "";
+        var denominationLabel = String(denomination);
+        if (currency && !denominationLabel.toUpperCase().includes(String(currency).toUpperCase())) {
+          denominationLabel += " " + String(currency).toUpperCase();
+        }
         return {
-          productID: String(offer.card_id || offer.offer_id || offer.id || offer.sku || offer.name || offer.title || "gift-card"),
-          name: String(offer.name || offer.title || offer.label || offer.denomination || offer.card_value || "Gift card"),
+          id: String(offer.card_id || offer.offer_id || offer.id || offer.sku || index),
+          name: denominationLabel,
           price: naira,
           inStock: inStock,
-          stockCount: Number.isFinite(stockCount) ? stockCount : null,
-          kind: "pack",
-          image: normalizeMedia(offer.image || offer.icon)
+          stockCount: Number.isFinite(stockCount) ? stockCount : null
         };
       });
-      var line = { name: region.name, region: region.name, requirements: [], products: products };
-      parts.details.innerHTML = header + (products.length
-        ? renderProductLine("giftCards", { name: brand.name, image: brand.image }, line)
-        : '<div class="sag-empty">No denominations are currently listed for this region.</div>');
+
+      if (!products.length) {
+        parts.details.innerHTML = header + '<div class="sag-empty">No denominations are currently listed for this region.</div>';
+        return;
+      }
+
+      var firstAvailable = products.findIndex(function (product) { return product.inStock === true; });
+      var state = { selected: firstAvailable >= 0 ? firstAvailable : 0, quantity: 1 };
+      var escapedRegion = escapeHtml(region.name);
+      var notice = 'Only redeem this gift card in the supported ' + escapedRegion +
+        ' store or account region. Check the region and denomination carefully before continuing.';
+      function walletBalance() {
+        var node = document.getElementById("walletBalance");
+        var raw = node ? String(node.textContent || "").replace(/[^\d.,]/g, "").replace(/,/g, "") : "";
+        var value = Number(raw);
+        return Number.isFinite(value) ? value : null;
+      }
+      function renderDenominationScreen() {
+        var selected = products[state.selected] || products[0];
+        var total = selected && selected.price != null ? selected.price * state.quantity : null;
+        var stockLabel = selected.stockCount != null
+          ? selected.stockCount.toLocaleString("en-NG")
+          : (selected.inStock === true ? "Available" : (selected.inStock === false ? "0" : "Not supplied"));
+        var balance = walletBalance();
+        var rows = products.map(function (product, index) {
+          var priceText = product.price == null ? "—" : formatNaira(product.price);
+          return '<button type="button" class="sag-denom-row' + (index === state.selected ? ' is-selected' : '') +
+            '" data-sag-denom-index="' + index + '" aria-pressed="' + (index === state.selected ? 'true' : 'false') + '">' +
+            '<span class="sag-denom-name">' + escapeHtml(product.name) + '</span>' +
+            '<span class="sag-denom-price">' + escapeHtml(priceText) + '</span></button>';
+        }).join("");
+        parts.details.innerHTML = header +
+          '<section class="sag-denom-card"><div class="sag-denom-card-head"><span>DENOMINATIONS</span><span>PRICE</span></div>' +
+          '<label class="sag-denom-search-wrap"><span aria-hidden="true">⌕</span><input id="sagDenomSearch" type="search" placeholder="Denominations" autocomplete="off" aria-label="Search denominations"></label>' +
+          '<div class="sag-denom-list" id="sagDenomList">' + rows + '</div>' +
+          '<div class="sag-denom-no-results" id="sagDenomNoResults" hidden>No matching denominations.</div></section>' +
+          '<section class="sag-order-card"><div class="sag-denom-section-label">YOUR ORDER</div>' +
+          '<div class="sag-order-notice">' + escapeHtml(notice) + '</div>' +
+          '<div class="sag-denom-section-label sag-quantity-label">QUANTITY</div>' +
+          '<div class="sag-quantity-row"><div class="sag-quantity-stepper">' +
+          '<button type="button" data-sag-quantity="-1" aria-label="Decrease quantity"' + (state.quantity <= 1 ? ' disabled' : '') + '>−</button>' +
+          '<strong>' + state.quantity + '</strong>' +
+          '<button type="button" data-sag-quantity="1" aria-label="Increase quantity"' +
+          (selected.stockCount != null && state.quantity >= selected.stockCount ? ' disabled' : '') + '>+</button></div>' +
+          '<div class="sag-stock-count"><span>In stock</span><strong>' + escapeHtml(stockLabel) + '</strong></div></div>' +
+          '<div class="sag-order-summary">' +
+          '<div class="sag-order-summary-row"><span><i>🎁</i>Denomination</span><strong>' + escapeHtml(selected.name) + '</strong></div>' +
+          '<div class="sag-order-summary-row"><span><i>🏷</i>Per card</span><strong>' + (selected.price == null ? 'Price unavailable' : formatNaira(selected.price)) + '</strong></div>' +
+          '<div class="sag-order-summary-row"><span><i>▣</i>Balance</span><strong>' + (balance == null ? 'Unavailable' : formatNaira(balance)) + '</strong></div>' +
+          '<div class="sag-order-summary-row sag-order-total"><span>Total (' + state.quantity + ' card' + (state.quantity === 1 ? '' : 's') + ')</span><strong>' +
+          (total == null ? 'Price unavailable' : formatNaira(total)) + '</strong></div></div>' +
+          '<p class="sag-denom-footnote">This is an order preview only. Gift card checkout is not enabled yet.</p></section>';
+
+        var search = document.getElementById("sagDenomSearch");
+        if (search) search.addEventListener("input", function () {
+          var query = search.value.trim().toLowerCase();
+          var visible = 0;
+          parts.details.querySelectorAll("[data-sag-denom-index]").forEach(function (button) {
+            var match = String(products[Number(button.getAttribute("data-sag-denom-index"))].name).toLowerCase().includes(query);
+            button.hidden = !match;
+            if (match) visible++;
+          });
+          var empty = document.getElementById("sagDenomNoResults");
+          if (empty) empty.hidden = visible > 0;
+        });
+      }
+      renderDenominationScreen();
+      parts.details.addEventListener("click", function denominationActions(event) {
+        if (String(selectedDetails.giftCards || "") !== String(brandId) + "::" + String(regionId)) {
+          parts.details.removeEventListener("click", denominationActions);
+          return;
+        }
+        var denominationButton = event.target.closest("[data-sag-denom-index]");
+        if (denominationButton) {
+          state.selected = Number(denominationButton.getAttribute("data-sag-denom-index"));
+          state.quantity = 1;
+          renderDenominationScreen();
+          return;
+        }
+        var quantityButton = event.target.closest("[data-sag-quantity]");
+        if (quantityButton) {
+          var delta = Number(quantityButton.getAttribute("data-sag-quantity"));
+          var chosen = products[state.selected];
+          var next = Math.max(1, state.quantity + delta);
+          if (chosen.stockCount != null) next = Math.min(next, Math.max(1, chosen.stockCount));
+          state.quantity = next;
+          renderDenominationScreen();
+        }
+      });
     } catch (error) {
       parts.details.innerHTML = header + '<div class="sag-empty sag-error">Could not check this region right now. Please try again.</div>';
       setStatus("giftCards", error && error.message ? error.message : "Supplier stock is temporarily unavailable.", "error");
@@ -1009,6 +1109,48 @@
         "body.dark-mode #dashboard #giftCardsPage .sag-region-choice{background:#fff;border-color:#e5e7eb}",
         "body.dark-mode #dashboard #giftCardsPage .sag-region-art{background:#f8f9fa}",
         "@media(max-width:360px){#dashboard #giftCardsPage .sag-region-grid{gap:10px}#dashboard #giftCardsPage .sag-region-choice{padding:9px}#dashboard #giftCardsPage .sag-region-label{font-size:12px}}",
+        "#dashboard #giftCardsPage .sag-denom-backbar{margin:1px 0 12px}",
+        "#dashboard #giftCardsPage .sag-denom-back{border:0;background:transparent;color:#6b7280;padding:6px 2px;font:500 14px/1.3 inherit;cursor:pointer}",
+        "#dashboard #giftCardsPage .sag-denom-context{display:flex;align-items:center;gap:11px;margin:0 0 16px}",
+        "#dashboard #giftCardsPage .sag-denom-context-copy{min-width:0}",
+        "#dashboard #giftCardsPage .sag-denom-context-copy h2{margin:0 0 3px;color:#111827;font-size:18px;line-height:1.25;font-weight:700}",
+        "#dashboard #giftCardsPage .sag-denom-context-copy p{margin:0;color:#6b7280;font-size:12px}",
+        "#dashboard #giftCardsPage .sag-denom-card,#dashboard #giftCardsPage .sag-order-card{padding:14px;border:1px solid #e5e7eb;border-radius:14px;background:#fff;box-shadow:none}",
+        "#dashboard #giftCardsPage .sag-denom-card{margin-bottom:14px}",
+        "#dashboard #giftCardsPage .sag-denom-card-head{display:flex;justify-content:space-between;gap:10px;margin:0 1px 10px;color:#6b7280;font-size:11px;font-weight:700;letter-spacing:.06em}",
+        "#dashboard #giftCardsPage .sag-denom-search-wrap{position:relative;display:block;margin-bottom:9px}",
+        "#dashboard #giftCardsPage .sag-denom-search-wrap>span{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:#9ca3af;font-size:21px;pointer-events:none}",
+        "#dashboard #giftCardsPage .sag-denom-search-wrap input{box-sizing:border-box;width:100%;height:42px;padding:0 12px 0 38px;border:1px solid #e5e7eb;border-radius:9px;background:#fff;color:#111827;font-size:13px;outline:none}",
+        "#dashboard #giftCardsPage .sag-denom-list{max-height:330px;overflow-y:auto;overscroll-behavior:contain}",
+        "#dashboard #giftCardsPage .sag-denom-row{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:11px 10px;border:0;border-bottom:1px solid #f3f4f6;border-radius:7px;background:#fff;color:#111827;text-align:left;cursor:pointer;font:inherit}",
+        "#dashboard #giftCardsPage .sag-denom-row[hidden]{display:none}",
+        "#dashboard #giftCardsPage .sag-denom-row.is-selected{background:#eef2ff}",
+        "#dashboard #giftCardsPage .sag-denom-name{min-width:0;font-size:13px;font-weight:650;overflow-wrap:anywhere}",
+        "#dashboard #giftCardsPage .sag-denom-price{flex:0 0 auto;padding:5px 9px;border-radius:7px;background:#f3f4f6;color:#4b5563;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums}",
+        "#dashboard #giftCardsPage .sag-denom-row.is-selected .sag-denom-price{background:#e0e7ff;color:#5b5ad0}",
+        "#dashboard #giftCardsPage .sag-denom-no-results{padding:14px 5px;color:#6b7280;font-size:12px;text-align:center}",
+        "#dashboard #giftCardsPage .sag-denom-section-label{color:#6b7280;font-size:11px;font-weight:700;letter-spacing:.06em;margin:0 0 8px}",
+        "#dashboard #giftCardsPage .sag-order-notice{padding:12px;border-radius:9px;background:#f3f4f6;color:#4b5563;font-size:12px;line-height:1.5}",
+        "#dashboard #giftCardsPage .sag-quantity-label{margin-top:15px}",
+        "#dashboard #giftCardsPage .sag-quantity-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}",
+        "#dashboard #giftCardsPage .sag-quantity-stepper,#dashboard #giftCardsPage .sag-stock-count{display:flex;align-items:center;justify-content:space-between;min-width:0;min-height:44px;border:1px solid #e5e7eb;border-radius:9px;background:#fff;overflow:hidden}",
+        "#dashboard #giftCardsPage .sag-quantity-stepper button{align-self:stretch;width:38px;flex:0 0 38px;border:0;background:#fff;color:#111827;font-size:20px;cursor:pointer}",
+        "#dashboard #giftCardsPage .sag-quantity-stepper button+strong{flex:1;text-align:center;font-size:14px;color:#111827}",
+        "#dashboard #giftCardsPage .sag-quantity-stepper button:disabled{color:#c4c8d0;cursor:not-allowed}",
+        "#dashboard #giftCardsPage .sag-quantity-stepper button:first-child{border-right:1px solid #e5e7eb}",
+        "#dashboard #giftCardsPage .sag-quantity-stepper button:last-child{border-left:1px solid #e5e7eb}",
+        "#dashboard #giftCardsPage .sag-stock-count{padding:0 10px;gap:6px;font-size:11px}",
+        "#dashboard #giftCardsPage .sag-stock-count span{color:#6b7280}",
+        "#dashboard #giftCardsPage .sag-stock-count strong{color:#111827;font-size:12px;text-align:right}",
+        "#dashboard #giftCardsPage .sag-order-summary{margin-top:13px}",
+        "#dashboard #giftCardsPage .sag-order-summary-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid #f3f4f6;font-size:12px}",
+        "#dashboard #giftCardsPage .sag-order-summary-row>span{display:flex;align-items:center;gap:8px;color:#6b7280}",
+        "#dashboard #giftCardsPage .sag-order-summary-row i{display:grid;place-items:center;width:27px;height:27px;border-radius:7px;background:#f3f4f6;font-style:normal}",
+        "#dashboard #giftCardsPage .sag-order-summary-row strong{color:#111827;font-size:12px;text-align:right;overflow-wrap:anywhere}",
+        "#dashboard #giftCardsPage .sag-order-summary-row.sag-order-total{border-bottom:0;font-weight:700}",
+        "#dashboard #giftCardsPage .sag-order-total>span,#dashboard #giftCardsPage .sag-order-total strong{color:#111827}",
+        "#dashboard #giftCardsPage .sag-denom-footnote{margin:10px 0 0;color:#9ca3af;font-size:10px;line-height:1.45}",
+        "@media(max-width:360px){#dashboard #giftCardsPage .sag-denom-card,#dashboard #giftCardsPage .sag-order-card{padding:11px}#dashboard #giftCardsPage .sag-quantity-row{gap:7px}#dashboard #giftCardsPage .sag-stock-count{padding:0 7px;font-size:10px}}",
         "#dashboard #giftCardsPage .sag-gift-toolbar{display:block;margin:0 0 14px}",
         "#dashboard #giftCardsPage .sag-gift-search-wrap{position:relative;width:100%}",
         "#dashboard #giftCardsPage .sag-gift-search-icon{position:absolute;left:13px;top:50%;transform:translateY(-50%);font-size:22px;line-height:1;color:#9ca3af;pointer-events:none}",
