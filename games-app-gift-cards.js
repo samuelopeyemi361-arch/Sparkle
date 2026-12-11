@@ -173,6 +173,10 @@
         response = await resellCall("telegram_premium");
         products = unwrapList(response);
       }
+      if (!products.length && response && typeof response === "object" &&
+          (category.type === "telegram_stars" || category.type === "telegram_premium")) {
+        products = [response];
+      }
 
       if (category.type === "telegram_stars" && products.length === 1) {
         var starsQuote = products[0];
