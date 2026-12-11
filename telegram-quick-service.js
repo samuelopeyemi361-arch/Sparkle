@@ -226,6 +226,34 @@
     return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
   }
 
+  function catalogueEstimatedPrice() {
+    if (!selectedProduct || !catalogue.rate || !(Number(catalogue.rate) > 0)) return null;
+    var priceUsd = null;
+    if (selectedProduct === "stars") {
+      var stars = catalogue.stars || {};
+      if (Array.isArray(stars.tiers) && stars.tiers.length) {
+        var tier = stars.tiers.find(function (item) { return Number(item.quantity) === Number(starsQuantity); });
+        priceUsd = tier ? Number(tier.priceUsd) : null;
+      } else {
+        var unit = Number(stars.unitPriceUsd);
+        priceUsd = Number.isFinite(unit) && unit > 0 ? unit * Number(starsQuantity) : null;
+      }
+    } else {
+      var plan = catalogue.premium.find(function (item) { return Number(item.months) === Number(premiumMonths); });
+      priceUsd = plan ? Number(plan.priceUsd) : null;
+    }
+    if (!Number.isFinite(priceUsd) || priceUsd <= 0) return null;
+    var amount = Math.ceil(priceUsd * Number(catalogue.rate));
+    return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
+  }
+
+  // Display estimates from live catalogue data, but keep payment locked until
+  // the server has independently refreshed and verified the quote.
+  function displayedProductPrice() {
+    var verified = currentProductPrice();
+    return verified != null ? verified : catalogueEstimatedPrice();
+  }
+
   async function refreshServerQuote() {
     if (!selectedProduct || typeof supabaseClient === "undefined" || !supabaseClient.functions) return;
     var sequence = ++quoteRequestSequence;
@@ -504,10 +532,13 @@
     }
 
     var usernameValid = validTelegramUsername(currentTelegramUsername());
-    var price = currentProductPrice();
+    var verifiedPrice = currentProductPrice();
+    var estimatePrice = displayedProductPrice();
     var balance = getWalletBalance();
     var quantity = selectedProduct === "stars" ? starsQuantity.toLocaleString("en-NG") + " Stars" : premiumMonths + " Months";
-    var priceLabel = price == null ? (quoteLoading ? "Checking live price…" : "Price unavailable") : formatNaira(price);
+    var priceLabel = estimatePrice == null
+      ? (quoteLoading ? "Checking live price…" : "Price unavailable")
+      : formatNaira(estimatePrice);
     var nameLabel = selectedProduct === "stars" ? "Stars" : "Premium plan";
 
     details.innerHTML =
@@ -530,9 +561,11 @@
           '<div class="tqs-summary-row"><span>Wallet balance</span><strong>' + (balance == null ? "Unavailable" : formatNaira(balance)) + '</strong></div>' +
           '<div class="tqs-summary-row tqs-total"><span>Estimated total</span><strong>' + priceLabel + '</strong></div>' +
         '</div>' +
-        '<p class="tqs-footnote">' + (serverQuote && serverQuoteKey === currentSelectionKey()
-          ? "Price checked using current ReSellCodes pricing and the latest Bybit P2P USDT/NGN buy rate. It is checked again before the wallet is charged."
-          : (quoteLoading ? "Checking current supplier pricing and the Bybit P2P rate…" : (quoteError || "A current price is unavailable. Refresh before ordering."))) +
+        '<p class="tqs-footnote">' + (verifiedPrice != null && serverQuote && serverQuoteKey === currentSelectionKey()
+          ? "Final price verified by Sparkle using the current supplier price and Bybit P2P rate."
+          : (estimatePrice != null
+            ? "Estimated from the latest supplier catalogue and Bybit P2P rate. Sparkle must confirm the final server quote before payment can proceed."
+            : (quoteLoading ? "Checking current supplier pricing and the Bybit P2P rate…" : (quoteError || "A current price is unavailable. Refresh before ordering.")))) +
         '</p>' +
         '<button type="button" id="telegramPurchaseButton" class="tqs-purchase-button" data-telegram-purchase disabled>Confirm and Pay</button>' +
         '<button type="button" id="telegramCheckStatusButton" class="tqs-check-button" data-telegram-check-order' + (pendingReference ? '' : ' hidden') + '>Check Order Status</button>' +
@@ -555,9 +588,10 @@
     var usernameRow = details.querySelector(".tqs-summary-row:nth-child(2) strong");
     if (usernameRow) usernameRow.textContent = validTelegramUsername(username) ? "@" + username : "Not entered";
     var priceRow = details.querySelector(".tqs-total strong");
-    if (priceRow) priceRow.textContent = currentProductPrice() == null
+    var displayedPrice = displayedProductPrice();
+    if (priceRow) priceRow.textContent = displayedPrice == null
       ? (quoteLoading ? "Checking live price…" : "Price unavailable")
-      : formatNaira(currentProductPrice());
+      : formatNaira(displayedPrice);
     updatePurchaseAvailability();
   }
 
