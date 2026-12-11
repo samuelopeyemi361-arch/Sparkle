@@ -12,7 +12,7 @@
   var giftPreloadPromise = null;
   var cataloguePageOrigin = { gamesTopup: "home", giftCards: "home" };
 
-  var STORAGE_PREFIX = "thesparkle:gsubz-games:v5:";
+  var STORAGE_PREFIX = "thesparkle:resellcodes-catalog:v1:";
 
   function readPersistentCache(key) {
     try {
@@ -85,7 +85,7 @@
   function unwrapList(payload) {
     if (Array.isArray(payload)) return payload;
     if (!payload || typeof payload !== "object") return [];
-    var candidates = [payload.data, payload.categories, payload.brands, payload.offers, payload.items];
+    var candidates = [payload.data, payload.categories, payload.brands, payload.offers, payload.items, payload.packages, payload.plans, payload.tiers, payload.prices];
     for (var i = 0; i < candidates.length; i++) {
       if (Array.isArray(candidates[i])) return candidates[i];
       if (candidates[i] && typeof candidates[i] === "object") {
@@ -206,19 +206,29 @@
     }
 
     var results = await Promise.all([
-      resellCall("gift_cards"),
+      resellCall("gift_card_brands"),
       resellCall("topup_categories"),
       resellCall("telegram_stars").catch(function () { return null; }),
       resellCall("telegram_premium").catch(function () { return null; }),
-      resellCall("p2p_rate")
+      resellCall("p2p_rate").catch(function () { return null; })
     ]);
     resellP2PRate = results[4];
     resellCategoryIndex = Object.create(null);
 
     var games = [];
-    unwrapList(results[0]).forEach(function (item) {
-      var normalized = normalizeResellCategory(item, "gift");
-      if (normalized) games.push(normalized);
+    unwrapList(results[0]).forEach(function (brandGroup) {
+      var subcategories = Array.isArray(brandGroup.subcategories) ? brandGroup.subcategories : [];
+      subcategories.forEach(function (subcategory) {
+        var displayName = String(brandGroup.brand || brandGroup.name || "Gift Card") +
+          (subcategory.region || subcategory.country || subcategory.name
+            ? " · " + String(subcategory.region || subcategory.country || subcategory.name)
+            : "");
+        var normalized = normalizeResellCategory(Object.assign({}, subcategory, {
+          name: displayName,
+          image: subcategory.image || brandGroup.image || brandGroup.logo
+        }), "gift");
+        if (normalized) games.push(normalized);
+      });
     });
     unwrapList(results[1]).forEach(function (item) {
       var normalized = normalizeResellCategory(item, "topup");
@@ -554,7 +564,7 @@
         : (Number(game.lines) || 0) + ' product lines · ' + (Number(game.products) || 0) + ' listed products';
       var priceText = item.loaded
         ? (lowest == null ? 'No confirmed stock' : 'From ' + formatNaira(lowest))
-        : (game.catalogueError ? 'Product details need refresh' : 'Loading live product details');
+        : (game.catalogueError ? 'Tap to retry prices' : 'Open for live prices');
       return '<article class="sag-brand-card">' +
         '<div class="sag-brand-mark">' +
         (image ? '<img class="sag-brand-image" src="' + escapeHtml(image) + '" alt="" loading="lazy">' : '<span>' + escapeHtml(String(game.name || "?").slice(0, 1)) + '</span>') +
