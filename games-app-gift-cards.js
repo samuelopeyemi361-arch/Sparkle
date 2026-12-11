@@ -599,21 +599,9 @@
   }
 
   function brandTitle(game, mode) {
-    var name = String(game && game.name || "");
-    if (mode !== "giftCards") return name;
-    if (/\bapple\b|\bitunes\b|\bapp\s*store\b/i.test(name)) return "Apple Gift Card";
-    if (/\bsteam\b/i.test(name)) return "Steam Gift Card";
-    if (/\bplaystation\b|\bpsn\b/i.test(name)) return "PlayStation Gift Card";
-    if (/\bxbox\b/i.test(name)) return "Xbox Gift Card";
-    if (/\bgoogle\s*play\b/i.test(name)) return "Google Play Gift Card";
-    if (/\bamazon\b/i.test(name)) return "Amazon Gift Card";
-    if (/\broblox\b/i.test(name)) return "Roblox Gift Card";
-    if (/\bnintendo\b/i.test(name)) return "Nintendo Gift Card";
-    if (/\brazer\s*gold\b/i.test(name)) return "Razer Gold Gift Card";
-    if (/\briot\b/i.test(name)) return "Riot Gift Card";
-    if (/\bnetflix\b/i.test(name)) return "Netflix Gift Card";
-    if (/\bspotify\b/i.test(name)) return "Spotify Gift Card";
-    return name;
+    // Preserve the supplier's exact product/brand name. Instant-use is shown
+    // separately as a badge and must not be rewritten into the brand title.
+    return String(game && game.name || "");
   }
 
   async function loadCatalogue(force, mode) {
