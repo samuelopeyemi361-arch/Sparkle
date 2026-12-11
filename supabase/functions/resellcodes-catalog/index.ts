@@ -35,7 +35,7 @@ async function supplierGet(path: string, cacheKey: string) {
       Authorization: `Bearer ${apiKey}`,
       Accept: "application/json",
     },
-    redirect: "error",
+    redirect: "follow",
     signal: AbortSignal.timeout(15_000),
   });
 
