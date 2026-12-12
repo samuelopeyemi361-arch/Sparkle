@@ -501,33 +501,8 @@ function supplierBalanceReason(data: any): string {
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  // Read-only diagnostic for the public GSubz catalogue; POST purchases remain session-authenticated below.
-  if (req.method === "GET") {
-    const u = new URL(req.url);
-    if (u.searchParams.get("action") !== "social_catalogue_diagnostic") return reply({ success: false, error: "Read-only GET endpoint." }, 405);
-    try {
-      const upstream = await fetch(`${BASE}/api/plans/?service=socials`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
-      const rawText = await upstream.text();
-      let payload: any = null; try { payload = JSON.parse(rawText); } catch {}
-      const rawPlans = payload ? extractPlans(payload) : [];
-      const fields = (x: any) => x && typeof x === "object" ? Object.keys(x).slice(0, 24) : [];
-      const defaultDiscount = catalogueDiscount(payload);
-      const normalised = rawPlans.map((p: any) => normaliseSocialPlan(p, defaultDiscount)).filter((p: any) => p !== null);
-      const sample = normalised.slice(0, 5).map((p: any) => ({
-        value: p.value, name: p.displayName, category: p.category,
-        priceAvailable: p.priceAvailable, priceSource: p.priceSource
-      }));
-      return reply({ success: true, upstreamStatus: upstream.status, contentType: upstream.headers.get("content-type"),
-        rootType: Array.isArray(payload) ? "array" : typeof payload, rootFields: fields(payload), rawTextIsJson: payload !== null,
-        rawPlanCount: rawPlans.length, parsedPlanCount: normalised.length,
-        pricedPlanCount: normalised.filter((p: any) => p.priceAvailable).length,
-        verifiedApiPriceCount: normalised.filter((p: any) => p.priceSource === "verified_api_price").length,
-        publishedPriceEstimateCount: normalised.filter((p: any) => p.priceSource === "normal_price_ceiling").length,
-        sample });
-    } catch {
-      return reply({ success: false, error: "Could not reach the public GSubz plan catalogue right now." }, 502);
-    }
-  }
+  // No public diagnostics: supplier catalogue details stay server-side.
+  if (req.method === "GET") return reply({ success: false, error: "Not found." }, 404);
   if (req.method !== "POST") return reply({ success: false, error: "POST required" }, 405);
   const authorization = req.headers.get("Authorization") || "";
   if (!authorization.startsWith("Bearer ")) return reply({ success: false, error: "Sign in to Sparkle to continue." }, 401);
@@ -648,7 +623,7 @@ Deno.serve(async (req: Request) => {
           const saved = await admin.from("wallet_transactions").update({
             metadata: { ...meta, provider_verification: provider, actualSupplierCostNeedsReview: true,
               socialTrackingState: "needs_review",
-              socialTrackingIssue: "GSubz did not return an exact API cost within the published-price ceiling; settlement is held to prevent an overcharge.",
+              socialTrackingIssue: "The final order amount requires verification; settlement is held for review.",
               lastSocialStatusCheckAt: new Date().toISOString() }
           }).eq("reference", reference).eq("user_id", user.id);
           if (saved.error) console.error("[sparkle-social-cost-review-save]", saved.error.message);
@@ -831,7 +806,7 @@ Deno.serve(async (req: Request) => {
               gatewayErrorStatusUnconfirmed: true, stage: "provider_pending" }
           });
           return reply({ success: false, status: "pending", reference: providerRequestId,
-            error: "GSubz's gateway error is not yet resolved. Your funds remain reserved while Sparkle checks the original order. Do not resend this campaign yet." }, 202);
+            error: "The order response is still being verified. Your funds remain reserved while Sparkle checks the original request. Do not resend this campaign yet." }, 202);
         }
       } catch {
         await admin.rpc("sparkle_digital_wallet_action", {
@@ -840,7 +815,7 @@ Deno.serve(async (req: Request) => {
           p_metadata: { provider_response: providerResult, gatewayStatusCheckFailed: true, stage: "provider_pending" }
         });
         return reply({ success: false, status: "pending", reference: providerRequestId,
-          error: "Sparkle could not verify the original GSubz order. Your funds remain reserved for safety. Do not resend this campaign yet." }, 202);
+          error: "Sparkle could not verify the original order yet. Your funds remain reserved for safety. Do not resend this campaign yet." }, 202);
       }
     }
     // A failed/ambiguous initial Social Market response is not enough to refund.
