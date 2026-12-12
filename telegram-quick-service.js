@@ -82,14 +82,21 @@
       }) || root;
     }
 
+    var unitPriceNgn = numberValue(candidate.price_per_star_ngn || root.price_per_star_ngn);
     var unitPrice = numberValue(candidate.price_per_star_usd || candidate.price_per_star || candidate.unit_price_usd);
-    var min = Number(candidate.min_amount || candidate.min_quantity || candidate.minimum_quantity || 50);
-    var max = Number(candidate.max_amount || candidate.max_quantity || candidate.maximum_quantity || 10000);
+    var min = Number(candidate.min_amount || candidate.min_quantity || candidate.minimum_quantity || candidate.min || 50);
+    var max = Number(candidate.max_amount || candidate.max_quantity || candidate.maximum_quantity || candidate.max || 10000);
     if (!Number.isFinite(min) || min < 50) min = 50;
     if (!Number.isFinite(max) || max > 10000) max = 10000;
     min = Math.ceil(min);
     max = Math.floor(max);
 
+    // The public catalogue strips wholesale price fields after converting
+    // them to a private-margin-inclusive NGN unit price. Use that value
+    // directly; do not apply FX or markup a second time.
+    if (unitPriceNgn && min <= max) {
+      return { unitPriceNgn: unitPriceNgn, min: min, max: max };
+    }
     if (unitPrice && min <= max) {
       return { unitPriceUsd: unitPrice, min: min, max: max };
     }
@@ -227,7 +234,7 @@
   }
 
   function catalogueEstimatedPrice() {
-    if (!selectedProduct || !catalogue.rate || !(Number(catalogue.rate) > 0)) return null;
+    if (!selectedProduct) return null;
     var priceUsd = null;
     if (selectedProduct === "stars") {
       var stars = catalogue.stars || {};
@@ -235,14 +242,19 @@
         var tier = stars.tiers.find(function (item) { return Number(item.quantity) === Number(starsQuantity); });
         priceUsd = tier ? Number(tier.priceUsd) : null;
       } else {
-        var unit = Number(stars.unitPriceUsd);
-        priceUsd = Number.isFinite(unit) && unit > 0 ? unit * Number(starsQuantity) : null;
+        var unitNgn = Number(stars.unitPriceNgn);
+        if (Number.isFinite(unitNgn) && unitNgn > 0) {
+          var nairaAmount = Math.ceil(unitNgn * Number(starsQuantity));
+          return Number.isSafeInteger(nairaAmount) && nairaAmount > 0 ? nairaAmount : null;
+        }
+        var unitUsd = Number(stars.unitPriceUsd);
+        priceUsd = Number.isFinite(unitUsd) && unitUsd > 0 ? unitUsd * Number(starsQuantity) : null;
       }
     } else {
       var plan = catalogue.premium.find(function (item) { return Number(item.months) === Number(premiumMonths); });
       priceUsd = plan ? Number(plan.priceUsd) : null;
     }
-    if (!Number.isFinite(priceUsd) || priceUsd <= 0) return null;
+    if (!catalogue.rate || !(Number(catalogue.rate) > 0) || !Number.isFinite(priceUsd) || priceUsd <= 0) return null;
     var amount = Math.ceil(priceUsd * Number(catalogue.rate));
     return Number.isSafeInteger(amount) && amount > 0 ? amount : null;
   }

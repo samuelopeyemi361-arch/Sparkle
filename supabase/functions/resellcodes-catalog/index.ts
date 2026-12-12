@@ -221,9 +221,14 @@ function retailCatalogue(node: any, action: string, rate: number): any {
   const stars=action==="telegram_stars", premium=action==="telegram_premium";
   if (!(gift||game||stars||premium)) return out;
   if (stars) {
-    for (const k of ["price_per_star_usd","price_per_star","unit_price_usd"]) {
+    for (const k of ["price_per_star_ngn","price_per_star_usd","price_per_star","unit_price_usd"]) {
       const p=numPrice(node[k]);
-      if (p>0 && Number.isFinite(p)) { out[k]=Math.ceil(p*rate*1.12); break; }
+      if (p>0 && Number.isFinite(p)) {
+        // Return a neutral, customer-safe NGN price field. The raw supplier
+        // unit-price fields are removed below and must never reach the client.
+        out.price_per_star_ngn=Math.round(p*rate*1.12*1_000_000)/1_000_000;
+        break;
+      }
     }
   }
   for (const k of ["price_usd","amount_usd","price"]) {
