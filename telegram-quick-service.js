@@ -82,8 +82,11 @@
       }) || root;
     }
 
-    var unitPriceNgn = numberValue(candidate.price_per_star_ngn || root.price_per_star_ngn);
-    var unitPrice = numberValue(candidate.price_per_star_usd || candidate.price_per_star || candidate.unit_price_usd);
+    var unitPriceNgn = numberValue(
+      candidate.retail_price_per_star_ngn || candidate.price_per_star_ngn ||
+      candidate.price_per_star_naira || root.retail_price_per_star_ngn ||
+      root.price_per_star_ngn || root.price_per_star_naira
+    );
     var min = Number(candidate.min_amount || candidate.min_quantity || candidate.minimum_quantity || candidate.min || 50);
     var max = Number(candidate.max_amount || candidate.max_quantity || candidate.maximum_quantity || candidate.max || 10000);
     if (!Number.isFinite(min) || min < 50) min = 50;
@@ -97,9 +100,9 @@
     if (unitPriceNgn && min <= max) {
       return { unitPriceNgn: unitPriceNgn, min: min, max: max };
     }
-    if (unitPrice && min <= max) {
-      return { unitPriceUsd: unitPrice, min: min, max: max };
-    }
+    // Never estimate a customer price from a raw supplier USD unit price.
+    // The public catalogue intentionally hides wholesale values; the secure
+    // purchase function supplies the authoritative live NGN quote after selection.
 
     // Some supplier responses may expose fixed quantity tiers instead of a unit rate.
     var tiers = rows.map(function (item) {
@@ -109,7 +112,11 @@
       return { quantity: quantity, priceUsd: price };
     }).filter(Boolean);
     if (tiers.length) return { tiers: tiers, min: min, max: max };
-    throw new Error("The supplier has not returned a valid Telegram Stars price.");
+
+    // Keep the Stars catalogue usable when a provider response omits the
+    // display-only price field. Selection triggers a server-side live quote;
+    // checkout stays disabled until that verified quote is returned.
+    return { unitPriceNgn: null, min: min, max: max };
   }
 
   function parsePremium(payload) {
