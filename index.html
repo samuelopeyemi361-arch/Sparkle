@@ -7985,7 +7985,7 @@ async function gsubzRequest(path, method="GET", data=null){
   const requestBody=path==="/api/pay/"&&directServiceIDs.includes(String(data?.serviceID||""))?data:{path,method:upperMethod,data};
   const {data:result,error}=await supabaseClient.functions.invoke(GSUBZ_FUNCTION_NAME,{body:requestBody});
   
-  if(error){console.error("GSUBZ Edge Function POST error:",error);throw new Error(error.message||"Unable to reach Gsubz.");}
+  if(error){console.error("Sparkle service POST error:",error);throw new Error("The service is temporarily unavailable. Please try again.");}
   if(result&&result.error){const err=new Error(String(result.error));err.responseBody=result;throw err;}return result;
 }
 
@@ -8608,8 +8608,7 @@ async function loadCablePlans(){
     if(!plans.length){
       const shape=result&&typeof result==="object"?Object.keys(result).join(", "):typeof result;
       console.error("[Sparkle cable plans] No usable plans",{provider,service,responseKeys:shape,response:result});
-      const reason="The current plan list is unavailable or incomplete. Please refresh and try again."
-        : "";
+      const reason="The current plan list is unavailable or incomplete. Please refresh and try again.";
       box.innerHTML='<div class="gsubz-error"><strong>'+escapeHtml(String(reason))+'</strong><p>Choose another plan or try again shortly.</p></div>';
       box._plans=[];return;
     }
@@ -8952,7 +8951,7 @@ async function confirmRechargePinPurchase(pin){
     if(!data?.success||data?.status!=="success")throw new Error(data?.error||data?.message||"The order was not confirmed successful. Check with support before retrying.");
     const pins=data.pins||data.data?.pins||data.data;
     if(!Array.isArray(pins)||pins.length!==quantity||!pins.every(item=>item&&typeof item.pin==="string"&&typeof item.sn==="string")){
-      throw new Error("GSubz did not return the complete PIN and serial list. The order needs status checking; do not submit again.");
+      throw new Error("The service did not return a complete PIN and serial list. Order status needs checking; do not submit again.");
     }
     const savedOrder={request_id:String(data.request_id||data.reference||requestId),network,denomination,quantity,amount:total,status:"success",created_at:new Date().toISOString(),pins};
     clearCompletedPurchaseInputs("rechargepin");
