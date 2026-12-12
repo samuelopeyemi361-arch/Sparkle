@@ -542,9 +542,24 @@ Deno.serve(async (req: Request) => {
         min: plan.min, max: plan.max, pricingUnitLabel: "1,000 units", currency: "NGN" });
     }
     if (action === "sms_quote") {
-      try { const q = bulkSmsQuote(body); const { recipients: _recipients, ...publicQuote } = q;
-        return reply({ success: true, ...publicQuote, currency: "NGN", providerPolicy: "The provider checks message content and sender eligibility before charging. Some bank/payment names, international brands, OTP/verification wording, bank-alert style messages and long digit sequences may be rejected." });
-      } catch (e) { return reply({ success: false, error: e instanceof Error ? e.message : "Invalid bulk SMS request." }, 400); }
+      try {
+        const q = bulkSmsQuote(body);
+        return reply({
+          success: true,
+          sender: q.sender,
+          recipientCount: q.recipientCount,
+          skippedCount: q.skippedCount,
+          pagesPerRecipient: q.pagesPerRecipient,
+          messageUnits: q.messageUnits,
+          usesUnicode: q.usesUnicode,
+          estimatedRetail: q.estimatedRetail,
+          maximumReserve: q.maximumReserve,
+          currency: "NGN",
+          providerPolicy: "Message content and sender eligibility are checked before processing. Some financial, brand, OTP and verification messages may not be accepted."
+        });
+      } catch (e) {
+        return reply({ success: false, error: e instanceof Error ? e.message : "Invalid bulk SMS request." }, 400);
+      }
     }
     if (action === "check_order") {
       if (!serviceKey) return reply({ success: false, error: "Secure order-status checking is not configured." }, 503);
