@@ -226,7 +226,9 @@ function retailCatalogue(node: any, action: string, rate: number): any {
       if (p>0 && Number.isFinite(p)) {
         // Return a neutral, customer-safe NGN price field. The raw supplier
         // unit-price fields are removed below and must never reach the client.
-        out.price_per_star_ngn=Math.round(p*rate*1.12*1_000_000)/1_000_000;
+        const retailUnitNgn=Math.round(p*rate*1.12*1_000_000)/1_000_000;
+        out.price_per_star_ngn=retailUnitNgn;
+        out.retail_price_per_star_ngn=retailUnitNgn;
         break;
       }
     }
