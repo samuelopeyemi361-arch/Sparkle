@@ -7979,14 +7979,14 @@ async function gsubzRequest(path, method="GET", data=null){
     
     let result=null;try{result=rawBody?JSON.parse(rawBody):null;}catch(_){ }
     if(!response.ok){const detail=result?.error||result?.message||result?.api_response||rawBody||response.statusText;const err=new Error("The purchase service is temporarily unavailable. Please try again.");err.status=response.status;err.responseBody=result??rawBody;throw err;}
-    if(result&&result.error){const err=new Error(String(result.error));err.status=response.status;err.responseBody=result;throw err;}return result;
+    if(result&&result.error){const err=new Error("The service is temporarily unavailable. Please refresh and try again.");err.status=response.status;err.responseBody=result;throw err;}return result;
   }
   const directServiceIDs=["mtn","airtel","glo","etisalat","airtel_gifting","airtel_sme","etisalat_data","glo_data","glo_sme","mtn_awoof","mtn_gifting","mtn_sme"];
   const requestBody=path==="/api/pay/"&&directServiceIDs.includes(String(data?.serviceID||""))?data:{path,method:upperMethod,data};
   const {data:result,error}=await supabaseClient.functions.invoke(GSUBZ_FUNCTION_NAME,{body:requestBody});
   
   if(error){console.error("Sparkle service POST error:",error);throw new Error("The service is temporarily unavailable. Please try again.");}
-  if(result&&result.error){const err=new Error(String(result.error));err.responseBody=result;throw err;}return result;
+  if(result&&result.error){const err=new Error("The service is temporarily unavailable. Please refresh and try again.");err.responseBody=result;throw err;}return result;
 }
 
 // Nigerian mobile prefixes are a best-effort hint. Mobile-number portability
@@ -8929,11 +8929,11 @@ async function confirmRechargePinPurchase(pin){
       if(errorData?.status==="unknown"||errorData?.status==="pending"||httpStatus===502||(!error.context&&!serverMessage)){
         button.textContent="Order status needs checking";
         window.sparkleRechargePinPendingRequestId=requestId;
-        resultBox.innerHTML='<div class="gsubz-error"><strong>We could not confirm the order status.</strong><p>Do not submit again. Use the button below to check the existing supplier order.</p>'+(serverMessage?'<p>'+escapeHtml(serverMessage)+'</p>':'')+'<button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Check Order Status</button></div>';
+        resultBox.innerHTML='<div class="gsubz-error"><strong>We could not confirm the order status.</strong><p>Your existing order is still being checked. Do not submit it again.</p><button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Check Order Status</button></div>';
         return;
       }
       if(/insufficient/i.test(serverMessage))throw new Error("Insufficient Sparkle wallet balance. Your wallet has not been charged. Required amount: "+money(Number(errorData?.required_amount||total))+". Please fund your wallet and try again.");
-      throw new Error(serverMessage||await sparkleFunctionErrorMessage(error,"Recharge PIN purchase failed. Please check the details and try again."));
+      throw new Error("The Recharge PIN request could not be completed. Please check order status or contact Sparkle support before retrying.");
     }
     if(data?.status==="service_unavailable"){
       const userResult=await supabaseClient.auth.getUser(),userId=userResult?.data?.user?.id;
@@ -8945,10 +8945,10 @@ async function confirmRechargePinPurchase(pin){
     if(data?.status==="unknown"||data?.status==="pending"){
       button.textContent="Order status needs checking";
       window.sparkleRechargePinPendingRequestId=requestId;
-      resultBox.innerHTML='<div class="gsubz-error"><strong>Order status could not be confirmed.</strong><p>Do not submit again. Check the existing order below.</p><p>Reference: '+escapeHtml(data.request_id||data.reference||requestId)+'</p><p>'+escapeHtml(data.message||data.error||"Your funds remain reserved while the supplier response is checked.")+'</p><button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Check Order Status</button></div>';
+      resultBox.innerHTML='<div class="gsubz-error"><strong>Order status could not be confirmed.</strong><p>Your funds remain reserved while Sparkle checks the existing order. Do not submit it again.</p><p>Reference: '+escapeHtml(data.request_id||data.reference||requestId)+'</p><button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Check Order Status</button></div>';
       return;
     }
-    if(!data?.success||data?.status!=="success")throw new Error(data?.error||data?.message||"The order was not confirmed successful. Check with support before retrying.");
+    if(!data?.success||data?.status!=="success")throw new Error("The order has not been confirmed successful. Check with Sparkle support before retrying.");
     const pins=data.pins||data.data?.pins||data.data;
     if(!Array.isArray(pins)||pins.length!==quantity||!pins.every(item=>item&&typeof item.pin==="string"&&typeof item.sn==="string")){
       throw new Error("The service did not return a complete PIN and serial list. Order status needs checking; do not submit again.");
@@ -8993,11 +8993,11 @@ async function checkRechargePinOrder(){
     }
     if(status==="failed"){
       const userResult=await supabaseClient.auth.getUser(),userId=userResult?.data?.user?.id;
-      resultBox.innerHTML='<div class="gsubz-error"><strong>Recharge PIN order failed.</strong><p>'+escapeHtml(data.error||"The supplier confirmed failure and Sparkle processed the refund.")+'</p><p>Reference: '+escapeHtml(requestId)+'</p></div>';
+      resultBox.innerHTML='<div class="gsubz-error"><strong>Recharge PIN order failed.</strong><p>Sparkle could not complete this order. Check your wallet and order history for the refund status.</p><p>Reference: '+escapeHtml(requestId)+'</p></div>';
       if(userId){await loadWallet(userId);await loadTransactions(userId);}
       return;
     }
-    resultBox.innerHTML='<div class="gsubz-error"><strong>Order is still being reconciled.</strong><p>'+escapeHtml(data?.error||"The supplier has not confirmed the complete order yet. Your wallet funds remain reserved.")+'</p><p>Reference: '+escapeHtml(requestId)+'</p><button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Check Again</button><p>Do not submit another order.</p></div>';
+    resultBox.innerHTML='<div class="gsubz-error"><strong>Order is still being reconciled.</strong><p>Your wallet funds remain reserved while Sparkle checks the existing order.</p><p>Reference: '+escapeHtml(requestId)+'</p><button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Check Again</button><p>Do not submit another order.</p></div>';
   }catch(error){
     resultBox.innerHTML='<div class="gsubz-error"><strong>Could not check the order.</strong><p>'+escapeHtml(error?.message||"Please try again later.")+'</p><button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Try Again</button></div>';
   }
