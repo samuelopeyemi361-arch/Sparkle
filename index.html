@@ -4178,7 +4178,7 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
     </div>
 
     <div id="dataBulk" style="display:none">
-      <div class="sparkle-bulk-hero"><span class="sparkle-bulk-kicker">✦ SMART RECHARGE</span><h2>Bulk Data Recharge</h2><p>Send data to several people in one simple, secure batch. Choose the plan for each number and review everything before payment.</p><div class="sparkle-bulk-hero-stats"><span>Up to 25 recipients</span><span>Live GSubz plans</span><span>One review before PIN</span></div></div>
+      <div class="sparkle-bulk-hero"><span class="sparkle-bulk-kicker">✦ SMART RECHARGE</span><h2>Bulk Data Recharge</h2><p>Send data to several people in one simple, secure batch. Choose the plan for each number and review everything before payment.</p><div class="sparkle-bulk-hero-stats"><span>Up to 25 recipients</span><span>Live data plans</span><span>One review before PIN</span></div></div>
       <div class="sparkle-bulk-import">
         <div class="sparkle-bulk-import-top"><span class="sparkle-bulk-import-icon">↥</span><div><span class="sparkle-bulk-import-title">Import your recipients</span><span class="sparkle-bulk-import-subtitle">Paste numbers or upload a simple recipient list</span></div></div>
         <label for="dataBulkPaste">PHONE NUMBERS · ONE PER LINE</label>
@@ -7978,14 +7978,14 @@ async function gsubzRequest(path, method="GET", data=null){
     try{response=await fetch(url.toString(),{method:"GET",headers:{"Authorization":"Bearer "+accessToken,"apikey":SUPABASE_KEY,"Accept":"application/json"}});rawBody=await response.text();}catch(fetchError){throw fetchError;}
     
     let result=null;try{result=rawBody?JSON.parse(rawBody):null;}catch(_){ }
-    if(!response.ok){const detail=result?.error||result?.message||result?.api_response||rawBody||response.statusText;const err=new Error(`GSUBZ Edge Function returned HTTP ${response.status}: ${detail}`);err.status=response.status;err.responseBody=result??rawBody;throw err;}
+    if(!response.ok){const detail=result?.error||result?.message||result?.api_response||rawBody||response.statusText;const err=new Error("The purchase service is temporarily unavailable. Please try again.");err.status=response.status;err.responseBody=result??rawBody;throw err;}
     if(result&&result.error){const err=new Error(String(result.error));err.status=response.status;err.responseBody=result;throw err;}return result;
   }
   const directServiceIDs=["mtn","airtel","glo","etisalat","airtel_gifting","airtel_sme","etisalat_data","glo_data","glo_sme","mtn_awoof","mtn_gifting","mtn_sme"];
   const requestBody=path==="/api/pay/"&&directServiceIDs.includes(String(data?.serviceID||""))?data:{path,method:upperMethod,data};
   const {data:result,error}=await supabaseClient.functions.invoke(GSUBZ_FUNCTION_NAME,{body:requestBody});
   
-  if(error){console.error("GSUBZ Edge Function POST error:",error);throw new Error(error.message||"Unable to reach Gsubz.");}
+  if(error){console.error("Sparkle service POST error:",error);throw new Error("The service is temporarily unavailable. Please try again.");}
   if(result&&result.error){const err=new Error(String(result.error));err.responseBody=result;throw err;}return result;
 }
 
@@ -8250,7 +8250,7 @@ function onDataServiceChange(){
   console.log("Selected serviceID:", selectedServiceID);
 
   if(!serviceID){
-    clearDataPlans("Select a service to load live GSUBZ plans.");
+    clearDataPlans("Select a service to load live data plans.");
     return;
   }
 
@@ -8341,7 +8341,7 @@ async function loadDataPlans(serviceID){
     if(!isRequestCurrent())return;
     console.error("[Sparkle DATA] Plans request failed for serviceID:",requestedServiceID,e);
     if(box) box.innerHTML="";
-    if(error) error.innerHTML='<div class="gsubz-error">'+escapeHtml(e.message||"Unable to load live GSUBZ plans.")+'</div>';
+    if(error) error.innerHTML='<div class="gsubz-error">Unable to load current plans. Please refresh and try again.</div>';
   }
 }
 
@@ -8370,7 +8370,7 @@ function renderDataPlans(plans){
       const days=Number(match[1]);
       box.innerHTML='<div class="data-empty">No plans with exactly '+days+' day'+(days===1?'':'s')+' validity are available for this network and service. Choose another duration or select All.</div>';
     }else{
-      box.innerHTML='<div class="data-empty">No valid live plans were returned by GSUBZ for this service.</div>';
+      box.innerHTML='<div class="data-empty">No current plans are available for this service. Please refresh and try again.</div>';
     }
     return;
   }
@@ -8514,7 +8514,7 @@ function selectDataCategory(category,button){
   document.querySelectorAll("#dataPage .data-category").forEach(b=>b.classList.remove("active"));
   button?.classList.add("active");
   if(selectedServiceID)renderDataPlans(dataPlansCache[selectedServiceID]||[]);
-  else clearDataPlans("Select a service to load live GSUBZ plans.");
+  else clearDataPlans("Select a service to load live data plans.");
 }
 function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#039;"}[c]));}
 
@@ -8608,9 +8608,8 @@ async function loadCablePlans(){
     if(!plans.length){
       const shape=result&&typeof result==="object"?Object.keys(result).join(", "):typeof result;
       console.error("[Sparkle cable plans] No usable plans",{provider,service,responseKeys:shape,response:result});
-      const reason=!result ? "GSUBZ returned an empty response."
-        : (result?.error||result?.message||result?.data?.message||"GSUBZ responded, but its cable-plan records did not include a usable plan code and price. Response fields: "+(shape||"none")+".");
-      box.innerHTML='<div class="gsubz-error"><strong>'+escapeHtml(String(reason))+'</strong><p>Please check the GSUBZ plan response.</p></div>';
+      const reason="The current plan list is unavailable or incomplete. Please refresh and try again.";
+      box.innerHTML='<div class="gsubz-error"><strong>'+escapeHtml(String(reason))+'</strong><p>Choose another plan or try again shortly.</p></div>';
       box._plans=[];return;
     }
     box._plans=plans;
@@ -8629,7 +8628,7 @@ async function loadCablePlans(){
       });
     });
   }catch(e){
-    box.innerHTML='<div class="gsubz-error">'+escapeHtml(e.message||"Unable to load cable plans.")+'</div>';
+    box.innerHTML='<div class="gsubz-error">Unable to load cable plans. Please refresh and try again.</div>';
   }
 }
 function selectCablePlan(index,value,price,name){
@@ -8649,7 +8648,7 @@ async function verifyCable(){
     if(result?.status==="successful"){
       box.innerHTML='<div class="gsubz-customer">✓ '+escapeHtml(result.content?.customerName||"Subscriber verified")+'</div>';
     }else throw new Error(result?.api_response||result?.description||"Subscriber verification failed.");
-  }catch(e){box.innerHTML='<div class="gsubz-error">'+escapeHtml(e.message||"Unable to verify subscriber.")+'</div>';}
+  }catch(e){box.innerHTML='<div class="gsubz-error">We could not verify the account details. Check the number and try again.</div>';}
 }
 
 /* =====================================================
@@ -8952,7 +8951,7 @@ async function confirmRechargePinPurchase(pin){
     if(!data?.success||data?.status!=="success")throw new Error(data?.error||data?.message||"The order was not confirmed successful. Check with support before retrying.");
     const pins=data.pins||data.data?.pins||data.data;
     if(!Array.isArray(pins)||pins.length!==quantity||!pins.every(item=>item&&typeof item.pin==="string"&&typeof item.sn==="string")){
-      throw new Error("GSubz did not return the complete PIN and serial list. The order needs status checking; do not submit again.");
+      throw new Error("The service did not return a complete PIN and serial list. Order status needs checking; do not submit again.");
     }
     const savedOrder={request_id:String(data.request_id||data.reference||requestId),network,denomination,quantity,amount:total,status:"success",created_at:new Date().toISOString(),pins};
     clearCompletedPurchaseInputs("rechargepin");
@@ -10077,7 +10076,7 @@ async function processBulkRecharge(transactionPin){
         delete dataPlansCacheUpdatedAt[p.serviceID];
         try{await loadDataPlans(p.serviceID);}catch(_){}
       }
-      alert("GSubz has updated this plan's price. Sparkle has refreshed the available plans. Please select the plan and review the new price again. No payment was taken.");
+      alert("The plan price has changed. Sparkle has refreshed the available options. Please select the plan and review the updated price. No payment was taken.");
       return;
     }
     console.error(isData?"Secure Sparkle data purchase:":"Secure Sparkle airtime purchase:",error);
@@ -11978,9 +11977,9 @@ function toggleSparkleMoreServices(){
     const plan=selectedSocialPlan(),info=document.getElementById("sparkleSocialPlanInfo"),help=document.getElementById("sparkleSocialQuantityHelp");
     if(info){
       if(plan){
-        const hasVerifiedPrice=plan.priceAvailable===true&&Number.isFinite(Number(plan.apiPricePerThousand))&&Number(plan.apiPricePerThousand)>0&&Number.isFinite(Number(plan.retailRatePerThousand))&&Number(plan.retailRatePerThousand)>0;
+        const hasVerifiedPrice=plan.priceAvailable===true&&Number.isFinite(Number(plan.retailRatePerThousand))&&Number(plan.retailRatePerThousand)>0;
         const unitLabel=plan.pricingUnit==="package"?"per package":"per 1,000 units";
-        info.innerHTML=`<strong>${esc(plan.displayName)}</strong>${hasVerifiedPrice?`<div>Sparkle selling rate: <b>${fmt(plan.retailRatePerThousand)}</b> ${unitLabel}.</div>`:'<div><b>Price unavailable</b></div><div>A verified live price is not available for this option. Checkout remains disabled; no money will be reserved.</div>'}<div>Minimum ${Number(plan.min||1).toLocaleString("en-NG")} · Maximum ${Number(plan.max||1000000).toLocaleString("en-NG")}</div>`;
+        info.innerHTML=`<strong>${esc(plan.displayName)}</strong>${hasVerifiedPrice?`<div>Current price: <b>${fmt(plan.retailRatePerThousand)}</b> ${unitLabel}.</div>`:'<div><b>Price unavailable</b></div><div>A verified live price is not available for this option. Checkout remains disabled; no money will be reserved.</div>'}<div>Minimum ${Number(plan.min||1).toLocaleString("en-NG")} · Maximum ${Number(plan.max||1000000).toLocaleString("en-NG")}</div>`;
       }else info.textContent=socialPlans.length?"Choose a live option to view its price and quantity range.":"No live social-media services are available. Refresh the platform list to try again.";
     }
     const qty=document.getElementById("sparkleSocialQuantity");
@@ -12003,7 +12002,7 @@ function toggleSparkleMoreServices(){
     const link=String(linkInput?.value||"").trim();
     sparkleClearInlineBlockError("sparkleSocialPlanInfo");
     if(!plan){sparkleShowInlineBlockError("sparkleSocialPlanInfo","Select a live service option before checking the price.");return;}
-    if(plan.priceAvailable!==true||!Number.isFinite(Number(plan.apiPricePerThousand))||Number(plan.apiPricePerThousand)<=0){sparkleShowInlineBlockError("sparkleSocialPlanInfo","A verified live price is not available for this option. Choose another option or refresh the catalogue.");return;}
+    if(plan.priceAvailable!==true||!Number.isFinite(Number(plan.retailRatePerThousand))||Number(plan.retailRatePerThousand)<=0){sparkleShowInlineBlockError("sparkleSocialPlanInfo","A verified live price is not available for this option. Choose another option or refresh the catalogue.");return;}
     const linkError=validateSocialLink(link,plan);
     if(linkError){sparkleShowInlineFieldError("sparkleSocialLink",linkError);return;}
     if(!Number.isSafeInteger(quantity)||quantity<Number(plan.min||1)||quantity>Number(plan.max||1000000)){sparkleShowInlineFieldError("sparkleSocialQuantity",`Choose a whole number between ${plan.min} and ${plan.max}.`);return;}
@@ -12013,7 +12012,7 @@ function toggleSparkleMoreServices(){
       if(data.success!==true)throw new Error(data.error||"Could not calculate this plan price.");
       socialQuote={...data,plan:plan.value,quantity};
       const box=document.getElementById("sparkleSocialQuote");if(!box)return;
-      box.hidden=false;box.innerHTML=`<div class="sparkle-quote-topline">Order review · Confirm before payment</div><div class="sparkle-quote-line"><span>Service</span><strong>${esc(data.planName||plan.displayName)}</strong></div><div class="sparkle-quote-line"><span>Target link</span><strong style="text-align:right;overflow-wrap:anywhere;word-break:break-word;max-width:68%">${esc(document.getElementById("sparkleSocialLink")?.value.trim()||"Not entered")}</strong></div><div class="sparkle-quote-line"><span>Quantity</span><strong>${Number(quantity).toLocaleString("en-NG")}</strong></div><div class="sparkle-quote-line"><span>Rate per ${esc(data.pricingUnitLabel||"1,000 units")}</span><strong>${fmt(data.retailRatePerThousand)}</strong></div><div class="sparkle-quote-total"><span>Estimated price</span><strong>${fmt(data.estimatedRetail)}</strong></div><p class="sparkle-quote-note">${esc(data.pricingNote||"Review the service, target link, quantity and price carefully. Your 4-digit Transaction PIN is required before an order is sent. Final charge uses the supplier-confirmed cost plus Sparkle's markup; unused reserved funds are returned to your wallet.")} Sparkle may temporarily reserve up to ${fmt(data.maximumReserve)}. Any order without an exact supplier charge inside the displayed ceiling remains pending for review rather than being overcharged.</p><button type="button" class="btn primary full" style="margin-top:12px" onclick="prepareSparkleSocialPurchase()">Continue to secure checkout</button>`;
+      box.hidden=false;box.innerHTML=`<div class="sparkle-quote-topline">Order review · Confirm before payment</div><div class="sparkle-quote-line"><span>Service</span><strong>${esc(data.planName||plan.displayName)}</strong></div><div class="sparkle-quote-line"><span>Target link</span><strong style="text-align:right;overflow-wrap:anywhere;word-break:break-word;max-width:68%">${esc(document.getElementById("sparkleSocialLink")?.value.trim()||"Not entered")}</strong></div><div class="sparkle-quote-line"><span>Quantity</span><strong>${Number(quantity).toLocaleString("en-NG")}</strong></div><div class="sparkle-quote-line"><span>Rate per ${esc(data.pricingUnitLabel||"1,000 units")}</span><strong>${fmt(data.retailRatePerThousand)}</strong></div><div class="sparkle-quote-total"><span>Estimated price</span><strong>${fmt(data.estimatedRetail)}</strong></div><p class="sparkle-quote-note">The amount shown is an estimate. The final charge is confirmed after processing. Any unused amount held for this order will be returned to your Sparkle wallet. Orders requiring additional verification may remain pending while Sparkle checks them.</p><button type="button" class="btn primary full" style="margin-top:12px" onclick="prepareSparkleSocialPurchase()">Continue to secure checkout</button>`;
       const res=document.getElementById("sparkleSocialResult");if(res)res.hidden=true;
     }catch(e){setResult("sparkleSocialResult","error","Price check failed",e.message||"Could not check the current price.");}
   }
@@ -12040,7 +12039,7 @@ function toggleSparkleMoreServices(){
     if(!socialQuote||socialQuote.plan!==plan?.value||socialQuote.quantity!==quantity){sparkleShowInlineFieldError("sparkleSocialQuantity","The plan or quantity changed. Review the current price again.");return;}
     const linkError=validateSocialLink(link,plan);if(linkError){sparkleShowInlineFieldError("sparkleSocialLink",linkError);return;}
     socialReviewPending={kind:"social",payload:{action:"buy_social",plan:plan.value,quantity,link,expectedTotal:socialQuote.estimatedRetail,requestID:crypto.randomUUID()},planName:plan.displayName,rate:socialQuote.retailRatePerThousand,rateUnitLabel:socialQuote.pricingUnitLabel||"1,000 units",estimated:socialQuote.estimatedRetail,maximumReserve:socialQuote.maximumReserve};
-    const reviewHtml=`<div class="sparkle-summary-network"><span class="network-card-logo cable">✦</span><div><div class="sparkle-summary-network-name">Social Media Market</div><div class="sparkle-summary-network-label">Order Review</div></div></div><div class="summary-line"><span>Service</span><strong>${esc(socialReviewPending.planName)}</strong></div><div class="summary-line"><span>Target link</span><strong>${esc(link)}</strong></div><div class="summary-line"><span>Quantity</span><strong>${quantity.toLocaleString("en-NG")}</strong></div><div class="summary-line"><span>Rate per ${esc(socialReviewPending.rateUnitLabel)}</span><strong>${fmt(socialReviewPending.rate)}</strong></div><div class="summary-line"><span>Estimated price</span><strong>${fmt(socialReviewPending.estimated)}</strong></div><div class="summary-line"><span>Maximum temporary reserve</span><strong>${fmt(socialReviewPending.maximumReserve)}</strong></div><p class="electricity-note">Check the platform, service, link, quantity and price carefully. A valid Transaction PIN is required before Sparkle sends the order. The displayed selling rate includes Sparkle's 25% profit.</p><button type="button" class="btn primary full sparkle-summary-confirm" onclick="confirmSparkleSocialReview()">Confirm Order · Enter Transaction PIN</button>`;
+    const reviewHtml=`<div class="sparkle-summary-network"><span class="network-card-logo cable">✦</span><div><div class="sparkle-summary-network-name">Social Media Market</div><div class="sparkle-summary-network-label">Order Review</div></div></div><div class="summary-line"><span>Service</span><strong>${esc(socialReviewPending.planName)}</strong></div><div class="summary-line"><span>Target link</span><strong>${esc(link)}</strong></div><div class="summary-line"><span>Quantity</span><strong>${quantity.toLocaleString("en-NG")}</strong></div><div class="summary-line"><span>Rate per ${esc(socialReviewPending.rateUnitLabel)}</span><strong>${fmt(socialReviewPending.rate)}</strong></div><div class="summary-line"><span>Estimated price</span><strong>${fmt(socialReviewPending.estimated)}</strong></div><div class="summary-line"><span>Temporary wallet hold</span><strong>${fmt(socialReviewPending.maximumReserve)}</strong></div><p class="electricity-note">Check the platform, service, link, quantity and price carefully. Enter your Transaction PIN to confirm this order. Review the total before submitting.</p><button type="button" class="btn primary full sparkle-summary-confirm" onclick="confirmSparkleSocialReview()">Confirm Order · Enter Transaction PIN</button>`;
     if(typeof window.sparkleShowDedicatedReview==="function")window.sparkleShowDedicatedReview("Order Review",reviewHtml,"order-review",{service:"socialMarket",pending:socialReviewPending,plan:socialReviewPending.planName,link,quantity,estimated:socialReviewPending.estimated});
   }
   window.confirmSparkleSocialReview=async function(){
@@ -12087,7 +12086,7 @@ function toggleSparkleMoreServices(){
       if(data.success!==true)throw new Error(data.error||"Could not calculate the SMS price.");
       smsQuote={...data,sender,recipients,message};
       const box=document.getElementById("sparkleSmsQuote");if(!box)return;
-      box.hidden=false;box.innerHTML=`<div class="sparkle-quote-topline">Bulk SMS estimate</div><div class="sparkle-quote-line"><span>Valid unique recipients</span><strong>${Number(data.recipientCount).toLocaleString("en-NG")}</strong></div><div class="sparkle-quote-line"><span>Pages per recipient</span><strong>${Number(data.pagesPerRecipient)}</strong></div><div class="sparkle-quote-line"><span>Estimated delivered pages</span><strong>${(Number(data.recipientCount)*Number(data.pagesPerRecipient)).toLocaleString("en-NG")}</strong></div><div class="sparkle-quote-total"><span>Estimated price</span><strong>${fmt(data.estimatedRetail)}</strong></div><p class="sparkle-quote-note">Sparkle may temporarily reserve up to ${fmt(data.maximumReserve)}. After the SMS network confirms delivery, your final charge is based on the confirmed supplier cost; unused reservation is returned to your Sparkle wallet. ${Number(data.skippedCount)>0?`${Number(data.skippedCount)} invalid or duplicate entry/entries will be skipped from the estimate. `:""}Message content and sender ID remain subject to the networks’ restrictions.</p><button type="button" class="btn primary full" style="margin-top:12px" onclick="prepareSparkleBulkSmsPurchase()">Continue to secure checkout</button>`;
+      box.hidden=false;box.innerHTML=`<div class="sparkle-quote-topline">Bulk SMS estimate</div><div class="sparkle-quote-line"><span>Valid unique recipients</span><strong>${Number(data.recipientCount).toLocaleString("en-NG")}</strong></div><div class="sparkle-quote-line"><span>Pages per recipient</span><strong>${Number(data.pagesPerRecipient)}</strong></div><div class="sparkle-quote-line"><span>Estimated delivered pages</span><strong>${(Number(data.recipientCount)*Number(data.pagesPerRecipient)).toLocaleString("en-NG")}</strong></div><div class="sparkle-quote-total"><span>Estimated price</span><strong>${fmt(data.estimatedRetail)}</strong></div><p class="sparkle-quote-note">Sparkle may temporarily hold up to ${fmt(data.maximumReserve)} while your order is processed. Any unused amount will be returned to your Sparkle wallet. ${Number(data.skippedCount)>0?`${Number(data.skippedCount)} invalid or duplicate entry/entries will be skipped from the estimate. `:""}Message content and sender ID must meet network requirements.</p><button type="button" class="btn primary full" style="margin-top:12px" onclick="prepareSparkleBulkSmsPurchase()">Continue to secure checkout</button>`;
       const res=document.getElementById("sparkleSmsResult");if(res)res.hidden=true;
     }catch(e){setResult("sparkleSmsResult","error","Could not calculate price",e.message||"Check your sender name, recipients and message.");}
   }

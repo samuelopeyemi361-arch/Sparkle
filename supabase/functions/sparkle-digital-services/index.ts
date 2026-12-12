@@ -359,9 +359,7 @@ function planQuote(plan: any, quantity: number) {
     supplierEstimate, estimatedRetail: estimate, maximumReserve: reserve,
     retailRatePerThousand: money2(Number(plan.apiPricePerThousand) * (1 + markup("social") / 100)),
     priceSource: plan.priceSource || "verified_api_price",
-    pricingNote: usingPublishedCeiling
-      ? "Estimate uses GSubz's published standard price because its live catalogue omitted API cost, with Sparkle's 25% markup added. Final charge uses GSubz's exact confirmed amount paid plus Sparkle's 25% markup. Orders are held for review if the confirmed cost exceeds the published-price ceiling."
-      : "Price uses the verified API supplier rate plus Sparkle's 25% markup."
+    pricingNote: "The displayed amount is an estimate. The final charge is confirmed after processing. Any unused amount held for this order will be returned to your Sparkle wallet. Orders requiring additional verification may remain pending while Sparkle checks them."
   };
 }
 function exactSocialSupplierCost(provider: any): number {
@@ -503,33 +501,8 @@ function supplierBalanceReason(data: any): string {
 
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
-  // Read-only diagnostic for the public GSubz catalogue; POST purchases remain session-authenticated below.
-  if (req.method === "GET") {
-    const u = new URL(req.url);
-    if (u.searchParams.get("action") !== "social_catalogue_diagnostic") return reply({ success: false, error: "Read-only GET endpoint." }, 405);
-    try {
-      const upstream = await fetch(`${BASE}/api/plans/?service=socials`, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(20000) });
-      const rawText = await upstream.text();
-      let payload: any = null; try { payload = JSON.parse(rawText); } catch {}
-      const rawPlans = payload ? extractPlans(payload) : [];
-      const fields = (x: any) => x && typeof x === "object" ? Object.keys(x).slice(0, 24) : [];
-      const defaultDiscount = catalogueDiscount(payload);
-      const normalised = rawPlans.map((p: any) => normaliseSocialPlan(p, defaultDiscount)).filter((p: any) => p !== null);
-      const sample = normalised.slice(0, 5).map((p: any) => ({
-        value: p.value, name: p.displayName, category: p.category,
-        priceAvailable: p.priceAvailable, priceSource: p.priceSource
-      }));
-      return reply({ success: true, upstreamStatus: upstream.status, contentType: upstream.headers.get("content-type"),
-        rootType: Array.isArray(payload) ? "array" : typeof payload, rootFields: fields(payload), rawTextIsJson: payload !== null,
-        rawPlanCount: rawPlans.length, parsedPlanCount: normalised.length,
-        pricedPlanCount: normalised.filter((p: any) => p.priceAvailable).length,
-        verifiedApiPriceCount: normalised.filter((p: any) => p.priceSource === "verified_api_price").length,
-        publishedPriceEstimateCount: normalised.filter((p: any) => p.priceSource === "normal_price_ceiling").length,
-        sample });
-    } catch {
-      return reply({ success: false, error: "Could not reach the public GSubz plan catalogue right now." }, 502);
-    }
-  }
+  // No public diagnostics: supplier catalogue details stay server-side.
+  if (req.method === "GET") return reply({ success: false, error: "Not found." }, 404);
   if (req.method !== "POST") return reply({ success: false, error: "POST required" }, 405);
   const authorization = req.headers.get("Authorization") || "";
   if (!authorization.startsWith("Bearer ")) return reply({ success: false, error: "Sign in to Sparkle to continue." }, 401);
@@ -546,12 +519,16 @@ Deno.serve(async (req: Request) => {
     if (action === "social_plans") {
       const plans = await fetchSocialPlans();
       return reply({ success: true, plans: plans.map(p => ({
-        ...p,
-        // Always apply the approved 25% Social Market markup, including
-        // catalogue entries that use GSubz's published-price fallback.
+        value: p.value,
+        displayName: p.displayName,
+        category: p.category,
+        description: p.description,
+        min: p.min,
+        max: p.max,
+        priceAvailable: p.priceAvailable === true,
         retailRatePerThousand: p.priceAvailable
           ? money2(Number(p.apiPricePerThousand) * (1 + markup("social") / 100))
-          : null
+          : null,
       })), currency: "NGN" });
     }
     if (action === "social_quote") {
@@ -559,12 +536,30 @@ Deno.serve(async (req: Request) => {
       if (!plan) return reply({ success: false, error: "That social-media plan is no longer available. Refresh the catalogue." }, 409);
       if (!plan.priceAvailable) return reply({ success: false, error: "A verified current price is not available for this plan. No money has been reserved. Please refresh the catalogue later." }, 409);
       if (!Number.isSafeInteger(quantity) || quantity < plan.min || quantity > plan.max) return reply({ success: false, error: `Quantity must be a whole number between ${plan.min.toLocaleString("en-NG")} and ${plan.max.toLocaleString("en-NG")}.`, min: plan.min, max: plan.max }, 400);
-      return reply({ success: true, ...planQuote(plan, quantity), quantity, plan: plan.value, planName: plan.displayName, min: plan.min, max: plan.max, currency: "NGN" });
+      const quote = planQuote(plan, quantity);
+      return reply({ success: true, estimatedRetail: quote.estimatedRetail, maximumReserve: quote.maximumReserve,
+        retailRatePerThousand: quote.retailRatePerThousand, quantity, plan: plan.value, planName: plan.displayName,
+        min: plan.min, max: plan.max, pricingUnitLabel: "1,000 units", currency: "NGN" });
     }
     if (action === "sms_quote") {
-      try { const q = bulkSmsQuote(body); const { recipients: _recipients, ...publicQuote } = q;
-        return reply({ success: true, ...publicQuote, currency: "NGN", providerPolicy: "The provider checks message content and sender eligibility before charging. Some bank/payment names, international brands, OTP/verification wording, bank-alert style messages and long digit sequences may be rejected." });
-      } catch (e) { return reply({ success: false, error: e instanceof Error ? e.message : "Invalid bulk SMS request." }, 400); }
+      try {
+        const q = bulkSmsQuote(body);
+        return reply({
+          success: true,
+          sender: q.sender,
+          recipientCount: q.recipientCount,
+          skippedCount: q.skippedCount,
+          pagesPerRecipient: q.pagesPerRecipient,
+          messageUnits: q.messageUnits,
+          usesUnicode: q.usesUnicode,
+          estimatedRetail: q.estimatedRetail,
+          maximumReserve: q.maximumReserve,
+          currency: "NGN",
+          providerPolicy: "Message content and sender eligibility are checked before processing. Some financial, brand, OTP and verification messages may not be accepted."
+        });
+      } catch (e) {
+        return reply({ success: false, error: e instanceof Error ? e.message : "Invalid bulk SMS request." }, 400);
+      }
     }
     if (action === "check_order") {
       if (!serviceKey) return reply({ success: false, error: "Secure order-status checking is not configured." }, 503);
@@ -596,7 +591,7 @@ Deno.serve(async (req: Request) => {
         pStatus = statusOf(provider);
       }
       if (gsubzLookupNotFound(provider, checked.response.status)) {
-        return reply({ success: false, status: "pending", reference, error: "GSubz could not find this order in its verification lookup. This is not proof of failure, so Sparkle has kept the wallet reservation safe and blocked an automatic refund. The supplier reference will be checked again." }, 202);
+        return reply({ success: false, status: "pending", reference, error: "The order status is still being verified. Your wallet reservation remains protected while Sparkle checks the existing order. Please do not submit it again." }, 202);
       }
       const providerSuccess = isSocial ? socialPaymentSuccess(pStatus) : isSuccess(pStatus);
       const providerFailure = isSocial ? socialPaymentFailure(pStatus) : isFailure(pStatus);
@@ -643,7 +638,7 @@ Deno.serve(async (req: Request) => {
           const saved = await admin.from("wallet_transactions").update({
             metadata: { ...meta, provider_verification: provider, actualSupplierCostNeedsReview: true,
               socialTrackingState: "needs_review",
-              socialTrackingIssue: "GSubz did not return an exact API cost within the published-price ceiling; settlement is held to prevent an overcharge.",
+              socialTrackingIssue: "The final order amount requires verification; settlement is held for review.",
               lastSocialStatusCheckAt: new Date().toISOString() }
           }).eq("reference", reference).eq("user_id", user.id);
           if (saved.error) console.error("[sparkle-social-cost-review-save]", saved.error.message);
@@ -826,7 +821,7 @@ Deno.serve(async (req: Request) => {
               gatewayErrorStatusUnconfirmed: true, stage: "provider_pending" }
           });
           return reply({ success: false, status: "pending", reference: providerRequestId,
-            error: "GSubz's gateway error is not yet resolved. Your funds remain reserved while Sparkle checks the original order. Do not resend this campaign yet." }, 202);
+            error: "The order response is still being verified. Your funds remain reserved while Sparkle checks the original request. Do not resend this campaign yet." }, 202);
         }
       } catch {
         await admin.rpc("sparkle_digital_wallet_action", {
@@ -835,7 +830,7 @@ Deno.serve(async (req: Request) => {
           p_metadata: { provider_response: providerResult, gatewayStatusCheckFailed: true, stage: "provider_pending" }
         });
         return reply({ success: false, status: "pending", reference: providerRequestId,
-          error: "Sparkle could not verify the original GSubz order. Your funds remain reserved for safety. Do not resend this campaign yet." }, 202);
+          error: "Sparkle could not verify the original order yet. Your funds remain reserved for safety. Do not resend this campaign yet." }, 202);
       }
     }
     // A failed/ambiguous initial Social Market response is not enough to refund.
@@ -860,7 +855,7 @@ Deno.serve(async (req: Request) => {
       const verifiedStatus = statusOf(verified);
       if (String(verified?.code ?? verified?.statusCode ?? "") === "404" || String(verified?.description ?? verified?.message ?? "").toUpperCase().includes("CONTENT_NOT_FOUND_API_OR_NOT_FOUND")) {
         await admin.rpc("sparkle_digital_wallet_action", { p_user_id: user.id, p_action: "pending", p_reference: providerRequestId, p_amount: maximumReserve, p_service: service, p_metadata: { provider_response: providerResult, socialVerificationResponse: verified, socialVerificationNotFound: true, stage: "provider_pending" } });
-        return reply({ success: false, status: "pending", reference: providerRequestId, error: "GSubz returned a not-found verification response. Sparkle cannot treat that as a failed payment or refund it automatically; your funds remain reserved while the order is reconciled." }, 202);
+        return reply({ success: false, status: "pending", reference: providerRequestId, error: "The order status is still being verified. Your wallet reservation remains protected while Sparkle checks the existing order. Please do not submit it again." }, 202);
       }
       const verifiedOrder = socialOrderOf(verified);
       const verifiedQuantity = Number(metadata.quantity || 0);
@@ -937,7 +932,7 @@ Deno.serve(async (req: Request) => {
           p_metadata: { ...metadata, provider_response: providerResult, actualSupplierCostNeedsReview: true, stage: "provider_pending" }
         });
         return reply({ success: false, status: "pending", reference: providerRequestId,
-          error: "GSubz accepted the request but did not confirm an exact API cost within the published-price ceiling. Your funds remain reserved; Sparkle has not charged above the estimate. Do not place a duplicate order." }, 202);
+          error: "Your order is still being verified. The wallet hold remains in place until Sparkle can confirm the final amount. Please do not submit the order again." }, 202);
       }
       const actualCost = action === "buy_social"
         ? (Number.isFinite(exactActualCost) && exactActualCost > 0 ? exactActualCost : supplierEstimate)
@@ -960,7 +955,7 @@ Deno.serve(async (req: Request) => {
         ? await admin.rpc("sparkle_digital_wallet_action", { p_user_id: user.id, p_action: "failure", p_reference: providerRequestId, p_amount: maximumReserve, p_service: service, p_metadata: { provider_response: providerResult, stage: "refunded" } })
         : await admin.rpc("sparkle_digital_wallet_action", { p_user_id: user.id, p_action: "failure", p_reference: providerRequestId, p_amount: maximumReserve, p_service: service, p_metadata: { provider_response: providerResult, stage: "refunded" } });
       if (fail.error || fail.data?.success !== true) return reply({ success: false, status: "pending", reference: providerRequestId, error: "The provider rejected the order, but Sparkle is reconciling your refund. Do not retry yet." }, 202);
-      return reply({ success: false, status: "refunded", reference: providerRequestId, message: str(providerResult?.api_response ?? providerResult?.description ?? providerResult?.message) || "The provider did not accept this order. Your Sparkle wallet has been refunded.", provider: { code: providerResult?.code, description: providerResult?.description, issues: providerResult?.issues } });
+      return reply({ success: false, status: "refunded", reference: providerRequestId, message: "The order could not be completed. Your Sparkle wallet has been refunded." });
     }
     await admin.rpc("sparkle_digital_wallet_action", { p_user_id: user.id, p_action: "pending", p_reference: providerRequestId, p_amount: maximumReserve, p_service: service, p_metadata: { provider_response: providerResult, stage: "provider_pending" } });
     return reply({ success: false, status: "pending", reference: providerRequestId, error: "The supplier has not confirmed the order yet. Funds remain reserved while Sparkle checks it. Do not place a duplicate order." }, 202);
