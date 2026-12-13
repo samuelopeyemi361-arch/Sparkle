@@ -5455,6 +5455,10 @@ if (!emailVerificationPending) {
     sparkleShowInlineFieldError("email","Enter a valid email address.");
     return;
   }
+  if (authMode === "signup" && !/^[^\s@]+@gmail\.com$/i.test(email)) {
+    sparkleShowInlineFieldError("email","Please use a Gmail address or choose Continue with Google.");
+    return;
+  }
 }
 
 const button =
