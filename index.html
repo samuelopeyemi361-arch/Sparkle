@@ -4024,6 +4024,12 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
               </div>
             </div>
             <p id="sparkleAdminMfaMessage" role="status" aria-live="polite" style="margin:10px 0 0"></p>
+            <div id="sparkleAdminMfaStepUp" style="display:none;margin-top:12px;padding:12px;border:1px solid #e2e8f0;border-radius:12px;background:#fff">
+              <p style="margin:0 0 8px">Authenticator is enrolled. Verify a code to raise this sign-in session's security level before manual wallet adjustments.</p>
+              <label for="sparkleAdminMfaStepCode">Six-digit authenticator code</label>
+              <input id="sparkleAdminMfaStepCode" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000">
+              <button type="button" class="sparkle-admin-refresh" style="margin-top:10px" onclick="sparkleAdminMfaStepUp()">Verify this admin session</button>
+            </div>
           </section>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:8px 0 14px">
             <small style="color:#64748b">Private email alerts for supplier balance shortages.</small>
@@ -14110,13 +14116,18 @@ async function ownerOnly(){
 }
 async function refresh(){
  if(!visible())return;
- const state=el('sparkleAdminMfaState'),setup=el('sparkleAdminMfaSetup');
+ const state=el('sparkleAdminMfaState'),setup=el('sparkleAdminMfaSetup'),step=el('sparkleAdminMfaStepUp');
  try{
-  await ownerOnly();const {data,error}=await supabaseClient.auth.mfa.listFactors();if(error)throw error;
-  const verified=(data?.totp||[]).some(f=>f.status==='verified');
-  if(verified){state.textContent='Active';state.style.background='#e8f8ef';state.style.color='#16834c';setup.style.display='none';msg('Authenticator verified. Admin wallet adjustments can now complete the MFA check.',false);}
-  else{state.textContent='Not set up';state.style.background='#fff0f0';state.style.color='#b4232e';setup.style.display='block';msg('No verified authenticator found. Manual wallet adjustments remain blocked until setup is complete.',true);}
- }catch(e){if(state)state.textContent='Unavailable';if(setup)setup.style.display='none';msg(e.message||'Could not check authenticator status.',true);}
+  await ownerOnly();const [{data,error},{data:aal,error:ae}]=await Promise.all([supabaseClient.auth.mfa.listFactors(),supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel()]);
+  if(error)throw error;if(ae)throw ae;
+  const verified=(data?.totp||[]).find(f=>f.status==='verified');
+  if(verified){
+   state.textContent='Active';state.style.background='#e8f8ef';state.style.color='#16834c';setup.style.display='none';
+   if(step)step.style.display=aal?.currentLevel==='aal2'?'none':'block';
+   msg(aal?.currentLevel==='aal2'?'Authenticator active and this admin session is verified.':'Authenticator active. Verify a fresh code below to secure this sign-in session.',aal?.currentLevel!=='aal2');
+   if(step)step.dataset.factorId=verified.id;
+  }else{state.textContent='Not set up';state.style.background='#fff0f0';state.style.color='#b4232e';setup.style.display='block';if(step)step.style.display='none';msg('No verified authenticator found. Manual wallet adjustments remain blocked until setup is complete.',true);}
+ }catch(e){if(state)state.textContent='Unavailable';if(setup)setup.style.display='none';if(step)step.style.display='none';msg(e.message||'Could not check authenticator status.',true);}
 }
 window.sparkleAdminMfaBegin=async function(){
  try{await ownerOnly();msg('Preparing authenticator…',false);
@@ -14133,6 +14144,15 @@ window.sparkleAdminMfaVerify=async function(){
   const {error}=await supabaseClient.auth.mfa.verify({factorId:pendingFactorId,challengeId:challenge.id,code});if(error)throw error;
   pendingFactorId=null;el('sparkleAdminMfaQrWrap').style.display='none';msg('Authenticator verified and activated.',false);await refresh();
  }catch(e){msg(e.message||'Verification failed. Check your phone clock and try the newest code.',true);}
+};
+window.sparkleAdminMfaStepUp=async function(){
+ try{await ownerOnly();const step=el('sparkleAdminMfaStepUp'),factorId=step?.dataset.factorId,code=String(el('sparkleAdminMfaStepCode').value||'').replace(/\D/g,'');
+  if(!factorId)throw new Error('No verified authenticator was found. Refresh the Admin panel.');
+  if(!/^\d{6}$/.test(code))throw new Error('Enter the six-digit authenticator code.');
+  const {data:challenge,error:ce}=await supabaseClient.auth.mfa.challenge({factorId});if(ce)throw ce;
+  const {error}=await supabaseClient.auth.mfa.verify({factorId,challengeId:challenge.id,code});if(error)throw error;
+  el('sparkleAdminMfaStepCode').value='';msg('This admin session is now authenticator-verified.',false);await refresh();
+ }catch(e){msg(e.message||'Session verification failed. Try the newest code.',true);}
 };
 document.addEventListener('click',e=>{if(e.target.closest('[onclick*="showDashPage"]'))setTimeout(refresh,350);});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(refresh,200);});
