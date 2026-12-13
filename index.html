@@ -12580,7 +12580,7 @@ let sparkleAdminTxFilter='all', sparkleAdminLoadedTransactions=[];
 const sparkleAdminMoney = value => '₦' + Number(value || 0).toLocaleString('en-NG',{minimumFractionDigits:2,maximumFractionDigits:2});
 function sparkleAdminSetVisible(isAdmin){window.sparkleAdminRouteAllowed=!!isAdmin;if(!isAdmin&&document.getElementById('adminPage')?.classList.contains('active'))showDashPage('profilePage',null);}
 function sparkleAdminNotice(message,type=''){const el=document.getElementById('sparkleAdminNotice');if(el){el.textContent=message;el.className='sparkle-admin-notice'+(type?' '+type:'');}}
-async function sparkleAdminCall(action,payload={}){const {data,error}=await supabaseClient.functions.invoke('sparkle-admin',{body:{action,...payload}});if(error){let message=error.message||'Admin request failed.';try{if(error.context?.json){const j=await error.context.json();message=j.error||message;}}catch(_){}throw new Error(message);}if(!data?.success)throw new Error(data?.error||'Admin request failed.');return data;}
+async function sparkleAdminCall(action,payload={}){const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();const session=sessionData?.session;if(sessionError||!session?.access_token)throw new Error('Your admin session has expired. Sign in again.');const {data,error}=await supabaseClient.functions.invoke('sparkle-admin',{body:{action,...payload},headers:{Authorization:'Bearer '+session.access_token}});if(error){let message=error.message||'Admin request failed.';try{if(error.context?.json){const j=await error.context.json();message=j.error||message;}}catch(_){}throw new Error(message);}if(!data?.success)throw new Error(data?.error||'Admin request failed.');return data;}
 async function sparkleAdminTestSupplierAlertEmail(button){
   if(button){button.disabled=true;button.textContent='Sending test…';}
   sparkleAdminNotice('Sending a test supplier-alert email to your administrator inbox…');
@@ -14150,8 +14150,11 @@ window.sparkleAdminMfaStepUp=async function(){
   if(!factorId)throw new Error('No verified authenticator was found. Refresh the Admin panel.');
   if(!/^\d{6}$/.test(code))throw new Error('Enter the six-digit authenticator code.');
   const {data:challenge,error:ce}=await supabaseClient.auth.mfa.challenge({factorId});if(ce)throw ce;
-  const {error}=await supabaseClient.auth.mfa.verify({factorId,challengeId:challenge.id,code});if(error)throw error;
-  el('sparkleAdminMfaStepCode').value='';msg('This admin session is now authenticator-verified.',false);await refresh();
+  const {data:verified,error}=await supabaseClient.auth.mfa.verify({factorId,challengeId:challenge.id,code});if(error)throw error;
+  if(verified?.session?.access_token){const {error:setError}=await supabaseClient.auth.setSession({access_token:verified.session.access_token,refresh_token:verified.session.refresh_token});if(setError)throw setError;}
+  const {data:sessionData,error:sessionError}=await supabaseClient.auth.getSession();if(sessionError||!sessionData?.session)throw new Error('Authenticator verified, but the admin session could not be refreshed.');
+  const {data:aal,error:aalError}=await supabaseClient.auth.mfa.getAuthenticatorAssuranceLevel();if(aalError)throw aalError;if(aal?.currentLevel!=='aal2')throw new Error('Authenticator code accepted, but this session is not yet at the required security level. Verify again.');
+  el('sparkleAdminMfaStepCode').value='';msg('This admin session is now authenticator-verified (AAL2).',false);await refresh();
  }catch(e){msg(e.message||'Session verification failed. Try the newest code.',true);}
 };
 document.addEventListener('click',e=>{if(e.target.closest('[onclick*="showDashPage"]'))setTimeout(refresh,350);});
