@@ -28,6 +28,33 @@ function reply(body: unknown, status = 200) {
 }
 
 
+function normalizedGsubzPurchaseStatus(data: any): string {
+  const candidates = [
+    data?.status,
+    data?.data?.status,
+    data?.content?.status,
+    data?.data?.content?.status,
+    data?.transaction_status,
+    data?.data?.transaction_status,
+  ];
+  const raw = candidates.find((value) => value !== null && value !== undefined && String(value).trim() !== "");
+  return String(raw ?? "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+}
+
+function isGsubzPurchaseSuccess(status: string): boolean {
+  return [
+    "successful", "success", "completed", "complete",
+    "transaction_successful", "transaction_success",
+  ].includes(status);
+}
+
+function isGsubzPurchaseFailure(status: string): boolean {
+  return [
+    "failed", "failure", "error", "rejected", "cancelled", "canceled",
+    "transaction_failed", "transaction_failure", "transaction_refunded", "refunded",
+  ].includes(status);
+}
+
 function supplierBalanceInsufficient(data: any): boolean {
   const code = String(data?.code ?? data?.statusCode ?? data?.data?.code ?? data?.data?.statusCode
     ?? data?.content?.code ?? data?.data?.content?.code ?? "").trim().toUpperCase();
@@ -172,9 +199,12 @@ Deno.serve(async (req) => {
       try { providerData = JSON.parse(raw); } catch { providerData = { raw: raw.slice(0, 500) }; }
       let verificationResponse = response;
       let providerStatus = String(providerData?.status ?? providerData?.data?.status ?? providerData?.data?.transaction_status ?? providerData?.transaction_status ?? "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+      const verificationDescription = String(providerData?.description ?? providerData?.data?.description ?? providerData?.content?.description ?? providerData?.data?.content?.description ?? "").trim().toUpperCase();
+      if (["TRANSACTION_SUCCESSFUL", "TRANSACTION_COMPLETED"].includes(verificationDescription)) providerStatus = "successful";
+      if (["TRANSACTION_FAILED", "TRANSACTION_FAILURE"].includes(verificationDescription)) providerStatus = "transaction_failed";
       let description = String(providerData?.description ?? providerData?.data?.description ?? providerData?.content?.description ?? providerData?.data?.content?.description ?? "").trim().toUpperCase();
       let notFound = Number(providerData?.code ?? providerData?.data?.code ?? providerData?.content?.code ?? providerData?.data?.content?.code) === 404 || description.includes("NOT_FOUND") || description.includes("CONTENT_NOT_FOUND");
-      const savedTransactionID = String(tx.metadata?.provider_response?.transactionID ?? tx.metadata?.provider_response?.data?.transactionID ?? tx.metadata?.provider_transaction_id ?? "").trim();
+      const savedTransactionID = String(tx.metadata?.provider_response?.transactionID ?? tx.metadata?.provider_response?.transaction_id ?? tx.metadata?.provider_response?.data?.transactionID ?? tx.metadata?.provider_response?.data?.transaction_id ?? tx.metadata?.provider_check?.transactionID ?? tx.metadata?.provider_check?.transaction_id ?? tx.metadata?.provider_transaction_id ?? "").trim();
       // GSubz verification accepts either requestID or transactionID. If the
       // Sparkle requestID lookup misses, retry using the supplier's saved ID.
       if (notFound && savedTransactionID) {
@@ -191,10 +221,12 @@ Deno.serve(async (req) => {
         try { providerData = JSON.parse(transactionRaw); } catch { providerData = { raw: transactionRaw.slice(0, 500) }; }
         providerStatus = String(providerData?.status ?? providerData?.data?.status ?? providerData?.data?.transaction_status ?? providerData?.transaction_status ?? "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
         description = String(providerData?.description ?? providerData?.data?.description ?? providerData?.content?.description ?? providerData?.data?.content?.description ?? "").trim().toUpperCase();
+        if (["TRANSACTION_SUCCESSFUL", "TRANSACTION_COMPLETED"].includes(description)) providerStatus = "successful";
+        if (["TRANSACTION_FAILED", "TRANSACTION_FAILURE"].includes(description)) providerStatus = "transaction_failed";
         notFound = Number(providerData?.code ?? providerData?.data?.code ?? providerData?.content?.code ?? providerData?.data?.content?.code) === 404 || description.includes("NOT_FOUND") || description.includes("CONTENT_NOT_FOUND");
       }
-      const succeeded = verificationResponse.ok && ["successful", "success", "completed", "complete"].includes(providerStatus);
-      const failed = !notFound && verificationResponse.ok && ["failed", "failure", "error", "rejected", "cancelled", "canceled", "transaction_failed"].includes(providerStatus);
+      const succeeded = verificationResponse.ok && ["successful", "success", "completed", "complete", "transaction_successful", "transaction_completed"].includes(providerStatus);
+      const failed = !notFound && verificationResponse.ok && ["failed", "failure", "error", "rejected", "cancelled", "canceled", "transaction_failed", "transaction_failure"].includes(providerStatus);
       const result = await admin.rpc("sparkle_airtime_wallet_action", {
         p_user_id: user.id, p_action: succeeded ? "success" : failed ? "failure" : "pending",
         p_reference: reference, p_amount: Number(tx.amount), p_service: "Data",
@@ -474,13 +506,7 @@ Deno.serve(async (req) => {
     }, 202);
   }
 
-  const providerStatus = String(
-    providerData?.status ??
-    providerData?.data?.status ??
-    providerData?.data?.transaction_status ??
-    providerData?.transaction_status ??
-    "",
-  ).trim().toLowerCase();
+  const providerStatus = normalizedGsubzPurchaseStatus(providerData);
 
   if (supplierBalanceInsufficient(providerData)) {
     await notifySupplierBalanceLow("GSubz", "Data", reference, supplierBalanceReason(providerData));
@@ -495,17 +521,8 @@ Deno.serve(async (req) => {
     return reply({ success: false, status: "service_unavailable", reference, error: "Service unavailable. Please try again later. Your Sparkle wallet has not been charged." }, 200);
   }
 
-  const succeeded =
-    httpOk &&
-    ["successful", "success", "completed"].includes(providerStatus);
-
-  const failed = [
-    "failed",
-    "failure",
-    "error",
-    "rejected",
-    "cancelled",
-  ].includes(providerStatus);
+  const succeeded = httpOk && isGsubzPurchaseSuccess(providerStatus);
+  const failed = isGsubzPurchaseFailure(providerStatus);
 
   if (succeeded) {
     const finalize = await admin.rpc(
