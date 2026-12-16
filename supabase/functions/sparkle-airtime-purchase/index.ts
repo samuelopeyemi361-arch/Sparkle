@@ -16,6 +16,33 @@ function reply(body: unknown, status = 200) {
 }
 
 
+function normalizedGsubzPurchaseStatus(data: any): string {
+  const candidates = [
+    data?.status,
+    data?.data?.status,
+    data?.content?.status,
+    data?.data?.content?.status,
+    data?.transaction_status,
+    data?.data?.transaction_status,
+  ];
+  const raw = candidates.find((value) => value !== null && value !== undefined && String(value).trim() !== "");
+  return String(raw ?? "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+}
+
+function isGsubzPurchaseSuccess(status: string): boolean {
+  return [
+    "successful", "success", "completed", "complete",
+    "transaction_successful", "transaction_success",
+  ].includes(status);
+}
+
+function isGsubzPurchaseFailure(status: string): boolean {
+  return [
+    "failed", "failure", "error", "rejected", "cancelled", "canceled",
+    "transaction_failed", "transaction_failure", "transaction_refunded", "refunded",
+  ].includes(status);
+}
+
 function supplierBalanceInsufficient(data: any): boolean {
   const code = String(data?.code ?? data?.statusCode ?? data?.data?.code ?? data?.data?.statusCode
     ?? data?.content?.code ?? data?.data?.content?.code ?? "").trim().toUpperCase();
@@ -410,12 +437,7 @@ Deno.serve(async (req) => {
     }, 202);
   }
 
-  const statusValue = String(
-    providerData?.status ??
-    providerData?.data?.status ??
-    providerData?.data?.transaction_status ??
-    "",
-  ).trim().toLowerCase();
+  const statusValue = normalizedGsubzPurchaseStatus(providerData);
 
   if (supplierBalanceInsufficient(providerData)) {
     await notifySupplierBalanceLow("GSubz", "Airtime", reference, supplierBalanceReason(providerData));
@@ -430,17 +452,8 @@ Deno.serve(async (req) => {
     return reply({ success: false, status: "service_unavailable", reference, error: "Service unavailable. Please try again later. Your Sparkle wallet has not been charged." }, 200);
   }
 
-  const success =
-    httpOk &&
-    ["successful", "success", "completed"].includes(statusValue);
-
-  const failed = [
-    "failed",
-    "failure",
-    "error",
-    "rejected",
-    "cancelled",
-  ].includes(statusValue);
+  const success = httpOk && isGsubzPurchaseSuccess(statusValue);
+  const failed = isGsubzPurchaseFailure(statusValue);
 
   if (success) {
     const finalize = await admin.rpc(
