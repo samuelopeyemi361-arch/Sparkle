@@ -38,7 +38,7 @@ function normalizedGsubzPurchaseStatus(data: any): string {
     data?.data?.transaction_status,
   ];
   const raw = candidates.find((value) => value !== null && value !== undefined && String(value).trim() !== "");
-  return String(raw ?? "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+  return String(raw ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
 }
 
 function isGsubzPurchaseSuccess(status: string): boolean {
@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
       let providerData: any;
       try { providerData = JSON.parse(raw); } catch { providerData = { raw: raw.slice(0, 500) }; }
       let verificationResponse = response;
-      let providerStatus = String(providerData?.status ?? providerData?.data?.status ?? providerData?.data?.transaction_status ?? providerData?.transaction_status ?? "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+      let providerStatus = String(providerData?.status ?? providerData?.data?.status ?? providerData?.data?.transaction_status ?? providerData?.transaction_status ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       const verificationDescription = String(providerData?.description ?? providerData?.data?.description ?? providerData?.content?.description ?? providerData?.data?.content?.description ?? "").trim().toUpperCase();
       if (["TRANSACTION_SUCCESSFUL", "TRANSACTION_COMPLETED"].includes(verificationDescription)) providerStatus = "successful";
       if (["TRANSACTION_FAILED", "TRANSACTION_FAILURE"].includes(verificationDescription)) providerStatus = "transaction_failed";
@@ -219,7 +219,7 @@ Deno.serve(async (req) => {
         });
         const transactionRaw = await verificationResponse.text();
         try { providerData = JSON.parse(transactionRaw); } catch { providerData = { raw: transactionRaw.slice(0, 500) }; }
-        providerStatus = String(providerData?.status ?? providerData?.data?.status ?? providerData?.data?.transaction_status ?? providerData?.transaction_status ?? "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+        providerStatus = String(providerData?.status ?? providerData?.data?.status ?? providerData?.data?.transaction_status ?? providerData?.transaction_status ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
         description = String(providerData?.description ?? providerData?.data?.description ?? providerData?.content?.description ?? providerData?.data?.content?.description ?? "").trim().toUpperCase();
         if (["TRANSACTION_SUCCESSFUL", "TRANSACTION_COMPLETED"].includes(description)) providerStatus = "successful";
         if (["TRANSACTION_FAILED", "TRANSACTION_FAILURE"].includes(description)) providerStatus = "transaction_failed";
