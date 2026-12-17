@@ -26,7 +26,7 @@ function normalizedGsubzPurchaseStatus(data: any): string {
     data?.data?.transaction_status,
   ];
   const raw = candidates.find((value) => value !== null && value !== undefined && String(value).trim() !== "");
-  return String(raw ?? "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+  return String(raw ?? "").trim().toLowerCase().replace(/[\s-]+/g, "_");
 }
 
 function isGsubzPurchaseSuccess(status: string): boolean {
