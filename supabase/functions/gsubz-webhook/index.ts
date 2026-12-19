@@ -102,7 +102,8 @@ Deno.serve(async (req: Request) => {
   }
 
   const transaction = event?.data?.transaction;
-  const reference = clean(transaction?.requestID ?? transaction?.requestId);
+  let reference = clean(transaction?.requestID ?? transaction?.requestId);
+  const receivedReference = reference;
   const isDataReference = /^SPK-DT-[A-Za-z0-9_-]{8,100}$/i.test(reference);
   const isAirtimeReference = /^SPK-AT-[A-Za-z0-9_-]{8,100}$/i.test(reference);
   if (!isDataReference && !isAirtimeReference) {
@@ -110,6 +111,14 @@ Deno.serve(async (req: Request) => {
   }
   const expectedService = isDataReference ? "Data" : "Airtime";
   const isRefundEvent = changeType === "REFUNDED";
+
+  console.info("[gsubz-webhook] Received transaction callback:", {
+    eventId,
+    reference,
+    referenceLength: reference.length,
+    expectedService,
+    changeType,
+  });
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || Deno.env.get("SUPABASE_SECRET_KEY") || "";
@@ -122,7 +131,7 @@ Deno.serve(async (req: Request) => {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 
-  const { data: tx, error: lookupError } = await admin
+  const { data: exactTx, error: lookupError } = await admin
     .from("wallet_transactions")
     .select("id,user_id,amount,service,type,status,metadata,reference")
     .eq("reference", reference)
@@ -132,6 +141,43 @@ Deno.serve(async (req: Request) => {
     console.error("[gsubz-webhook] Transaction lookup failed:", lookupError.message);
     return json({ success: false, error: "Could not locate the Sparkle transaction." }, 503);
   }
+
+  let tx = exactTx;
+  let matchedTruncatedReference = false;
+  // GSubz may truncate callback requestIDs to 32 characters, even when Sparkle's
+  // stored reference is 36 characters. Resolve only a unique, sufficiently long prefix.
+  const callbackPrefix = reference.length > 36 ? reference.slice(0, 36) : reference;
+  if (!tx && callbackPrefix.length >= 32 && callbackPrefix.length <= 36 &&
+      /^SPK-(?:DT|AT)-[A-Za-z0-9_-]{8,}$/i.test(callbackPrefix)) {
+    // Escape SQL LIKE wildcards in the supplier-supplied prefix before appending
+    // the one intentional trailing wildcard.
+    const escapedCallbackPrefix = callbackPrefix.replace(/[\\%_]/g, "\\$&");
+    const { data: prefixMatches, error: prefixLookupError } = await admin
+      .from("wallet_transactions")
+      .select("id,user_id,amount,service,type,status,metadata,reference")
+      .eq("service", expectedService)
+      .eq("type", "debit")
+      .like("reference", `${escapedCallbackPrefix}%`)
+      .limit(2);
+
+    if (prefixLookupError) {
+      console.error("[gsubz-webhook] Truncated reference lookup failed:", prefixLookupError.message);
+      return json({ success: false, error: "Could not reconcile the Sparkle transaction." }, 503);
+    }
+    if (prefixMatches?.length === 1) {
+      tx = prefixMatches[0];
+      reference = clean(tx.reference);
+      matchedTruncatedReference = true;
+    } else if ((prefixMatches?.length ?? 0) > 1) {
+      console.error("[gsubz-webhook] Ambiguous truncated requestID; refusing automatic settlement.", {
+        eventId,
+        receivedReferenceLength: receivedReference.length,
+        callbackPrefixLength: 36,
+      });
+      return json({ success: false, error: "Supplier reference matched more than one Sparkle transaction." }, 503);
+    }
+  }
+
   if (!tx) {
     // Retry delivery is useful if the callback arrives before the reservation
     // is visible. Never create a wallet entry from an unmatched supplier event.
@@ -145,7 +191,7 @@ Deno.serve(async (req: Request) => {
   }
 
   const providerStatus = normalise(transaction?.status ?? transaction?.transaction_status);
-  const successful = ["successful", "success", "completed", "complete", "transaction_successful"].includes(providerStatus);
+  const successful = ["successful", "success", "completed", "complete", "transaction_successful"].includes(providerStatus) || (changeType === "COMPLETED" && !failed);
   const failed = ["failed", "failure", "rejected", "cancelled", "canceled", "transaction_failed", "transaction_failure"].includes(providerStatus);
   const supplierPaid = numericField(transaction, "amountPaid", "amount_paid", "paid_amount");
   const providerTransactionId = clean(transaction?.transactionID ?? transaction?.transaction_id) || null;
@@ -158,6 +204,8 @@ Deno.serve(async (req: Request) => {
       change: event?.data?.change ?? null,
       createdAt: event?.createdAt ?? null,
       receivedAt: new Date().toISOString(),
+      receivedRequestID: receivedReference,
+      matchedTruncatedRequestID: matchedTruncatedReference,
     },
   };
 
