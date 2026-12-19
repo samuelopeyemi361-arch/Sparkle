@@ -1,3 +1,4 @@
+
 create or replace function public.sparkle_check_number_worker_token(p_token text)
 returns boolean
 language plpgsql

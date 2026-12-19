@@ -1,3 +1,4 @@
+
 alter table public.sparkle_support_conversations
   alter column ai_enabled set default false;
 

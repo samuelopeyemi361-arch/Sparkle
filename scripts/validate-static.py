@@ -216,7 +216,35 @@ def main():
         if marker not in webhook_source:
             raise SystemExit(f"Paystack webhook security check failed: missing {marker}")
 
-    print(f"PASS: {checked} inline and catalogue JavaScript checks, production invariants, Paystack webhook guardrails, sitemap.xml ({len(sitemap_urls)} URLs), vercel.json, robots.txt, favicon.svg")
+    # Keep the tracked SQL files aligned with the production migration-history snapshot.
+    migration_dir = ROOT / "supabase" / "migrations"
+    manifest_path = migration_dir / "production-history.json"
+    if not manifest_path.is_file():
+        raise SystemExit("Production migration-history manifest is missing")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    expected_files = {
+        f"{item['version']}_{item['name']}.sql"
+        for item in manifest.get("migrations", [])
+    }
+    actual_files = {p.name for p in migration_dir.glob("*.sql") if p.is_file()}
+    if manifest.get("applied_count") != len(expected_files) or actual_files != expected_files:
+        missing = sorted(expected_files - actual_files)
+        extra = sorted(actual_files - expected_files)
+        raise SystemExit(f"Migration files are out of sync with the production manifest; missing={missing}, extra={extra}")
+    versions = [p.name[:14] for p in migration_dir.glob("*.sql")]
+    if any(len(v) != 14 or not v.isdigit() for v in versions) or len(versions) != len(set(versions)):
+        raise SystemExit("Migration filenames must have unique 14-digit timestamps")
+    all_migration_sql = "\n".join(p.read_text(encoding="utf-8") for p in migration_dir.glob("*.sql"))
+    for private_value in ("5e79aedb-7797-4346-b9a0-c8214e1a3be9",
+                          "100004261010090630173828614031",
+                          "100004261015031641174305327805"):
+        if private_value in all_migration_sql:
+            raise SystemExit("Customer-specific Paystack repair values must not appear in replayable migrations")
+    if "SELECT public.sparkle_credit_paystack_deposit(" in all_migration_sql:
+        raise SystemExit("A one-time Paystack credit must not replay from migration SQL")
+    migration_count = len(actual_files)
+
+    print(f"PASS: {checked} inline and catalogue JavaScript checks, {migration_count} production-aligned migrations, production invariants, Paystack webhook guardrails, sitemap.xml ({len(sitemap_urls)} URLs), vercel.json, robots.txt, favicon.svg")
 
 if __name__ == "__main__":
     main()

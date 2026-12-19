@@ -1,0 +1,3 @@
+-- One-off production correction of a specific historical Paystack funding transaction.
+-- The correction was applied when this migration originally ran in production.
+-- Intentionally no-op in fresh environments: customer wallet adjustments must never replay.

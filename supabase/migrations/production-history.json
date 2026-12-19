@@ -1,0 +1,289 @@
+{
+  "source": "supabase_migrations.schema_migrations",
+  "captured_at": "2026-12-19",
+  "project_ref": "dcuvhtpqwyljsudzirxg",
+  "applied_count": 70,
+  "note": "Production migration-history snapshot. Update this manifest whenever a new migration is applied.",
+  "migrations": [
+    {
+      "version": "20261010032107",
+      "name": "fix_fleexa_smsotp_ngn_pricing"
+    },
+    {
+      "version": "20261010091623",
+      "name": "fix_paystack_wallet_credit_atomic"
+    },
+    {
+      "version": "20261010104955",
+      "name": "fix_paystack_wallet_credit_and_recover_confirmed_deposit"
+    },
+    {
+      "version": "20261010111354",
+      "name": "add_secure_sparkle_airtime_wallet_processing"
+    },
+    {
+      "version": "20261011121336",
+      "name": "sparkle_referral_rewards_and_withdrawal_backend"
+    },
+    {
+      "version": "20261011121356",
+      "name": "fix_referral_reward_trigger_events"
+    },
+    {
+      "version": "20261011121616",
+      "name": "capture_referrer_during_signup"
+    },
+    {
+      "version": "20261011121756",
+      "name": "widen_referral_eligible_service_names"
+    },
+    {
+      "version": "20261011124824",
+      "name": "enforce_first_referral_purchase_reward"
+    },
+    {
+      "version": "20261011180800",
+      "name": "make_paystack_deposit_credit_idempotent"
+    },
+    {
+      "version": "20261011180912",
+      "name": "add_private_referral_count_rpc"
+    },
+    {
+      "version": "20261011184310",
+      "name": "harden_fleexa_smsotp_finalization"
+    },
+    {
+      "version": "20261011185956",
+      "name": "fix_recharge_pin_finalization_and_refund_statuses"
+    },
+    {
+      "version": "20261011190023",
+      "name": "fix_recharge_pin_finalization_and_refund_statuses"
+    },
+    {
+      "version": "20261012095438",
+      "name": "sms_otp_status_values_fix"
+    },
+    {
+      "version": "20261013120308",
+      "name": "sparkle_digital_wallet_action"
+    },
+    {
+      "version": "20261013163019",
+      "name": "sparkle_paystack_atomic_deposit_credit"
+    },
+    {
+      "version": "20261014022758",
+      "name": "secure_profile_roles_and_admin_wallet_adjustment"
+    },
+    {
+      "version": "20261014022807",
+      "name": "sparkle_admin_audit_log"
+    },
+    {
+      "version": "20261014023115",
+      "name": "preserve_profile_referral_code_edit"
+    },
+    {
+      "version": "20261014195239",
+      "name": "wallet_funding_atomic_credit"
+    },
+    {
+      "version": "20261014202345",
+      "name": "remove_fleexa_database_objects"
+    },
+    {
+      "version": "20261015030046",
+      "name": "repair_fleexa_smsotp_wallet_flow_and_deposit_fee_boundary"
+    },
+    {
+      "version": "20261015030132",
+      "name": "lock_down_wallet_writes_profile_roles_and_sms_orders"
+    },
+    {
+      "version": "20261015030225",
+      "name": "remove_anon_access_to_wallet_data"
+    },
+    {
+      "version": "20261015030850",
+      "name": "grant_profile_referral_code_update"
+    },
+    {
+      "version": "20261015031023",
+      "name": "harden_referral_count_and_service_only_tables"
+    },
+    {
+      "version": "20261015032349",
+      "name": "fix_paystack_wallet_funding_transaction_constraints"
+    },
+    {
+      "version": "20261015032434",
+      "name": "correct_latest_paystack_funding_fee_once"
+    },
+    {
+      "version": "20261015071011",
+      "name": "fix_admin_wallet_adjustment_transaction_status"
+    },
+    {
+      "version": "20261015071454",
+      "name": "add_missing_sparkle_foreign_key_indexes"
+    },
+    {
+      "version": "20261018075016",
+      "name": "disable_sparkle_deposit_fee"
+    },
+    {
+      "version": "20261018224519",
+      "name": "restore_paystack_wallet_funding_fee_and_keep_atomic_credit"
+    },
+    {
+      "version": "20261018224558",
+      "name": "unify_all_paystack_wallet_deposit_credit_paths"
+    },
+    {
+      "version": "20261020090821",
+      "name": "add_signup_username_precheck"
+    },
+    {
+      "version": "20261021094601",
+      "name": "fix_paystack_fee_exact_20000_boundary"
+    },
+    {
+      "version": "20261022064356",
+      "name": "optimize_owner_rls_and_tighten_rpc_grants"
+    },
+    {
+      "version": "20261025090530",
+      "name": "harden_public_rpc_search_path"
+    },
+    {
+      "version": "20261025090557",
+      "name": "restrict_rpc_execute_grants_and_fix_search_path"
+    },
+    {
+      "version": "20261025140314",
+      "name": "allow_google_oauth_user_profile_bootstrap"
+    },
+    {
+      "version": "20261027172113",
+      "name": "add_us_number_server_price_profiles"
+    },
+    {
+      "version": "20261030043733",
+      "name": "secure_recharge_pin_price_reads"
+    },
+    {
+      "version": "20261030043830",
+      "name": "limit_recharge_pin_price_column_access"
+    },
+    {
+      "version": "20261030054335",
+      "name": "create_supplier_balance_alert_events"
+    },
+    {
+      "version": "20261031010546",
+      "name": "harden_sms_otp_settlement"
+    },
+    {
+      "version": "20261031060020",
+      "name": "harden_social_order_refunds"
+    },
+    {
+      "version": "20261031063216",
+      "name": "tighten_social_refund_delivery_proof"
+    },
+    {
+      "version": "20261031065136",
+      "name": "enable_social_market_background_tracking"
+    },
+    {
+      "version": "20261031095508",
+      "name": "sparkle_in_app_notifications"
+    },
+    {
+      "version": "20261101085843",
+      "name": "sparkle_number_rate_overrides"
+    },
+    {
+      "version": "20261101085848",
+      "name": "secure_sparkle_number_rate_overrides"
+    },
+    {
+      "version": "20261101175547",
+      "name": "fix_social_refund_service_role_jwt_guard"
+    },
+    {
+      "version": "20261102045629",
+      "name": "tighten_sparkle_trigger_rpc_grants_and_index_rate_override_fk"
+    },
+    {
+      "version": "20261106192202",
+      "name": "block_false_supplier_charge_refunds"
+    },
+    {
+      "version": "20261107194211",
+      "name": "add_automatic_pending_data_order_reconciliation"
+    },
+    {
+      "version": "20261109213430",
+      "name": "lock_down_supplier_alert_event_table"
+    },
+    {
+      "version": "20261111043453",
+      "name": "number_rate_overrides_optional_expiry"
+    },
+    {
+      "version": "20261117131407",
+      "name": "lock_down_profiles_sensitive_columns"
+    },
+    {
+      "version": "20261117131641",
+      "name": "grant_authenticated_signup_username_check"
+    },
+    {
+      "version": "20261119212715",
+      "name": "schedule_virtual_number_reconciliation_worker"
+    },
+    {
+      "version": "20261119212847",
+      "name": "require_sms_code_before_number_success"
+    },
+    {
+      "version": "20261202181930",
+      "name": "secure_number_worker_authentication"
+    },
+    {
+      "version": "20261211212443",
+      "name": "private_telegram_supplier_order_records"
+    },
+    {
+      "version": "20261211224243",
+      "name": "private_resellcodes_order_records"
+    },
+    {
+      "version": "20261211224509",
+      "name": "unique_resellcodes_supplier_order_numbers"
+    },
+    {
+      "version": "20261212063707",
+      "name": "fix_social_wallet_rpc_overload"
+    },
+    {
+      "version": "20261213060832",
+      "name": "restrict_sparkle_signup_to_google_or_gmail"
+    },
+    {
+      "version": "20261219055227",
+      "name": "sparkle_live_chat_support"
+    },
+    {
+      "version": "20261219063133",
+      "name": "harden_support_agent_rls_and_index_foreign_keys"
+    },
+    {
+      "version": "20261219063526",
+      "name": "disable_live_chat_ai_by_default"
+    }
+  ]
+}

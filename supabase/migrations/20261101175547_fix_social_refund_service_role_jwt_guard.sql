@@ -19,10 +19,10 @@ DECLARE
   v_refund_reference text;
   v_amount numeric(14,2);
 BEGIN
-  -- EXECUTE grants are the authorization boundary. PUBLIC, anon and authenticated
-  -- are revoked below; service_role alone may call this server-side refund RPC.
-  -- Do not inspect request.jwt.claim.role because new server-side secret keys
-  -- do not populate that legacy JWT setting.
+  -- Authorization is enforced by EXECUTE grants below:
+  -- PUBLIC, anon and authenticated are revoked; service_role alone is granted.
+  -- Do not inspect request.jwt.claim.role here: server-side service clients can
+  -- use non-JWT secret keys, for which that legacy setting is not populated.
 
   IF p_user_id IS NULL OR p_reference IS NULL
      OR length(trim(p_reference)) < 12 OR length(trim(p_reference)) > 100

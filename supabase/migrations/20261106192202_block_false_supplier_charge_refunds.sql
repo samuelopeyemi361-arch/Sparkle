@@ -92,6 +92,8 @@ BEGIN
     RETURN NEW;
   END IF;
 
+  -- GSubz-backed services must never automatically refund after the saved
+  -- supplier response proves that an order was accepted or money was taken.
   IF lower(coalesce(NEW.service, '')) NOT IN (
     'airtime', 'data', 'electricity', 'cable tv',
     'education pin', 'bulk sms', 'social media market',

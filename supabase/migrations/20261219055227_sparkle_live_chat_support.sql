@@ -1,3 +1,4 @@
+
 create schema if not exists private;
 revoke all on schema private from public, anon, authenticated;
 grant usage on schema private to authenticated;
@@ -109,7 +110,9 @@ grant select on public.sparkle_support_conversations to authenticated;
 grant select on public.sparkle_support_messages to authenticated;
 
 insert into public.sparkle_support_agents(user_id, role, is_active, added_by)
-values ('ca9af56e-567f-40b7-ab08-17503089a0d2'::uuid, 'owner', true, 'ca9af56e-567f-40b7-ab08-17503089a0d2'::uuid)
+select u.id, 'owner', true, u.id
+from auth.users u
+where u.id = 'ca9af56e-567f-40b7-ab08-17503089a0d2'::uuid
 on conflict (user_id) do update
 set role = 'owner', is_active = true;
 

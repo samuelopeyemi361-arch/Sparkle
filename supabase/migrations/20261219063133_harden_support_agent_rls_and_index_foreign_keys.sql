@@ -1,3 +1,4 @@
+
 create index if not exists resellcodes_order_secrets_user_id_idx
   on private.resellcodes_order_secrets (user_id);
 

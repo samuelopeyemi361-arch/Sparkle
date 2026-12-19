@@ -1,0 +1,1 @@
+drop function if exists public.sparkle_reserve_fleexa_smsotp(uuid, text, text, numeric, numeric, numeric); drop function if exists public.sparkle_finish_fleexa_smsotp(uuid, text, text, jsonb, text, text, text, text); drop table if exists public.sparkle_fleexa_smsotp_orders cascade;
