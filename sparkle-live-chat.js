@@ -2,14 +2,22 @@
   "use strict";
   const client = typeof supabaseClient !== "undefined" ? supabaseClient : window.supabaseClient;
   const root = document.getElementById("sparkle-support-widget");
-  const form = document.getElementById("sparkle-ai-form");
-  const input = document.getElementById("sparkle-ai-input");
-  const messagesBox = document.getElementById("sparkle-ai-messages");
-  const chatView = document.getElementById("sparkle-ai-chat-view");
+  const toggle = document.getElementById("sparkle-support-toggle");
+  const panel = document.getElementById("sparkle-support-panel");
+  const closeHome = document.getElementById("sparkle-support-close");
   const homeView = document.getElementById("sparkle-support-home-view");
+  const chatView = document.getElementById("sparkle-ai-chat-view");
+  const messagesBox = document.getElementById("sparkle-ai-messages");
+  const input = document.getElementById("sparkle-ai-input");
+  const form = document.getElementById("sparkle-ai-form");
   const sendButton = form && form.querySelector('button[type="submit"]');
-  if (!client || !root || !form || !input || !messagesBox || !chatView) return;
+  const loginLink = document.getElementById("sparkle-live-chat-login");
+  const homeSubtitle = root && root.querySelector(".sparkle-support-subtitle");
+  if (!client || !root || !toggle || !panel || !closeHome || !homeView || !chatView || !form || !input || !messagesBox) return;
 
+  const WHATSAPP_CHAT = "https://wa.me/2348089206869?text=Hi%20Sparkle%20Support%2C%20I%20have%20a%20question";
+  const WHATSAPP_CHANNEL = "https://whatsapp.com/channel/0029Vb91d9lFSAt5b5Uq1l1V";
+  const SUPPORT_EMAIL = "support@sparkle.com";
   let conversation = null;
   let channel = null;
   let sending = false;
@@ -38,8 +46,7 @@
     if (message.sender_type === "customer") kind = "user";
     if (message.sender_type === "system") kind = "system";
     const label = message.sender_type === "agent" ? "Support agent: " :
-      message.sender_type === "assistant" ? "Sparkle assistant: " :
-      message.sender_type === "system" ? "" : "";
+      message.sender_type === "assistant" ? "Sparkle assistant: " : "";
     showLine(label + String(message.content || ""), kind);
   }
 
@@ -87,7 +94,9 @@
       }, function (payload) {
         conversation = payload.new || conversation;
         if (conversation && ["resolved", "closed"].includes(conversation.status)) {
-          setStatus("This conversation is closed. Start a new chat to contact support.", "normal");
+          setStatus("This conversation is closed. Send a new message after reopening Live Chat to start a new conversation.", "normal");
+          input.disabled = true;
+          if (sendButton) sendButton.disabled = true;
         }
       })
       .subscribe(function (status) {
@@ -99,17 +108,25 @@
 
   async function startChat() {
     setStatus("Connecting to support…");
+    if (loginLink) loginLink.style.display = "none";
+    input.disabled = true;
+    if (sendButton) sendButton.disabled = true;
     try {
       const auth = await client.auth.getUser();
       if (auth.error || !auth.data || !auth.data.user) {
-        showHome();
-        setStatus("Sign in to start a private support conversation. Guest support is available by WhatsApp or email.", "warning");
+        conversation = null;
+        cleanMessages([]);
+        showLine("Please sign in to start a private, saved support conversation. Use the Login option on Sparkle, then reopen Live Chat. You can also contact support through WhatsApp or email.", "system");
+        setStatus("Sign in is required for secure live chat.", "warning");
+        if (loginLink) loginLink.style.display = "inline-flex";
         return;
       }
       const data = await invoke("customer_start", {});
       conversation = data.conversation;
       cleanMessages(data.messages || []);
       await attachRealtime(conversation.id);
+      input.disabled = false;
+      if (sendButton) sendButton.disabled = false;
       if (data.ai_configured) {
         setStatus("AI assistant is available. A human agent can take over whenever needed.", "normal");
       } else {
@@ -117,23 +134,65 @@
       }
     } catch (error) {
       setStatus(error.message || "Could not open support chat. Please try again.", "warning");
+      showLine(error.message || "Could not open support chat. Please try again.", "system");
     }
   }
 
   function showHome() {
-    if (homeView) homeView.hidden = false;
+    homeView.hidden = false;
     chatView.hidden = true;
   }
 
   async function openLiveChat() {
-    if (homeView) homeView.hidden = true;
+    homeView.hidden = true;
     chatView.hidden = false;
     if (input) input.focus();
     await startChat();
   }
 
+  function setOpen(open) {
+    panel.classList.toggle("is-open", open);
+    panel.setAttribute("aria-hidden", String(!open));
+    toggle.setAttribute("aria-expanded", String(open));
+    toggle.setAttribute("aria-label", open ? "Close customer support" : "Open customer support");
+    if (!open) {
+      panel.classList.remove("is-open");
+    } else if (conversation) {
+      chatView.hidden = false;
+      homeView.hidden = true;
+      input.focus();
+    } else {
+      showHome();
+    }
+  }
+
+  toggle.addEventListener("click", function () {
+    setOpen(!panel.classList.contains("is-open"));
+  });
+  closeHome.addEventListener("click", function () { setOpen(false); });
+  document.getElementById("sparkle-ai-close")?.addEventListener("click", function () { setOpen(false); });
   document.getElementById("sparkle-support-ai")?.addEventListener("click", openLiveChat);
   document.getElementById("sparkle-ai-back")?.addEventListener("click", showHome);
+  document.getElementById("sparkle-live-chat-login")?.addEventListener("click", function () {
+    window.location.href = "/login";
+  });
+
+  document.getElementById("sparkle-support-chat")?.addEventListener("click", function () {
+    window.open(WHATSAPP_CHAT, "_blank", "noopener,noreferrer");
+  });
+  document.getElementById("sparkle-support-channel")?.addEventListener("click", function () {
+    window.open(WHATSAPP_CHANNEL, "_blank", "noopener,noreferrer");
+  });
+  document.getElementById("sparkle-support-email")?.addEventListener("click", function () {
+    window.location.href = "mailto:" + SUPPORT_EMAIL;
+  });
+
+  document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape" && panel.classList.contains("is-open")) setOpen(false);
+  });
+  document.addEventListener("click", function (event) {
+    if (panel.classList.contains("is-open") && !root.contains(event.target)) setOpen(false);
+  });
 
   form.addEventListener("submit", async function (event) {
     event.preventDefault();
@@ -160,28 +219,25 @@
       }
     } catch (error) {
       showLine(error.message || "Message could not be sent. Please try again.", "system");
+      if (/conversation is closed/i.test(error.message || "")) {
+        conversation = null;
+        setStatus("This conversation has closed. Reopen Live Chat to start a new one.", "warning");
+      }
     } finally {
       sending = false;
-      input.disabled = false;
-      if (sendButton) sendButton.disabled = false;
+      input.disabled = !conversation;
+      if (sendButton) sendButton.disabled = !conversation;
       input.focus();
     }
   });
 
   chatView.querySelectorAll("[data-sparkle-prompt]").forEach(function (button) {
     button.addEventListener("click", function () {
-      const prompt = button.getAttribute("data-sparkle-prompt") || "";
-      input.value = prompt;
+      input.value = button.getAttribute("data-sparkle-prompt") || "";
       input.focus();
     });
   });
 
-  document.getElementById("sparkle-ai-close")?.addEventListener("click", async function () {
-    if (channel) {
-      await client.removeChannel(channel);
-      channel = null;
-    }
-    conversation = null;
-    setStatus("Your conversation is saved. Reopen Live Chat to continue.", "normal");
-  });
+  if (loginLink) loginLink.style.display = "none";
+  if (homeSubtitle) homeSubtitle.textContent = "Choose Live Chat for a saved support conversation, or contact us through WhatsApp or email.";
 })();
