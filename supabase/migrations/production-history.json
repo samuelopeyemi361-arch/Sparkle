@@ -2,7 +2,7 @@
   "source": "supabase_migrations.schema_migrations",
   "captured_at": "2026-12-19",
   "project_ref": "dcuvhtpqwyljsudzirxg",
-  "applied_count": 70,
+  "applied_count": 71,
   "note": "Production migration-history snapshot. Update this manifest whenever a new migration is applied.",
   "migrations": [
     {
