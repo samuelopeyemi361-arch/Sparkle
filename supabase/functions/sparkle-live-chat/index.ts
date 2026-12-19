@@ -92,7 +92,7 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
         conversation = data;
         await insertMessage(db, conversation.id, "system",
-          "Welcome to TheSparkle Support. I'm your AI support assistant. I can help with general questions, and a support agent can join whenever a person is needed. Never send your password, transaction PIN, bank OTP or one-time code here.");
+          "Welcome to TheSparkle Support. Send us your question here. The AI assistant can help with general questions when enabled, and a human support agent can take over whenever needed. Never send your password, transaction PIN, bank OTP or one-time code here.");
       }
       const { data: messages, error: messagesError } = await db.from("sparkle_support_messages")
         .select("id,conversation_id,sender_type,sender_id,content,created_at")
