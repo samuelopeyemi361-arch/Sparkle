@@ -18,6 +18,7 @@ const DATA_SERVICES = [
   "mtn_awoof",
   "mtn_gifting",
   "mtn_sme",
+  "mtn_datashare",
 ];
 
 function reply(body: unknown, status = 200) {
@@ -204,9 +205,33 @@ Deno.serve(async (req) => {
       if (["TRANSACTION_FAILED", "TRANSACTION_FAILURE"].includes(verificationDescription)) providerStatus = "transaction_failed";
       let description = String(providerData?.description ?? providerData?.data?.description ?? providerData?.content?.description ?? providerData?.data?.content?.description ?? "").trim().toUpperCase();
       let notFound = Number(providerData?.code ?? providerData?.data?.code ?? providerData?.content?.code ?? providerData?.data?.content?.code) === 404 || description.includes("NOT_FOUND") || description.includes("CONTENT_NOT_FOUND");
+      let verificationReference = reference;
       const savedTransactionID = String(tx.metadata?.provider_response?.transactionID ?? tx.metadata?.provider_response?.transaction_id ?? tx.metadata?.provider_response?.data?.transactionID ?? tx.metadata?.provider_response?.data?.transaction_id ?? tx.metadata?.provider_check?.transactionID ?? tx.metadata?.provider_check?.transaction_id ?? tx.metadata?.provider_transaction_id ?? "").trim();
-      // GSubz verification accepts either requestID or transactionID. If the
-      // Sparkle requestID lookup misses, retry using the supplier's saved ID.
+
+      // Older Sparkle references exceed the 36-character value echoed by GSubz.
+      // Retry the provider-visible prefix before falling back to a saved transactionID.
+      if (notFound && reference.length > 36) {
+        verificationReference = reference.slice(0, 36);
+        const shortForm = new FormData();
+        shortForm.append("api", gsubzKey);
+        shortForm.append("requestID", verificationReference);
+        verificationResponse = await fetch("https://api.gsubz.com/api/verify/", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${gsubzKey}`, Accept: "application/json" },
+          body: shortForm,
+          signal: AbortSignal.timeout(20000),
+        });
+        const shortRaw = await verificationResponse.text();
+        try { providerData = JSON.parse(shortRaw); } catch { providerData = { raw: shortRaw.slice(0, 500) }; }
+        providerStatus = String(providerData?.status ?? providerData?.data?.status ?? providerData?.data?.transaction_status ?? providerData?.transaction_status ?? "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+        description = String(providerData?.description ?? providerData?.data?.description ?? providerData?.content?.description ?? providerData?.data?.content?.description ?? "").trim().toUpperCase();
+        if (["TRANSACTION_SUCCESSFUL", "TRANSACTION_COMPLETED"].includes(description)) providerStatus = "successful";
+        if (["TRANSACTION_FAILED", "TRANSACTION_FAILURE"].includes(description)) providerStatus = "transaction_failed";
+        notFound = Number(providerData?.code ?? providerData?.data?.code ?? providerData?.content?.code ?? providerData?.data?.content?.code) === 404 || description.includes("NOT_FOUND") || description.includes("CONTENT_NOT_FOUND");
+      }
+
+      // GSubz verification accepts either requestID or transactionID. If both requestID
+      // lookups miss, retry using the supplier's saved transactionID.
       if (notFound && savedTransactionID) {
         const transactionForm = new FormData();
         transactionForm.append("api", gsubzKey);
@@ -231,7 +256,7 @@ Deno.serve(async (req) => {
         p_user_id: user.id, p_action: succeeded ? "success" : failed ? "failure" : "pending",
         p_reference: reference, p_amount: Number(tx.amount), p_service: "Data",
         p_phone: String(tx.metadata?.phone || ""),
-        p_metadata: { ...(tx.metadata || {}), provider_check: providerData, reconciliation: true, verification_lookup_inconclusive: notFound },
+        p_metadata: { ...(tx.metadata || {}), provider_check: providerData, provider_check_reference: verificationReference, reconciliation: true, verification_lookup_inconclusive: notFound },
       });
       if (result.error || result.data?.success !== true) return reply({ success: false, status: "pending", reference, error: "Sparkle could not reconcile this data order yet. Do not retry." }, 202);
       if (succeeded) return reply({ success: true, status: "successful", reference, amount: Number(tx.amount) });
@@ -403,11 +428,13 @@ Deno.serve(async (req) => {
 
   const safeID = suppliedID
     .replace(/[^a-zA-Z0-9_-]/g, "")
-    .slice(0, 80);
+    .slice(0, 29);
 
+  // GSubz callbacks expose requestIDs at a 36-character boundary.
+  // Keep the Sparkle prefix plus unique suffix within that provider-safe size.
   const reference = safeID
     ? `SPK-DT-${safeID}`
-    : `SPK-DT-${crypto.randomUUID()}`;
+    : `SPK-DT-${crypto.randomUUID().replace(/-/g, "").slice(0, 29)}`;
 
   // Reserve/deduct the wallet amount before calling GSubz.
   const reserve = await admin.rpc(
