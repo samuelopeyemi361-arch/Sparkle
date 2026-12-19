@@ -37,21 +37,24 @@ class Scripts(HTMLParser):
 
 def main():
     html = HTML.read_text(encoding="utf-8")
-    parser = Scripts()
-    parser.feed(html)
     checked = 0
-    for index, item in enumerate(parser.items, 1):
-        code = item["text"].strip()
-        if not code:
-            continue
-        suffix = ".mjs" if item["kind"] == "module" else ".js"
-        with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=suffix) as temp:
-            temp.write(code)
-            temp.flush()
-            result = subprocess.run(["node", "--check", temp.name], text=True, capture_output=True)
-        if result.returncode:
-            raise SystemExit(f"Inline script {index} failed syntax check:\n{result.stderr}")
-        checked += 1
+    for html_path in (HTML, ROOT / "support-inbox.html"):
+        if not html_path.is_file():
+            raise SystemExit(f"Required HTML file is missing: {html_path.name}")
+        parser = Scripts()
+        parser.feed(html_path.read_text(encoding="utf-8"))
+        for index, item in enumerate(parser.items, 1):
+            code = item["text"].strip()
+            if not code:
+                continue
+            suffix = ".mjs" if item["kind"] == "module" else ".js"
+            with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=suffix) as temp:
+                temp.write(code)
+                temp.flush()
+                result = subprocess.run(["node", "--check", temp.name], text=True, capture_output=True)
+            if result.returncode:
+                raise SystemExit(f"{html_path.name} inline script {index} failed syntax check:\n{result.stderr}")
+            checked += 1
 
     # Validate the separately loaded GSubz catalogue script too. It contains
     # the live Gift Cards and Games catalogue logic and is not an inline script.
@@ -78,6 +81,34 @@ def main():
     if result.returncode:
         raise SystemExit(f"telegram-quick-service.js failed syntax check:\\n{result.stderr}")
     checked += 1
+
+    live_chat_script = ROOT / "sparkle-live-chat.js"
+    if not live_chat_script.is_file():
+        raise SystemExit("The human Live Chat script is missing")
+    result = subprocess.run(
+        ["node", "--check", str(live_chat_script)],
+        text=True,
+        capture_output=True,
+    )
+    if result.returncode:
+        raise SystemExit(f"sparkle-live-chat.js failed syntax check:\\n{result.stderr}")
+    checked += 1
+
+    live_chat_source = live_chat_script.read_text(encoding="utf-8")
+    live_chat_edge = ROOT / "supabase/functions/sparkle-live-chat/index.ts"
+    if not live_chat_edge.is_file():
+        raise SystemExit("The secure Live Chat Edge Function source is missing")
+    live_chat_edge_source = live_chat_edge.read_text(encoding="utf-8")
+    for forbidden in ("OPENAI_API_KEY", "api.openai.com", "AI assistant is available",
+                      "AI assistant setup is still pending", "AI support with a real support team",
+                      "support assistant or a human agent", "The AI assistant can help"):
+        if forbidden in live_chat_source or forbidden in live_chat_edge_source:
+            raise SystemExit(f"Customer Live Chat must remain human-only; found legacy AI text/configuration: {forbidden}")
+    support_html = (ROOT / "support-inbox.html").read_text(encoding="utf-8")
+    if 'name="robots" content="noindex, nofollow"' not in support_html:
+        raise SystemExit("The private staff support inbox must be excluded from search indexing")
+    if '?"AI assistant":"Support notice"' in support_html:
+        raise SystemExit("The staff support inbox must not label legacy messages as AI assistant")
 
     catalogue_source = catalogue_script.read_text(encoding="utf-8")
     telegram_source = telegram_script.read_text(encoding="utf-8")

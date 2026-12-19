@@ -4,8 +4,6 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-const OPENAI_API_KEY = Deno.env.get("OPENAI_API_KEY") || "";
-const AI_MODEL = Deno.env.get("SPARKLE_AI_MODEL") || "gpt-4o-mini";
 const OWNER_ID = "ca9af56e-567f-40b7-ab08-17503089a0d2";
 
 const corsHeaders = {
@@ -22,8 +20,6 @@ function reply(data: unknown, status = 200) {
 function cleanText(value: unknown, max = 4000): string {
   return String(value ?? "").replace(/\u0000/g, "").trim().slice(0, max);
 }
-
-const escalationPattern = /\b(refund|reversal|money back|debited|charged|deposit missing|wallet balance|pending transaction|transaction failed|not received|not delivered|supplier says successful|api says successful|incorrect balance|wallet adjustment|stolen|unauthorized)\b/i;
 
 async function requireUser(req: Request) {
   const auth = req.headers.get("Authorization") || "";
@@ -80,7 +76,6 @@ Deno.serve(async (req: Request) => {
     const action = cleanText(body.action, 50);
 
     if (action === "customer_start") {
-      console.info("[sparkle-live-chat] AI configuration", { openaiConfigured: Boolean(OPENAI_API_KEY), model: AI_MODEL });
       const { data: existing, error: findError } = await db.from("sparkle_support_conversations")
         .select("*").eq("customer_id", user.id).in("status", ["open", "waiting"])
         .order("updated_at", { ascending: false }).limit(1).maybeSingle();
@@ -88,18 +83,23 @@ Deno.serve(async (req: Request) => {
       let conversation = existing;
       if (!conversation) {
         const { data, error } = await db.from("sparkle_support_conversations")
-          .insert({ customer_id: user.id, subject: cleanText(body.subject, 100) || "Customer support" })
+          .insert({ customer_id: user.id, subject: cleanText(body.subject, 100) || "Customer support", status: "waiting", ai_enabled: false })
           .select("*").single();
         if (error) throw error;
         conversation = data;
         await insertMessage(db, conversation.id, "system",
-          "Welcome to TheSparkle Support. Send us your question here. The AI assistant can help with general questions when enabled, and a human support agent can take over whenever needed. Never send your password, transaction PIN, bank OTP or one-time code here.");
+          "Welcome to TheSparkle Support. Send us your message and a human support agent will reply here. Never send your password, transaction PIN, bank OTP or one-time code here.");
+      } else if (conversation.ai_enabled) {
+        const { data, error } = await db.from("sparkle_support_conversations")
+          .update({ status: "waiting", ai_enabled: false }).eq("id", conversation.id).select("*").single();
+        if (error) throw error;
+        conversation = data;
       }
       const { data: messages, error: messagesError } = await db.from("sparkle_support_messages")
         .select("id,conversation_id,sender_type,sender_id,content,created_at")
         .eq("conversation_id", conversation.id).order("created_at", { ascending: true }).limit(100);
       if (messagesError) throw messagesError;
-      return reply({ conversation, messages: messages || [], ai_configured: Boolean(OPENAI_API_KEY) });
+      return reply({ conversation, messages: messages || [] });
     }
 
     if (action === "customer_send") {
@@ -117,68 +117,10 @@ Deno.serve(async (req: Request) => {
       if ((count || 0) >= 6) return reply({ error: "Please slow down and send one message at a time." }, 429);
 
       const customerMessage = await insertMessage(db, conversationId, "customer", content, user.id);
-      if (conversation.ai_enabled && escalationPattern.test(content)) {
-        await handoff(db, conversationId, "I've sent this conversation to our human support team because it involves a transaction or account issue that needs a verified check. An agent will reply here. Please don't share your PIN or OTP.");
-        return reply({ message: customerMessage, ai_mode: "handoff" });
-      }
-      if (!conversation.ai_enabled) return reply({ message: customerMessage, ai_mode: "agent" });
-
-      if (!OPENAI_API_KEY) {
-        await handoff(db, conversationId, "Your message is saved. Our AI service is not connected yet, so I've placed this chat in the human support queue. A support agent will reply here.");
-        return reply({ message: customerMessage, ai_mode: "agent" });
-      }
-
-      const { data: recent, error: historyError } = await db.from("sparkle_support_messages")
-        .select("sender_type,content").eq("conversation_id", conversationId)
-        .order("created_at", { ascending: false }).limit(14);
-      if (historyError) throw historyError;
-      const systemPrompt = "You are the customer support assistant for TheSparkle, a Nigerian VTU and digital-services platform. Answer only general how-to questions using this context: customers can buy airtime, mobile data, electricity, cable TV, recharge PINs, education PINs, bulk SMS, social media services, virtual numbers, gift cards, game/app top-ups and Telegram products where available. Customers check the prices shown inside Sparkle before confirming because prices and availability can change. Wallet deposits use the Paystack instructions shown in the customer's account. Do not invent prices, transaction status, supplier responses, delivery, account balances or refund outcomes. You do not have access to live transaction, wallet, supplier or account records. For any complaint about a pending/failed purchase, missing deposit, debit, refund, account access, disputed charge or delivery, reply briefly that a human support agent will investigate and start your message with [HANDOFF]. Never request or accept passwords, transaction PINs, bank OTPs, recovery codes or one-time passwords. Never claim to have performed a refund, wallet credit, purchase or status change. Never provide operational instructions that bypass Sparkle's payment controls. Be concise, polite and clear.";
-      const ordered = (recent || []).reverse().map((m: any) => ({
-        role: m.sender_type === "customer" ? "user" : "assistant",
-        content: String(m.content || "").slice(0, 2000),
-      }));
-      let aiResponse: Response;
-      try {
-        aiResponse = await fetch("https://api.openai.com/v1/chat/completions", {
-          method: "POST",
-          headers: { "Authorization": "Bearer " + OPENAI_API_KEY, "Content-Type": "application/json" },
-          body: JSON.stringify({
-            model: AI_MODEL,
-            temperature: 0.2,
-            max_tokens: 450,
-            messages: [{ role: "system", content: systemPrompt }, ...ordered],
-          }),
-        });
-      } catch (error) {
-        console.error("[sparkle-live-chat] OpenAI network request failed", { errorName: error instanceof Error ? error.name : "UnknownError", model: AI_MODEL });
-        await handoff(db, conversationId, "I couldn't reach the AI assistant just now. Your message is saved and a human support agent will reply here.");
-        return reply({ message: customerMessage, ai_mode: "agent" });
-      }
-      if (!aiResponse.ok) {
-        const errorPayload = await aiResponse.clone().json().catch(() => ({}));
-        const providerError = errorPayload?.error || {};
-        console.error("[sparkle-live-chat] OpenAI rejected request", {
-          status: aiResponse.status,
-          errorType: cleanText(providerError.type, 80) || null,
-          errorCode: cleanText(providerError.code, 80) || null,
-          model: AI_MODEL,
-        });
-        await handoff(db, conversationId, "The AI assistant is temporarily unavailable. Your message is saved and a human support agent will reply here.");
-        return reply({ message: customerMessage, ai_mode: "agent" });
-      }
-      const payload = await aiResponse.json().catch(() => ({}));
-      const rawAnswer = cleanText(payload?.choices?.[0]?.message?.content, 3500);
-      if (!rawAnswer) {
-        await handoff(db, conversationId, "I couldn't prepare an answer. Your message is saved and a human support agent will reply here.");
-        return reply({ message: customerMessage, ai_mode: "agent" });
-      }
-      const needsAgent = rawAnswer.startsWith("[HANDOFF]");
-      const answer = rawAnswer.replace(/^\[HANDOFF\]\s*/i, "").trim();
-      const aiMessage = await insertMessage(db, conversationId, "assistant", answer || "A support agent will take over this conversation.");
-      if (needsAgent) {
-        await db.from("sparkle_support_conversations").update({ status: "waiting", ai_enabled: false }).eq("id", conversationId);
-      }
-      return reply({ message: customerMessage, ai_message: aiMessage, ai_mode: needsAgent ? "handoff" : "active" });
+      const { error: updateError } = await db.from("sparkle_support_conversations")
+        .update({ status: "waiting", ai_enabled: false }).eq("id", conversationId);
+      if (updateError) throw updateError;
+      return reply({ message: customerMessage, support_mode: "human" });
     }
 
     if (action === "customer_history") {

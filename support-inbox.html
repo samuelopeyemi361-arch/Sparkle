@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0d3f9c">
+<meta name="robots" content="noindex, nofollow">
 <title>TheSparkle · Live Chat Inbox</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -106,7 +107,7 @@ function renderMessages(items){
  items.forEach(m=>{
   const kind=m.sender_type==="customer"?"customer":m.sender_type==="agent"?"agent":m.sender_type==="system"?"system":"assistant";
   const bubble=el("div","msg "+kind);
-  const label=m.sender_type==="customer"?"Customer":m.sender_type==="agent"?"Support agent":m.sender_type==="assistant"?"AI assistant":"Support notice";
+  const label=m.sender_type==="customer"?"Customer":m.sender_type==="agent"?"Support agent":m.sender_type==="assistant"?"Support notice":"Support notice";
   bubble.appendChild(el("small","",label+" · "+formatDate(m.created_at)));
   bubble.appendChild(document.createTextNode(String(m.content||"")));
   box.appendChild(bubble);
