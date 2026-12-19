@@ -4044,7 +4044,7 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
             <div><small>Wallet balances</small><strong id="sparkleAdminWalletTotal">—</strong></div>
             <div><small>Transactions recorded</small><strong id="sparkleAdminTxCount">—</strong></div>
           </div>
-          <div class="sparkle-admin-tabs"><button class="active" type="button" onclick="sparkleAdminTab('users',this)">Customers</button><button type="button" onclick="sparkleAdminTab('transactions',this)">Transactions</button><button type="button" onclick="sparkleAdminTab('audit',this)">Admin audit log</button><button type="button" onclick="sparkleAdminTab('editor',this)">Website Editor</button><button type="button" onclick="sparkleAdminTab('numberRates',this)">Number Delivery Rates</button></div>
+          <div class="sparkle-admin-tabs"><button class="active" type="button" onclick="sparkleAdminTab('users',this)">Customers</button><button type="button" onclick="sparkleAdminTab('transactions',this)">Transactions</button><button type="button" onclick="sparkleAdminTab('audit',this)">Admin audit log</button><button type="button" onclick="sparkleAdminTab('editor',this)">Website Editor</button><button type="button" onclick="sparkleAdminTab('numberRates',this)">Number Delivery Rates</button><button type="button" onclick="window.location.href='/support-inbox.html'">Live Chat</button></div>
           <div id="sparkleAdminUsersPane" class="sparkle-admin-pane">
             <div class="sparkle-admin-panel"><div class="sparkle-admin-panel-heading"><div><h2>Customer accounts</h2><p>Search by account email and select a customer to view account history.</p></div></div><div class="sparkle-admin-search"><input id="sparkleAdminUserSearch" type="search" placeholder="Search customer email" autocomplete="off"><button type="button" onclick="sparkleAdminLoadUsers(1)">Search</button></div><div id="sparkleAdminUsersList" class="sparkle-admin-list">Loading customers…</div><div class="sparkle-admin-pagination"><button type="button" onclick="sparkleAdminLoadUsers(Math.max(1,sparkleAdminUserPage-1))">Previous</button><span id="sparkleAdminUserPageLabel">Page 1</span><button type="button" onclick="sparkleAdminLoadUsers(sparkleAdminUserPage+1)">Next</button></div></div>
             <div id="sparkleAdminCustomerDetail" class="sparkle-admin-panel" style="display:none"><div class="sparkle-admin-panel-heading"><div><h2 id="sparkleAdminSelectedName">Customer details</h2><p id="sparkleAdminSelectedEmail"></p></div><span id="sparkleAdminSelectedRole" class="sparkle-admin-role">Customer</span></div><div class="sparkle-admin-balance"><small>Current wallet balance</small><strong id="sparkleAdminSelectedBalance">₦0.00</strong></div><div class="sparkle-admin-control-grid"><label>Account role<select id="sparkleAdminRoleSelect"><option value="customer">Customer</option><option value="admin">Administrator</option></select></label><button type="button" onclick="sparkleAdminChangeRole()">Update role</button></div><div id="sparkleAdminDeleteUserWrap" style="display:none;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:13px;border:1px solid #f0c6ca;border-radius:13px;background:#fff8f8"><div style="min-width:0;flex:1"><strong style="display:block;color:#a92731;font-size:12px">Unverified customer account</strong><p style="margin:5px 0 0;color:#7d5960;font-size:11px;line-height:1.5">Permanent deletion is available only for accounts whose email is confirmed as unverified. Accounts with wallet, payment, order, Virtual Number, or referral-financial history are protected.</p></div><button type="button" onclick="sparkleAdminDeleteSelectedUser()" style="border:0;border-radius:10px;background:#b4232e;color:#fff;font-weight:850;font-size:12px;padding:11px 14px">Delete unverified account</button></div><div class="sparkle-admin-adjust"><h3>Wallet adjustment</h3><p>Credits and debits are recorded in the wallet ledger with a reason. A debit cannot make the wallet negative.</p><label>Amount in NGN <input id="sparkleAdminAdjustAmount" type="number" inputmode="decimal" min="-10000000" max="10000000" step="0.01" placeholder="Example: 500 or -200"></label><label>Reason for adjustment <input id="sparkleAdminAdjustReason" maxlength="240" placeholder="Explain why this adjustment is needed"></label><button type="button" onclick="sparkleAdminAdjustWallet()">Confirm wallet adjustment</button></div><h3 class="sparkle-admin-subheading">Recent wallet transactions</h3><div id="sparkleAdminCustomerTransactions" class="sparkle-admin-list">Select a customer to view transactions.</div></div>
@@ -11051,7 +11051,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     </div>
     <button type="button" class="sparkle-support-option sparkle-support-ai-option" id="sparkle-support-ai">
       <span class="sparkle-support-option-icon" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M20 3.5 24.4 15.6 36.5 20l-12.1 4.4L20 36.5l-4.4-12.1L3.5 20l12.1-4.4L20 3.5Z" fill="white"/><path d="m31.5 4 .9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6Z" fill="white"/></svg></span>
-      <span class="sparkle-support-option-copy"><span class="sparkle-support-option-title">Sparkle AI</span><span class="sparkle-support-option-desc">Ask about services, prices and features</span></span><span class="sparkle-support-arrow" aria-hidden="true">→</span>
+      <span class="sparkle-support-option-copy"><span class="sparkle-support-option-title">Live Chat</span><span class="sparkle-support-option-desc">AI support with a real support team</span></span><span class="sparkle-support-arrow" aria-hidden="true">→</span>
     </button>
     <button type="button" class="sparkle-support-option whatsapp-chat" id="sparkle-support-chat">
       <span class="sparkle-support-option-icon" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M20 5.5A14 14 0 0 0 8 26.7L6.3 34l7.5-1.9A14 14 0 1 0 20 5.5Z" stroke="white" stroke-width="2.8" stroke-linejoin="round"/><path d="M15.2 13.1c-.6-1.1-1.2-1.1-1.8-1.1-.5 0-1.1.1-1.5.7-.5.5-1.9 1.8-1.9 4.4s1.9 5.1 2.2 5.5c.3.4 3.7 5.9 9 8 4.5 1.8 5.4 1.4 6.4 1.3 1-.1 3.2-1.3 3.7-2.6.4-1.3.4-2.4.3-2.6-.2-.2-.6-.4-1.3-.7-.7-.4-3.2-1.6-3.7-1.8-.5-.2-.9-.3-1.3.4-.4.7-1.4 1.8-1.7 2.2-.3.4-.6.5-1.2.2-.7-.4-2.7-1-5.1-3.2-1.9-1.7-3.2-3.8-3.6-4.5-.4-.7 0-1 .3-1.3.3-.3.7-.8 1-1.1.3-.4.4-.7.7-1.1.2-.4.1-.8 0-1.1-.2-.3-1.4-3.4-1.9-4.6Z" fill="white" transform="translate(1 0) scale(.85)"/></svg></span>
@@ -11070,11 +11070,11 @@ document.addEventListener("DOMContentLoaded",()=>{
       <div class="sparkle-ai-chat-head">
         <button type="button" id="sparkle-ai-back" aria-label="Back to support options">‹</button>
         <span class="sparkle-ai-mark" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M20 3.5 24.4 15.6 36.5 20l-12.1 4.4L20 3.5Z" fill="currentColor"/></svg></span>
-        <span class="sparkle-ai-chat-heading"><strong>Sparkle AI</strong><small>Free help for everything Sparkle</small></span>
-        <button type="button" id="sparkle-ai-close" aria-label="Close Sparkle AI">×</button>
+        <span class="sparkle-ai-chat-heading"><strong>TheSparkle Support</strong><small>AI assistant · Human agents available</small></span>
+        <button type="button" id="sparkle-ai-close" aria-label="Close Live Chat">×</button>
       </div>
       <div id="sparkle-ai-messages" role="log" aria-live="polite" aria-relevant="additions">
-        <div class="sparkle-ai-message is-assistant">Hi! I’m Sparkle AI. Ask me about services, wallet funding, transactions, virtual numbers, referrals and more. I’ll never ask for your password, OTP or transaction PIN.</div>
+        <div class="sparkle-ai-message is-assistant">Welcome to TheSparkle Support. Send us a message and our support assistant or a human agent will help. Never share your password, transaction PIN, bank OTP or one-time code.</div>
       </div>
       <div class="sparkle-ai-quick-questions" aria-label="Suggested questions">
         <button type="button" data-sparkle-prompt="What services does Sparkle offer?">Our services</button>
@@ -11083,10 +11083,10 @@ document.addEventListener("DOMContentLoaded",()=>{
         <button type="button" data-sparkle-prompt="How do I buy a virtual number?">Virtual numbers</button>
       </div>
       <form id="sparkle-ai-form" autocomplete="off">
-        <input id="sparkle-ai-input" type="text" maxlength="500" placeholder="Ask Sparkle anything…" aria-label="Ask Sparkle AI" />
+        <input id="sparkle-ai-input" type="text" maxlength="500" placeholder="Message TheSparkle Support…" aria-label="Message TheSparkle Support" />
         <button type="submit" aria-label="Send question"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12 20 4l-5.7 16-3.1-6.9L4 12Z" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/><path d="m11.2 13.1 4.2-4.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg></button>
       </form>
-      <p class="sparkle-ai-free-note">Free instant answers · Prices can change, so always confirm the amount shown in Sparkle before paying.</p>
+      <p id="sparkle-live-chat-status" class="sparkle-ai-free-note" aria-live="polite">Secure support chat · A human agent can take over whenever needed.</p>
     </div>
   </section>
   <button type="button" id="sparkle-support-toggle" aria-label="Open customer support" aria-expanded="false" aria-controls="sparkle-support-panel">
@@ -11201,60 +11201,8 @@ document.addEventListener("DOMContentLoaded",()=>{
  } catch(e) {}
 })();
 </script>
-<script id="sparkle-support-widget-script">
-(function(){
-"use strict";
-const SPARKLE_SUPPORT_WHATSAPP_CHAT="https://wa.me/2348089206869?text=Hi%20Sparkle%20Support%2C%20I%20have%20a%20question";
-const SPARKLE_SUPPORT_WHATSAPP_CHANNEL="https://whatsapp.com/channel/0029Vb91d9lFSAt5b5Uq1l1V";
-const SPARKLE_SUPPORT_EMAIL="support@sparkle.com";
-const widget=document.getElementById("sparkle-support-widget"),toggle=document.getElementById("sparkle-support-toggle"),panel=document.getElementById("sparkle-support-panel"),close=document.getElementById("sparkle-support-close"),home=document.getElementById("sparkle-support-home-view"),chat=document.getElementById("sparkle-ai-chat-view"),messages=document.getElementById("sparkle-ai-messages"),input=document.getElementById("sparkle-ai-input"),form=document.getElementById("sparkle-ai-form");
-if(!widget||!toggle||!panel||!close||!home||!chat)return;
-function showHome(){home.hidden=false;chat.hidden=true}
-function setOpen(open){if(!open)showHome();panel.classList.toggle("is-open",open);panel.setAttribute("aria-hidden",String(!open));toggle.setAttribute("aria-expanded",String(open));toggle.setAttribute("aria-label",open?"Close customer support":"Open customer support")}
-function showAi(){home.hidden=true;chat.hidden=false;if(input)input.focus()}
-toggle.addEventListener("click",()=>setOpen(!panel.classList.contains("is-open")));
-close.addEventListener("click",()=>setOpen(false));
-document.getElementById("sparkle-support-ai")?.addEventListener("click",showAi);
-document.getElementById("sparkle-ai-back")?.addEventListener("click",showHome);
-document.getElementById("sparkle-ai-close")?.addEventListener("click",()=>setOpen(false));
-document.addEventListener("keydown",e=>{if(e.key==="Escape")setOpen(false)});
-document.addEventListener("click",e=>{if(panel.classList.contains("is-open")&&!widget.contains(e.target))setOpen(false)});
-function openSupportLink(url,label){if(!url){alert(label+" link has not been configured yet.");return}window.open(url,"_blank","noopener,noreferrer")}
-document.getElementById("sparkle-support-chat")?.addEventListener("click",()=>openSupportLink(SPARKLE_SUPPORT_WHATSAPP_CHAT,"WhatsApp Chat"));
-document.getElementById("sparkle-support-channel")?.addEventListener("click",()=>openSupportLink(SPARKLE_SUPPORT_WHATSAPP_CHANNEL,"WhatsApp Channel"));
-document.getElementById("sparkle-support-email")?.addEventListener("click",()=>{if(!SPARKLE_SUPPORT_EMAIL){alert("Sparkle support email has not been configured yet.");return}window.location.href="mailto:"+SPARKLE_SUPPORT_EMAIL});
+<script src="/sparkle-live-chat.js?v=20261219-livechat-v1"></script>
 
-function answerQuestion(question){
-const q=String(question||"").toLowerCase().replace(/[^a-z0-9₦+#. ]/g," ").replace(/ +/g," ").trim();
-const has=(...terms)=>terms.some(term=>q.includes(term));
-const price=has("price","cost","how much","cheapest","cheap","rate","₦","naira");
-if(/^(hello|hi|hey|good morning|good afternoon|good evening)\\b/.test(q)&&q.length<35)return "Hello! 👋 Welcome to TheSparkle. Ask me about services, displayed prices, wallet funding, transactions, virtual numbers, Social Media Market or referrals.";
-if(has("otp","one time password","login password","my password","transaction pin","share my pin","send pin"))return "Keep your login password, bank OTP and 4-digit transaction PIN private. Sparkle support and this assistant will never ask you to send them. Only enter your transaction PIN inside Sparkle’s official payment confirmation screen.";
-if(has("refund","reversal","money back","debited and failed","failed but debited"))return "Open Transaction History and check the order’s latest status first. Refunds should follow a verified failed transaction; pending orders may still be processing. If the status or balance does not resolve, contact human support with the transaction reference. Do not repeat the same order while it is pending.";
-if(has("pending","failed","transaction status","order status","not received","not delivered","where is my order"))return "Open the Transaction section and find the order to check its status and reference. For a pending order, allow the status to update and avoid placing the same order again. If it remains unresolved, use WhatsApp Chat or Email Us and share the transaction reference—not your PIN or OTP.";
-if(has("airtime","recharge credit","top up","top-up"))return price?"Airtime is amount-based. Open Airtime, choose the network and enter the amount you want. Sparkle will show the amount to review before you confirm with your transaction PIN.":"Open Airtime, choose the network, enter the recipient’s phone number and amount, then review the details carefully before confirming with your transaction PIN.";
-if(has("data","mtn","airtel","glo","9mobile","gifting","sme","fibrex"))return price?"To see the latest data price, open Data, choose the network and plan type, then select the required validity. Sparkle displays available plans and current selling prices there. Prices can change, so I won’t guess an amount; check the final amount on the review screen before confirming.":"To buy data, open Data, choose MTN, Airtel, Glo or 9mobile, select the plan type and validity, then choose a plan. Check the recipient number and total on the review screen before entering your transaction PIN.";
-if(has("fund","deposit","add money","bank transfer","paystack","wema"))return "To fund your wallet, open Fund Wallet and follow the Paystack instructions shown in Sparkle. Use the dedicated account details displayed in your own account and wait for the deposit confirmation. Check any fee and the amount you will receive before transferring. Never share your bank OTP or Sparkle PIN.";
-if(has("wallet balance","balance","wallet"))return "Your available wallet balance is shown on your Sparkle dashboard. To add money, choose Fund Wallet and follow the Paystack instructions displayed there. For a balance or deposit issue, check Transaction History and contact human support with the transaction reference.";
-if(has("virtual number","us number","usa number","international number","sms otp","receive sms","5sim","snapchat number","tinder number","facebook number"))return price?"Virtual Number prices depend on the selected country, service and operator. Open Buy US Number / Virtual Number, choose the service and country, then compare the operator and price shown before confirming. I won’t invent a price or delivery-rate figure.":"Open Buy US Number / Virtual Number, then choose the service, country and available operator. Review the number and total price before purchase. Check the order screen for incoming SMS and status; availability and delivery rates can vary by country, service and operator.";
-if(has("social media","instagram","tiktok","followers","likes","views","boost","engagement"))return price?"Social Media Market prices depend on the platform, service and quantity. Open Social Media Market, choose the exact service and review the displayed price and requirements before payment. I won’t guess a live supplier price.":"Open Social Media Market, choose the platform and service, read the requirements, enter the correct public profile or post link and quantity, then review the order and amount before confirming.";
-if(has("electricity","meter","disco","token","prepaid","postpaid"))return price?"Electricity totals depend on the amount and details entered. Open Electricity, select your provider and meter type, then check the displayed total before confirming. Verify the meter number and customer details carefully.":"Open Electricity, select your provider and meter type, enter the meter number and amount, then verify the customer details on the review screen before confirming.";
-if(has("cable","dstv","gotv","startimes","decoder","smartcard","smart card","iuc"))return price?"Cable TV package prices can change. Open Cable TV, select your provider and package, and check the displayed amount before confirming. Verify the smart-card or IUC number and customer name first.":"Open Cable TV, select the provider and package, enter the smart-card or IUC number, and verify the customer name and package before confirming payment.";
-if(has("recharge pin","pin printing","print pin","airtime pin","voucher"))return "Open Recharge PIN Printing, select the network and PIN details you need, then review the quantity and total before confirming. You can return to the Recharge PIN area to check its history and use the available print or download option after successful generation.";
-if(has("education","waec","neco","jamb","exam pin","result checker"))return price?"Education PIN prices depend on the selected exam or product. Open Education PIN, choose the required product and check the current displayed price before confirming.":"Open Education PIN, choose the exam or product you need, enter the required details and review the product and amount before confirming.";
-if(has("bulk sms","sms campaign","send sms","text message"))return "Open Bulk SMS and follow the instructions shown for the recipient list and message. Review the recipients, message content and displayed total carefully before submitting.";
-if(has("referral","refer","invite","earn","commission","withdraw"))return "Open the Earn section to see your referral information, reward details and any available withdrawal options. Follow the rules and eligibility displayed in your Sparkle account.";
-if(has("service","services","what can","what do you offer","features","about sparkle"))return "TheSparkle brings services together in one account, including Airtime, Data, Electricity, Cable TV, Recharge PIN Printing, Buy US Number / Virtual Numbers, Education PIN, Bulk SMS and Social Media Market. Availability and prices are shown in each service before you confirm.";
-if(has("buy","purchase","pay","how do i order","make an order"))return "Choose the service you need, enter the required details, select a plan or amount, and review the order carefully. Sparkle shows a purchase summary before payment; confirm only when the recipient, service and total are correct, then enter your PIN in the official confirmation screen.";
-if(has("human","person","agent","support","complaint","contact","whatsapp","email"))return "You can still reach a person through the Customer Service options. Go back to the support choices and select WhatsApp Chat or Email Us. Include the relevant transaction reference if your question is about an order. Never send your PIN or OTP.";
-return "I can help with Sparkle services, data and airtime, displayed prices, wallet funding, transactions, refunds, virtual numbers, Social Media Market, Recharge PIN Printing, Education PIN, Bulk SMS and referrals. Try asking: “How do I fund my wallet?” or “How do I check MTN data prices?”";
-}
-function addMessage(text,kind){if(!messages)return;const bubble=document.createElement("div");bubble.className="sparkle-ai-message "+(kind==="user"?"is-user":"is-assistant");bubble.textContent=String(text);messages.appendChild(bubble);messages.scrollTop=messages.scrollHeight}
-function ask(question){const value=String(question||"").trim();if(!value||!messages)return;addMessage(value,"user");addMessage(answerQuestion(value),"assistant")}
-form?.addEventListener("submit",event=>{event.preventDefault();const value=input?.value||"";if(!value.trim())return;ask(value);input.value="";input.focus()});
-chat.querySelectorAll("[data-sparkle-prompt]").forEach(button=>button.addEventListener("click",()=>ask(button.getAttribute("data-sparkle-prompt")||"")));
-})();
-</script>
 
 
 
@@ -14102,6 +14050,7 @@ window.addEventListener("DOMContentLoaded",function(){
 }
 @media(prefers-reduced-motion:reduce){#sparkle-support-toggle,.sparkle-support-option{transition:none!important}}
 </style>
+<style id="sparkle-live-chat-status-style">#sparkle-live-chat-status{margin:8px 2px 0;padding:8px 10px;border-radius:9px;background:#f1f6ff;color:#46618d;font-size:10px;line-height:1.4}#sparkle-live-chat-status[data-tone="warning"]{background:#fff7e6;color:#865800}#sparkle-ai-form button:disabled{opacity:.55;cursor:not-allowed}.sparkle-ai-message.is-system{align-self:center;max-width:96%;background:#f3f6fb;color:#64748b;font-size:10px;text-align:center}</style>
   <script src="/games-app-gift-cards.js?v=20261211-purchase-v22" defer></script>
   <script src="/telegram-quick-service.js?v=20261212-stars-price-v2" defer></script>
 <script id="sparkle-admin-authenticator">
