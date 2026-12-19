@@ -80,6 +80,7 @@ Deno.serve(async (req: Request) => {
     const action = cleanText(body.action, 50);
 
     if (action === "customer_start") {
+      console.info("[sparkle-live-chat] AI configuration", { openaiConfigured: Boolean(OPENAI_API_KEY), model: AI_MODEL });
       const { data: existing, error: findError } = await db.from("sparkle_support_conversations")
         .select("*").eq("customer_id", user.id).in("status", ["open", "waiting"])
         .order("updated_at", { ascending: false }).limit(1).maybeSingle();
@@ -148,11 +149,20 @@ Deno.serve(async (req: Request) => {
             messages: [{ role: "system", content: systemPrompt }, ...ordered],
           }),
         });
-      } catch {
+      } catch (error) {
+        console.error("[sparkle-live-chat] OpenAI network request failed", { errorName: error instanceof Error ? error.name : "UnknownError", model: AI_MODEL });
         await handoff(db, conversationId, "I couldn't reach the AI assistant just now. Your message is saved and a human support agent will reply here.");
         return reply({ message: customerMessage, ai_mode: "agent" });
       }
       if (!aiResponse.ok) {
+        const errorPayload = await aiResponse.clone().json().catch(() => ({}));
+        const providerError = errorPayload?.error || {};
+        console.error("[sparkle-live-chat] OpenAI rejected request", {
+          status: aiResponse.status,
+          errorType: cleanText(providerError.type, 80) || null,
+          errorCode: cleanText(providerError.code, 80) || null,
+          model: AI_MODEL,
+        });
         await handoff(db, conversationId, "The AI assistant is temporarily unavailable. Your message is saved and a human support agent will reply here.");
         return reply({ message: customerMessage, ai_mode: "agent" });
       }
