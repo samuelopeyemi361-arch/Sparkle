@@ -1,6 +1,6 @@
 (function () {
   "use strict";
-  const client = window.supabaseClient;
+  const client = typeof supabaseClient !== "undefined" ? supabaseClient : window.supabaseClient;
   const root = document.getElementById("sparkle-support-widget");
   const form = document.getElementById("sparkle-ai-form");
   const input = document.getElementById("sparkle-ai-input");
