@@ -162,7 +162,7 @@ def main():
     )):
         raise SystemExit("Gift Card and Game Top Up must not remain preview-only")
 
-    digital_wallet_migration = ROOT / "supabase/migrations/20261211234000_private_resellcodes_order_records.sql"
+    digital_wallet_migration = ROOT / "supabase/migrations/20261211224243_private_resellcodes_order_records.sql"
     if not digital_wallet_migration.is_file():
         raise SystemExit("Digital-only wallet migration is missing")
     digital_wallet_source = digital_wallet_migration.read_text(encoding="utf-8")
