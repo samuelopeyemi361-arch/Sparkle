@@ -3,6 +3,8 @@
   const client = typeof supabaseClient !== "undefined" ? supabaseClient : window.supabaseClient;
   const root = document.getElementById("sparkle-support-widget");
   const toggle = document.getElementById("sparkle-support-toggle");
+  const unreadBadge = document.getElementById("sparkle-support-unread-badge");
+  const liveChatBadge = document.getElementById("sparkle-support-live-chat-badge");
   const panel = document.getElementById("sparkle-support-panel");
   const closeHome = document.getElementById("sparkle-support-close");
   const homeView = document.getElementById("sparkle-support-home-view");
@@ -22,6 +24,14 @@
   let channel = null;
   let sending = false;
   let loadedIds = new Set();
+  let unreadConversationId = null;
+
+  function setUnread(hasUnread) {
+    const unread = !!hasUnread;
+    if (unreadBadge) unreadBadge.hidden = !unread;
+    if (liveChatBadge) liveChatBadge.hidden = !unread;
+    if (toggle) toggle.setAttribute("aria-label", unread ? "Open customer support — unread reply" : "Open customer support");
+  }
 
   function setStatus(text, tone) {
     const node = document.getElementById("sparkle-live-chat-status");
@@ -73,6 +83,27 @@
     return result.data || {};
   }
 
+  async function refreshHistoryAndMarkRead() {
+    if (!conversation) return;
+    const data = await invoke("customer_history", { conversation_id: conversation.id });
+    conversation = data.conversation || conversation;
+    cleanMessages(data.messages || []);
+    setUnread(false);
+  }
+
+  async function initializeUnreadNotifications() {
+    try {
+      const auth = await client.auth.getUser();
+      if (auth.error || !auth.data || !auth.data.user) return;
+      const data = await invoke("customer_unread", {});
+      unreadConversationId = data.conversation_id || null;
+      setUnread(!!data.has_unread);
+      if (unreadConversationId) await attachRealtime(unreadConversationId);
+    } catch (error) {
+      console.warn("[Sparkle Live Chat] Could not load unread status:", error && error.message);
+    }
+  }
+
   async function attachRealtime(id) {
     if (channel) {
       await client.removeChannel(channel);
@@ -85,7 +116,15 @@
         table: "sparkle_support_messages",
         filter: "conversation_id=eq." + id
       }, function (payload) {
-        renderMessage(payload.new);
+        const message = payload.new || {};
+        renderMessage(message);
+        if (message.sender_type === "agent") {
+          if (panel.classList.contains("is-open") && !chatView.hidden) {
+            refreshHistoryAndMarkRead().catch(function () { setUnread(true); });
+          } else {
+            setUnread(true);
+          }
+        }
       })
       .on("postgres_changes", {
         event: "UPDATE",
@@ -125,7 +164,9 @@
       const data = await invoke("customer_start", {});
       conversation = data.conversation;
       cleanMessages(data.messages || []);
+      unreadConversationId = conversation.id;
       await attachRealtime(conversation.id);
+      setUnread(false);
       input.disabled = false;
       if (sendButton) sendButton.disabled = false;
       setStatus("Your message will be handled by our human support team.", "normal");
@@ -157,6 +198,7 @@
     } else if (conversation) {
       chatView.hidden = false;
       homeView.hidden = true;
+      refreshHistoryAndMarkRead().catch(function () {});
       input.focus();
     } else {
       showHome();
@@ -211,6 +253,7 @@
       const data = await invoke("customer_history", { conversation_id: conversation.id });
       conversation = data.conversation || conversation;
       cleanMessages(data.messages || []);
+      setUnread(false);
       setStatus("Your message is with the support team. A human agent will reply here.", "normal");
     } catch (error) {
       showLine(error.message || "Message could not be sent. Please try again.", "system");
@@ -235,4 +278,5 @@
 
   if (loginLink) loginLink.style.display = "none";
   if (homeSubtitle) homeSubtitle.textContent = "Choose Live Chat for a saved support conversation, or contact us through WhatsApp or email.";
+  initializeUnreadNotifications();
 })();

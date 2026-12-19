@@ -284,6 +284,10 @@
     {
       "version": "20261219063526",
       "name": "disable_live_chat_ai_by_default"
+    },
+    {
+      "version": "20261219232355",
+      "name": "add_live_chat_read_receipts"
     }
   ]
 }

@@ -11052,7 +11052,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     </div>
     <button type="button" class="sparkle-support-option sparkle-support-ai-option" id="sparkle-support-ai">
       <span class="sparkle-support-option-icon" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M20 3.5 24.4 15.6 36.5 20l-12.1 4.4L20 36.5l-4.4-12.1L3.5 20l12.1-4.4L20 3.5Z" fill="white"/><path d="m31.5 4 .9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6Z" fill="white"/></svg></span>
-      <span class="sparkle-support-option-copy"><span class="sparkle-support-option-title">Live Chat</span><span class="sparkle-support-option-desc">Chat directly with our human support team</span></span><span class="sparkle-support-arrow" aria-hidden="true">→</span>
+      <span class="sparkle-support-option-copy"><span class="sparkle-support-option-title">Live Chat <span id="sparkle-support-live-chat-badge" class="sparkle-support-live-chat-badge" hidden>NEW</span></span><span class="sparkle-support-option-desc">Chat directly with our human support team</span></span><span class="sparkle-support-arrow" aria-hidden="true">→</span>
     </button>
     <button type="button" class="sparkle-support-option whatsapp-chat" id="sparkle-support-chat">
       <span class="sparkle-support-option-icon" aria-hidden="true"><svg viewBox="0 0 40 40" fill="none"><path d="M20 5.5A14 14 0 0 0 8 26.7L6.3 34l7.5-1.9A14 14 0 1 0 20 5.5Z" stroke="white" stroke-width="2.8" stroke-linejoin="round"/><path d="M15.2 13.1c-.6-1.1-1.2-1.1-1.8-1.1-.5 0-1.1.1-1.5.7-.5.5-1.9 1.8-1.9 4.4s1.9 5.1 2.2 5.5c.3.4 3.7 5.9 9 8 4.5 1.8 5.4 1.4 6.4 1.3 1-.1 3.2-1.3 3.7-2.6.4-1.3.4-2.4.3-2.6-.2-.2-.6-.4-1.3-.7-.7-.4-3.2-1.6-3.7-1.8-.5-.2-.9-.3-1.3.4-.4.7-1.4 1.8-1.7 2.2-.3.4-.6.5-1.2.2-.7-.4-2.7-1-5.1-3.2-1.9-1.7-3.2-3.8-3.6-4.5-.4-.7 0-1 .3-1.3.3-.3.7-.8 1-1.1.3-.4.4-.7.7-1.1.2-.4.1-.8 0-1.1-.2-.3-1.4-3.4-1.9-4.6Z" fill="white" transform="translate(1 0) scale(.85)"/></svg></span>
@@ -11093,6 +11093,7 @@ document.addEventListener("DOMContentLoaded",()=>{
   </section>
   <button type="button" id="sparkle-support-toggle" aria-label="Open customer support" aria-expanded="false" aria-controls="sparkle-support-panel">
     <svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M8 25v-4a16 16 0 0 1 32 0v4" stroke="white" stroke-width="3.2" stroke-linecap="round"/><rect x="5.5" y="22" width="8" height="14" rx="3.5" stroke="white" stroke-width="3.2"/><rect x="34.5" y="22" width="8" height="14" rx="3.5" stroke="white" stroke-width="3.2"/><path d="M35 35c-2 5-7 6-13 6" stroke="white" stroke-width="3.2" stroke-linecap="round"/><rect x="18" y="37.5" width="7" height="4" rx="2" fill="white"/></svg>
+    <span id="sparkle-support-unread-badge" class="sparkle-support-unread-badge" hidden aria-label="Unread support reply">1</span>
   </button>
 </div>
 <script id="sparkle-purchase-summary-screen-script">
@@ -14052,7 +14053,7 @@ window.addEventListener("DOMContentLoaded",function(){
 }
 @media(prefers-reduced-motion:reduce){#sparkle-support-toggle,.sparkle-support-option{transition:none!important}}
 </style>
-<style id="sparkle-live-chat-status-style">#sparkle-live-chat-status{margin:8px 2px 0;padding:8px 10px;border-radius:9px;background:#f1f6ff;color:#46618d;font-size:10px;line-height:1.4}#sparkle-live-chat-status[data-tone="warning"]{background:#fff7e6;color:#865800}#sparkle-live-chat-login{display:inline-flex}#sparkle-ai-form button:disabled{opacity:.55;cursor:not-allowed}.sparkle-ai-message.is-system{align-self:center;max-width:96%;background:#f3f6fb;color:#64748b;font-size:10px;text-align:center}</style>
+<style id="sparkle-live-chat-status-style">#sparkle-support-toggle{position:relative}#sparkle-support-unread-badge{position:absolute;right:-3px;top:-3px;min-width:20px;height:20px;padding:0 5px;border:2px solid #fff;border-radius:999px;background:#e11d2e;color:#fff;display:grid;place-items:center;font:900 10px/1 Inter,system-ui,sans-serif;box-shadow:0 2px 8px rgba(180,20,35,.3)}#sparkle-support-unread-badge[hidden],#sparkle-support-live-chat-badge[hidden]{display:none!important}.sparkle-support-live-chat-badge{display:inline-flex;align-items:center;margin-left:5px;padding:2px 5px;border-radius:999px;background:#e11d2e;color:#fff;font-size:8px;font-weight:900;vertical-align:middle;letter-spacing:.3px}#sparkle-live-chat-status{margin:8px 2px 0;padding:8px 10px;border-radius:9px;background:#f1f6ff;color:#46618d;font-size:10px;line-height:1.4}#sparkle-live-chat-status[data-tone="warning"]{background:#fff7e6;color:#865800}#sparkle-live-chat-login{display:inline-flex}#sparkle-ai-form button:disabled{opacity:.55;cursor:not-allowed}.sparkle-ai-message.is-system{align-self:center;max-width:96%;background:#f3f6fb;color:#64748b;font-size:10px;text-align:center}</style>
   <script src="/games-app-gift-cards.js?v=20261211-purchase-v22" defer></script>
   <script src="/telegram-quick-service.js?v=20261212-stars-price-v2" defer></script>
 <script id="sparkle-admin-authenticator">

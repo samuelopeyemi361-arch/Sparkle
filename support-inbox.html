@@ -20,7 +20,7 @@
 #conversation-list{max-height:calc(100vh - 270px);overflow:auto}
 .conversation{display:block;width:100%;padding:13px 15px;border:0;border-bottom:1px solid #eef2f8;background:#fff;text-align:left;color:inherit}
 .conversation.active{background:#edf4ff;border-left:3px solid #2164d5;padding-left:12px}
-.conversation strong{font-size:13px;display:block;overflow-wrap:anywhere}.conversation small{font-size:10px;color:#71809a;display:block;margin-top:4px}.pill{display:inline-block;font-size:9px;font-weight:800;padding:4px 7px;border-radius:99px;background:#edf2fb;color:#38547f;margin-top:7px}.pill.waiting{background:#fff0cf;color:#8b5a00}.pill.resolved,.pill.closed{background:#e6f7ee;color:#167449}
+.conversation strong{font-size:13px;display:block;overflow-wrap:anywhere}.conversation small{font-size:10px;color:#71809a;display:block;margin-top:4px}.pill{display:inline-block;font-size:9px;font-weight:800;padding:4px 7px;border-radius:99px;background:#edf2fb;color:#38547f;margin-top:7px}.pill.waiting{background:#fff0cf;color:#8b5a00}.pill.resolved,.pill.closed{background:#e6f7ee;color:#167449}.pill.new-message{background:#ffe3e6;color:#c51d30;border:1px solid #ffc5cc}
 .chat{display:flex;flex-direction:column;min-height:600px}.chat-head{padding:16px;border-bottom:1px solid #e9eef6;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .chat-head h2{font-size:16px;margin:0}.chat-head p{font-size:11px;color:#71809a;margin:4px 0 0}
 .actions{display:flex;gap:7px;flex-wrap:wrap}.btn{border:1px solid #dce5f2;border-radius:9px;background:#fff;color:#264b87;padding:8px 10px;font-size:11px;font-weight:800}.btn.primary{background:#205bd0;border-color:#205bd0;color:#fff}.btn.danger{color:#aa2934;border-color:#f0cdd1}.btn:disabled{opacity:.5;cursor:not-allowed}
@@ -75,11 +75,17 @@ async function api(action,payload){const r=await client.functions.invoke("sparkl
 function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n;}
 function formatDate(value){try{return new Date(value).toLocaleString("en-NG",{dateStyle:"short",timeStyle:"short"})}catch(_){return "";}}
 function statusPill(status){return status==="waiting"?"waiting":status==="resolved"?"resolved":status==="closed"?"closed":"";}
+function hasUnreadCustomerMessage(c){
+ const last=Date.parse(c.last_customer_message_at||"");
+ const read=Date.parse(c.agent_last_read_at||"");
+ return Number.isFinite(last)&&last>0&&(!Number.isFinite(read)||last>read);
+}
 function renderList(){
  const list=$("conversation-list");list.replaceChildren();
  const term=$("search").value.trim().toLowerCase();
  const filtered=conversations.filter(c=>{const name=(c.customer&&c.customer.full_name)||"";const email=(c.customer&&c.customer.email)||"";return [name,email,c.subject,c.status].join(" ").toLowerCase().includes(term)});
- $("inbox-count").textContent=filtered.length+" conversation"+(filtered.length===1?"":"s");
+ const unreadCount=filtered.filter(hasUnreadCustomerMessage).length;
+ $("inbox-count").textContent=filtered.length+" conversation"+(filtered.length===1?"":"s")+" · "+unreadCount+" unread";
  if(!filtered.length){list.appendChild(el("div","empty","No conversations found."));return;}
  filtered.forEach(c=>{
   const b=el("button","conversation"+(active&&active.id===c.id?" active":""));
@@ -88,6 +94,7 @@ function renderList(){
   b.appendChild(el("small","", (p.email||"")+(c.subject?" · "+c.subject:"")));
   b.appendChild(el("small","", "Updated "+formatDate(c.last_message_at)));
   b.appendChild(el("span","pill "+statusPill(c.status),String(c.status||"open").toUpperCase()));
+  if(hasUnreadCustomerMessage(c)) b.appendChild(el("span","pill new-message","● NEW MESSAGE"));
   list.appendChild(b);
  });
 }
@@ -115,8 +122,9 @@ function renderMessages(items){
  box.scrollTop=box.scrollHeight;
 }
 async function openConversation(id){
- try{const data=await api("agent_messages",{conversation_id:id});active=conversations.find(c=>c.id===id)||Object.assign({},data.conversation);
- if(data.conversation){active=Object.assign({},active,data.conversation);if(!active.customer){active.customer=(conversations.find(c=>c.id===id)||{}).customer||null;}}
+ try{const data=await api("agent_messages",{conversation_id:id});const listed=conversations.find(c=>c.id===id)||{};active=Object.assign({},listed,data.conversation||{});
+ if(!active.customer)active.customer=listed.customer||null;
+ const index=conversations.findIndex(c=>c.id===id);if(index>=0)conversations[index]=Object.assign({},conversations[index],data.conversation||{});
  updateHead();renderMessages(data.messages||[]);renderList();
  }catch(e){notice(e.message,true);}
 }

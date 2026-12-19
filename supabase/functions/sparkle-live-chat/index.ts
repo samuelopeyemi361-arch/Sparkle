@@ -75,6 +75,18 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => ({}));
     const action = cleanText(body.action, 50);
 
+    if (action === "customer_unread") {
+      const { data: latest, error: latestError } = await db.from("sparkle_support_conversations")
+        .select("id,status,last_agent_message_at,customer_last_read_at")
+        .eq("customer_id", user.id).in("status", ["open", "waiting"])
+        .order("updated_at", { ascending: false }).limit(1).maybeSingle();
+      if (latestError) throw latestError;
+      const hasUnread = !!latest?.last_agent_message_at &&
+        (!latest.customer_last_read_at ||
+          new Date(latest.last_agent_message_at).getTime() > new Date(latest.customer_last_read_at).getTime());
+      return reply({ conversation_id: latest?.id || null, has_unread: hasUnread });
+    }
+
     if (action === "customer_start") {
       const { data: existing, error: findError } = await db.from("sparkle_support_conversations")
         .select("*").eq("customer_id", user.id).in("status", ["open", "waiting"])
@@ -95,6 +107,11 @@ Deno.serve(async (req: Request) => {
         if (error) throw error;
         conversation = data;
       }
+      const { data: readConversation, error: readError } = await db.from("sparkle_support_conversations")
+        .update({ customer_last_read_at: new Date().toISOString() })
+        .eq("id", conversation.id).eq("customer_id", user.id).select("*").single();
+      if (readError) throw readError;
+      conversation = readConversation;
       const { data: messages, error: messagesError } = await db.from("sparkle_support_messages")
         .select("id,conversation_id,sender_type,sender_id,content,created_at")
         .eq("conversation_id", conversation.id).order("created_at", { ascending: true }).limit(100);
@@ -126,7 +143,12 @@ Deno.serve(async (req: Request) => {
     if (action === "customer_history") {
       const conversationId = cleanText(body.conversation_id, 80);
       if (!conversationId) return reply({ error: "Conversation ID is required." }, 400);
-      const conversation = await ownedConversation(db, conversationId, user.id);
+      let conversation = await ownedConversation(db, conversationId, user.id);
+      const { data: readConversation, error: readError } = await db.from("sparkle_support_conversations")
+        .update({ customer_last_read_at: new Date().toISOString() })
+        .eq("id", conversation.id).eq("customer_id", user.id).select("*").single();
+      if (readError) throw readError;
+      conversation = readConversation;
       const { data, error } = await db.from("sparkle_support_messages")
         .select("id,conversation_id,sender_type,sender_id,content,created_at")
         .eq("conversation_id", conversation.id).order("created_at", { ascending: true }).limit(150);
@@ -140,7 +162,7 @@ Deno.serve(async (req: Request) => {
 
       if (action === "agent_list") {
         const { data: conversations, error } = await db.from("sparkle_support_conversations")
-          .select("id,customer_id,subject,status,assigned_agent_id,ai_enabled,last_message_at,created_at,updated_at")
+          .select("id,customer_id,subject,status,assigned_agent_id,ai_enabled,last_message_at,last_customer_message_at,last_agent_message_at,customer_last_read_at,agent_last_read_at,created_at,updated_at")
           .order("updated_at", { ascending: false }).limit(100);
         if (error) throw error;
         const ids = Array.from(new Set((conversations || []).map((c: any) => c.customer_id)));
@@ -154,14 +176,18 @@ Deno.serve(async (req: Request) => {
       if (action === "agent_messages") {
         const id = cleanText(body.conversation_id, 80);
         const { data: conversation, error } = await db.from("sparkle_support_conversations")
-          .select("id,customer_id,status,assigned_agent_id,ai_enabled,subject")
+          .select("id,customer_id,status,assigned_agent_id,ai_enabled,subject,last_customer_message_at,last_agent_message_at,customer_last_read_at,agent_last_read_at")
           .eq("id", id).maybeSingle();
         if (error || !conversation) return reply({ error: "Conversation not found." }, 404);
+        const { data: readConversation, error: readError } = await db.from("sparkle_support_conversations")
+          .update({ agent_last_read_at: new Date().toISOString() })
+          .eq("id", id).select("id,customer_id,status,assigned_agent_id,ai_enabled,subject,last_customer_message_at,last_agent_message_at,customer_last_read_at,agent_last_read_at").single();
+        if (readError) throw readError;
         const { data: messages, error: msgError } = await db.from("sparkle_support_messages")
           .select("id,conversation_id,sender_type,sender_id,content,created_at")
           .eq("conversation_id", id).order("created_at", { ascending: true }).limit(200);
         if (msgError) throw msgError;
-        return reply({ conversation, messages: messages || [] });
+        return reply({ conversation: readConversation, messages: messages || [] });
       }
 
       if (action === "agent_claim") {
