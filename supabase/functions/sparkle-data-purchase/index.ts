@@ -18,7 +18,7 @@ const DATA_SERVICES = [
   "mtn_awoof",
   "mtn_gifting",
   "mtn_sme",
-  "mtn_datashare",
+  "airtel_cg",
 ];
 
 function reply(body: unknown, status = 200) {

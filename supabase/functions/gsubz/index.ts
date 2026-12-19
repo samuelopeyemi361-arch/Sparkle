@@ -12,7 +12,7 @@ const DATA_SERVICES = [
   "mtn_awoof",
   "mtn_gifting",
   "mtn_sme",
-  "mtn_datashare",
+  "airtel_cg",
 ];
 
 const AIRTIME_SERVICES = ["mtn", "airtel", "glo", "etisalat"];
@@ -67,7 +67,7 @@ serve(async (req) => {
             { serviceID: "mtn_gifting", network: "MTN", type: "Gifting" },
             { serviceID: "mtn_sme", network: "MTN", type: "SME" },
             { serviceID: "mtn_awoof", network: "MTN", type: "Awoof" },
-            { serviceID: "mtn_datashare", network: "MTN", type: "SME Datashare" },
+            { serviceID: "airtel_cg", network: "Airtel", type: "Corporate Gifting" },
             { serviceID: "airtel_gifting", network: "Airtel", type: "Gifting" },
             { serviceID: "airtel_sme", network: "Airtel", type: "SME" },
             { serviceID: "glo_data", network: "Glo", type: "Corporate Gifting" },
