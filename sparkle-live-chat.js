@@ -45,8 +45,9 @@
     let kind = "assistant";
     if (message.sender_type === "customer") kind = "user";
     if (message.sender_type === "system") kind = "system";
-    const label = message.sender_type === "agent" ? "Support agent: " :
-      message.sender_type === "assistant" ? "Sparkle assistant: " : "";
+    if (message.sender_type === "assistant") return;
+    if (message.sender_type === "system" && /\bAI\b|assistant/i.test(String(message.content || ""))) return;
+    const label = message.sender_type === "agent" ? "Support agent: " : "";
     showLine(label + String(message.content || ""), kind);
   }
 
@@ -127,11 +128,7 @@
       await attachRealtime(conversation.id);
       input.disabled = false;
       if (sendButton) sendButton.disabled = false;
-      if (data.ai_configured) {
-        setStatus("AI assistant is available. A human agent can take over whenever needed.", "normal");
-      } else {
-        setStatus("Human support is available here. AI assistant setup is still pending.", "warning");
-      }
+      setStatus("Your message will be handled by our human support team.", "normal");
     } catch (error) {
       setStatus(error.message || "Could not open support chat. Please try again.", "warning");
       showLine(error.message || "Could not open support chat. Please try again.", "system");
@@ -214,9 +211,7 @@
       const data = await invoke("customer_history", { conversation_id: conversation.id });
       conversation = data.conversation || conversation;
       cleanMessages(data.messages || []);
-      if (conversation.status === "waiting" || !conversation.ai_enabled) {
-        setStatus("Your message is with the support team. An agent will reply here.", "normal");
-      }
+      setStatus("Your message is with the support team. A human agent will reply here.", "normal");
     } catch (error) {
       showLine(error.message || "Message could not be sent. Please try again.", "system");
       if (/conversation is closed/i.test(error.message || "")) {
