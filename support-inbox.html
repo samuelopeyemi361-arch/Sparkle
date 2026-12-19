@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d3f9c">
+<title>TheSparkle · Live Chat Inbox</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+:root{font-family:Inter,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#14213d;background:#f4f7fc;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0;min-height:100vh}button,input{font:inherit}button{cursor:pointer}
+.top{background:linear-gradient(110deg,#103f9f,#286be0);color:#fff;padding:17px max(16px,calc((100vw - 1180px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-weight:900;letter-spacing:.1px}.top small{display:block;color:#d8e5ff;font-size:11px;margin-top:3px}.top a{color:#fff;text-decoration:none;font-size:12px;font-weight:800}
+.wrap{max-width:1180px;margin:22px auto;padding:0 16px}.notice{padding:11px 13px;border-radius:12px;background:#fff7e6;color:#865800;font-size:12px;margin-bottom:13px}
+.grid{display:grid;grid-template-columns:330px minmax(0,1fr);gap:14px;min-height:calc(100vh - 135px)}
+.panel{background:#fff;border:1px solid #e3eaf5;border-radius:17px;box-shadow:0 7px 24px rgba(19,54,113,.05);overflow:hidden}
+.list-head{padding:16px;border-bottom:1px solid #e9eef6}.list-head h1{font-size:18px;margin:0 0 5px}.muted{color:#71809a;font-size:11px}
+.search{width:100%;margin-top:12px;border:1px solid #dce5f2;border-radius:10px;padding:10px 11px;outline:0;font-size:13px}
+#conversation-list{max-height:calc(100vh - 270px);overflow:auto}
+.conversation{display:block;width:100%;padding:13px 15px;border:0;border-bottom:1px solid #eef2f8;background:#fff;text-align:left;color:inherit}
+.conversation.active{background:#edf4ff;border-left:3px solid #2164d5;padding-left:12px}
+.conversation strong{font-size:13px;display:block;overflow-wrap:anywhere}.conversation small{font-size:10px;color:#71809a;display:block;margin-top:4px}.pill{display:inline-block;font-size:9px;font-weight:800;padding:4px 7px;border-radius:99px;background:#edf2fb;color:#38547f;margin-top:7px}.pill.waiting{background:#fff0cf;color:#8b5a00}.pill.resolved,.pill.closed{background:#e6f7ee;color:#167449}
+.chat{display:flex;flex-direction:column;min-height:600px}.chat-head{padding:16px;border-bottom:1px solid #e9eef6;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.chat-head h2{font-size:16px;margin:0}.chat-head p{font-size:11px;color:#71809a;margin:4px 0 0}
+.actions{display:flex;gap:7px;flex-wrap:wrap}.btn{border:1px solid #dce5f2;border-radius:9px;background:#fff;color:#264b87;padding:8px 10px;font-size:11px;font-weight:800}.btn.primary{background:#205bd0;border-color:#205bd0;color:#fff}.btn.danger{color:#aa2934;border-color:#f0cdd1}.btn:disabled{opacity:.5;cursor:not-allowed}
+#messages{flex:1;min-height:360px;max-height:calc(100vh - 330px);overflow:auto;padding:16px;display:flex;flex-direction:column;gap:9px;background:#fbfcff}
+.msg{max-width:82%;border-radius:13px;padding:10px 12px;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.customer{align-self:flex-start;background:#eaf0fb;color:#263d60;border-bottom-left-radius:4px}
+.msg.agent{align-self:flex-end;background:#205bd0;color:#fff;border-bottom-right-radius:4px}
+.msg.assistant{align-self:flex-start;background:#f2efff;color:#493c81;border-bottom-left-radius:4px}
+.msg.system{align-self:center;background:#f4f6fa;color:#68768c;font-size:10px;max-width:96%;text-align:center}
+.msg small{display:block;font-size:9px;opacity:.68;margin-bottom:3px}
+.reply{padding:12px;border-top:1px solid #e9eef6;display:flex;gap:9px}.reply textarea{resize:vertical;min-height:45px;max-height:140px;flex:1;border:1px solid #dce5f2;border-radius:11px;padding:11px;font-size:13px;outline:0}
+.empty{padding:25px;text-align:center;color:#71809a;font-size:12px}
+.agent-box{padding:13px 15px;border-top:1px solid #e9eef6;background:#fbfcff}.agent-box h3{font-size:12px;margin:0 0 9px}.agent-row{display:flex;gap:7px;margin-bottom:8px}.agent-row input{min-width:0;flex:1;border:1px solid #dce5f2;border-radius:9px;padding:9px;font-size:12px}.agent-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;font-size:11px;border-top:1px solid #edf1f7}
+.hidden{display:none!important}
+@media(max-width:760px){.wrap{margin:12px auto;padding:0 10px}.grid{grid-template-columns:1fr;min-height:auto}.panel{border-radius:14px}.list-head{padding:13px}#conversation-list{max-height:240px}.chat{min-height:520px}.chat-head{align-items:flex-start;flex-direction:column}#messages{max-height:55vh;min-height:260px}.top{padding:14px 13px}.msg{max-width:91%}}
+</style>
+</head>
+<body>
+<header class="top"><div class="brand">TheSparkle <small>Customer Support · Live Chat Inbox</small></div><a href="/dashboard">Back to Sparkle ↗</a></header>
+<main class="wrap">
+  <div id="notice" class="notice">Checking secure support access…</div>
+  <div class="grid">
+    <section class="panel">
+      <div class="list-head"><h1>Support conversations</h1><div class="muted" id="inbox-count">Loading conversations…</div><input id="search" class="search" type="search" placeholder="Search customers or subjects"></div>
+      <div id="conversation-list"><div class="empty">Loading support inbox…</div></div>
+      <div id="agent-manager" class="agent-box hidden">
+        <h3>Manage support team</h3>
+        <div class="agent-row"><input id="agent-email" type="email" placeholder="Existing Sparkle account email"><button id="add-agent" class="btn primary">Add agent</button></div>
+        <div id="agent-list"></div>
+      </div>
+    </section>
+    <section class="panel chat">
+      <div class="chat-head">
+        <div><h2 id="chat-title">Select a conversation</h2><p id="chat-subtitle">Customer messages will appear here.</p></div>
+        <div class="actions"><button class="btn" id="claim" disabled>Assign to me</button><button class="btn" id="waiting" disabled>Mark waiting</button><button class="btn primary" id="resolve" disabled>Resolve</button></div>
+      </div>
+      <div id="messages"><div class="empty">Choose a conversation from the inbox to start.</div></div>
+      <form id="reply-form" class="reply"><textarea id="reply-text" maxlength="4000" placeholder="Write a reply to the customer…" disabled required></textarea><button class="btn primary" id="send-reply" disabled>Send reply</button></form>
+    </section>
+  </div>
+</main>
+<script>
+(function(){
+"use strict";
+const URL="https://dcuvhtpqwyljsudzirxg.supabase.co";
+const KEY="sb_publishable_KB_zAb08gAt8b5jOfmZU1g_vTMF0AxL";
+const client=window.supabase.createClient(URL,KEY);
+const $=id=>document.getElementById(id);
+let currentUser=null,currentAgent=null,conversations=[],active=null,live=null,agentManager=false;
+function notice(t,bad){$("notice").textContent=t;$("notice").style.background=bad?"#fff0f0":"#fff7e6";$("notice").style.color=bad?"#9d2933":"#865800";}
+async function api(action,payload){const r=await client.functions.invoke("sparkle-live-chat",{body:Object.assign({action},payload||{})});if(r.error){let m=r.error.message||"Request failed";try{const j=await r.error.context.json();m=j.error||m}catch(_){}throw new Error(m)}if(r.data&&r.data.error)throw new Error(r.data.error);return r.data||{};}
+function el(tag,cls,text){const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=String(text);return n;}
+function formatDate(value){try{return new Date(value).toLocaleString("en-NG",{dateStyle:"short",timeStyle:"short"})}catch(_){return "";}}
+function statusPill(status){return status==="waiting"?"waiting":status==="resolved"?"resolved":status==="closed"?"closed":"";}
+function renderList(){
+ const list=$("conversation-list");list.replaceChildren();
+ const term=$("search").value.trim().toLowerCase();
+ const filtered=conversations.filter(c=>{const name=(c.customer&&c.customer.full_name)||"";const email=(c.customer&&c.customer.email)||"";return [name,email,c.subject,c.status].join(" ").toLowerCase().includes(term)});
+ $("inbox-count").textContent=filtered.length+" conversation"+(filtered.length===1?"":"s");
+ if(!filtered.length){list.appendChild(el("div","empty","No conversations found."));return;}
+ filtered.forEach(c=>{
+  const b=el("button","conversation"+(active&&active.id===c.id?" active":""));
+  b.type="button";b.addEventListener("click",()=>openConversation(c.id));
+  const p=c.customer||{};b.appendChild(el("strong", "", p.full_name||p.email||"Sparkle customer"));
+  b.appendChild(el("small","", (p.email||"")+(c.subject?" · "+c.subject:"")));
+  b.appendChild(el("small","", "Updated "+formatDate(c.last_message_at)));
+  b.appendChild(el("span","pill "+statusPill(c.status),String(c.status||"open").toUpperCase()));
+  list.appendChild(b);
+ });
+}
+async function refreshList(){
+ const data=await api("agent_list");conversations=data.conversations||[];renderList();
+ if(active){const fresh=conversations.find(x=>x.id===active.id);if(fresh){active=fresh;updateHead();}}
+}
+function updateHead(){
+ const p=active&&active.customer||{};
+ $("chat-title").textContent=active?(p.full_name||p.email||"Customer conversation"):"Select a conversation";
+ $("chat-subtitle").textContent=active?((p.email||"")+(p.phone?" · "+p.phone:"")+" · "+String(active.status||"open").toUpperCase()):"Customer messages will appear here.";
+ ["claim","waiting","resolve","reply-text","send-reply"].forEach(id=>$(id).disabled=!active);
+}
+function renderMessages(items){
+ const box=$("messages");box.replaceChildren();
+ if(!items.length){box.appendChild(el("div","empty","No messages yet."));return;}
+ items.forEach(m=>{
+  const kind=m.sender_type==="customer"?"customer":m.sender_type==="agent"?"agent":m.sender_type==="system"?"system":"assistant";
+  const bubble=el("div","msg "+kind);
+  const label=m.sender_type==="customer"?"Customer":m.sender_type==="agent"?"Support agent":m.sender_type==="assistant"?"AI assistant":"Support notice";
+  bubble.appendChild(el("small","",label+" · "+formatDate(m.created_at)));
+  bubble.appendChild(document.createTextNode(String(m.content||"")));
+  box.appendChild(bubble);
+ });
+ box.scrollTop=box.scrollHeight;
+}
+async function openConversation(id){
+ try{const data=await api("agent_messages",{conversation_id:id});active=conversations.find(c=>c.id===id)||Object.assign({},data.conversation);
+ if(data.conversation){active=Object.assign({},active,data.conversation);if(!active.customer){active.customer=(conversations.find(c=>c.id===id)||{}).customer||null;}}
+ updateHead();renderMessages(data.messages||[]);renderList();
+ }catch(e){notice(e.message,true);}
+}
+$("search").addEventListener("input",renderList);
+$("claim").addEventListener("click",async()=>{if(!active)return;try{await api("agent_claim",{conversation_id:active.id});notice("Conversation assigned to you.");await refreshList();await openConversation(active.id);}catch(e){notice(e.message,true);}});
+$("waiting").addEventListener("click",async()=>{if(!active)return;try{await api("agent_set_status",{conversation_id:active.id,status:"waiting"});await refreshList();await openConversation(active.id);}catch(e){notice(e.message,true);}});
+$("resolve").addEventListener("click",async()=>{if(!active)return;try{await api("agent_set_status",{conversation_id:active.id,status:"resolved"});notice("Conversation marked as resolved.");await refreshList();await openConversation(active.id);}catch(e){notice(e.message,true);}});
+$("reply-form").addEventListener("submit",async e=>{e.preventDefault();if(!active)return;const content=$("reply-text").value.trim();if(!content)return;$("send-reply").disabled=true;try{await api("agent_reply",{conversation_id:active.id,content});$("reply-text").value="";await refreshList();await openConversation(active.id);}catch(err){notice(err.message,true);}finally{$("send-reply").disabled=false;}});
+async function loadAgents(){
+ try{const data=await api("owner_list_agents");agentManager=true;$("agent-manager").classList.remove("hidden");const box=$("agent-list");box.replaceChildren();(data.agents||[]).forEach(a=>{const row=el("div","agent-item");const p=a.profile||{};row.appendChild(el("span","", (p.full_name||p.email||a.user_id)+(a.role==="owner"?" · Owner":" · Support agent")+(a.is_active?"":" · Disabled")));if(a.role!=="owner"){const btn=el("button","btn danger","Remove");btn.type="button";btn.addEventListener("click",async()=>{if(!confirm("Remove this support agent?"))return;try{await api("owner_remove_agent",{user_id:a.user_id});await loadAgents();}catch(e){notice(e.message,true);}});row.appendChild(btn);}box.appendChild(row);});}
+ catch(_){agentManager=false;$("agent-manager").classList.add("hidden");}
+}
+$("add-agent").addEventListener("click",async()=>{const email=$("agent-email").value.trim();if(!email)return notice("Enter an existing Sparkle account email.",true);$("add-agent").disabled=true;try{await api("owner_add_agent",{email});$("agent-email").value="";notice("Support agent added. Their existing customer account and financial permissions were not changed.");await loadAgents();}catch(e){notice(e.message,true);}finally{$("add-agent").disabled=false;}});
+async function initialize(){
+ try{const auth=await client.auth.getUser();if(auth.error||!auth.data.user){notice("Please sign in with your Sparkle account to access the support inbox.",true);$("conversation-list").replaceChildren(el("div","empty","Sign in to Sparkle, then reopen this page."));return;}
+ currentUser=auth.data.user;const me=await client.from("sparkle_support_agents").select("user_id,role,is_active").eq("user_id",currentUser.id).maybeSingle();
+ if(me.error||!me.data||!me.data.is_active){notice("This account has not been authorized as a Sparkle support agent.",true);$("conversation-list").replaceChildren(el("div","empty","Ask the Sparkle owner to add your account to the support team."));return;}
+ currentAgent=me.data;notice("Signed in as "+(currentAgent.role==="owner"?"support owner":"support agent")+". Financial administration remains separate from support access.");
+ await refreshList();await loadAgents();
+ live=client.channel("sparkle-support-inbox-live")
+ .on("postgres_changes",{event:"*",schema:"public",table:"sparkle_support_conversations"},()=>refreshList().catch(()=>{}))
+ .on("postgres_changes",{event:"INSERT",schema:"public",table:"sparkle_support_messages"},payload=>{if(active&&payload.new&&payload.new.conversation_id===active.id)openConversation(active.id).catch(()=>{});refreshList().catch(()=>{});})
+ .subscribe();
+ }
+ catch(e){notice(e.message||"Could not load the support inbox.",true);}
+}
+window.addEventListener("beforeunload",()=>{if(live)client.removeChannel(live);});
+initialize();
+})();
+</script>
+</body>
+</html>
