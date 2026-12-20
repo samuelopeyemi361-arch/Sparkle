@@ -131,12 +131,16 @@ function manualRateCountry(country: string): string {
   if (["de","germany"].includes(value)) return "de";
   return value;
 }
+function markupForService(serverId: string, service: string): number {
+  const profile = profileByServer[serverId];
+  return asText(service).toLowerCase() === "whatsapp" ? 50 : profile.markup;
+}
 function validateRoute(serverId: string, country: string, service: string): { markup: number; label: string } {
   const profile = profileByServer[serverId];
   if (!profile || serverId !== "server1") throw problem("Choose a valid Sparkle number option.", 400, "INVALID_SERVER");
   if (!/^[a-z0-9][a-z0-9._-]{0,79}$/.test(service)) throw problem("Choose a valid verification service.", 400, "INVALID_SERVICE");
   providerCountry(country);
-  return profile;
+  return { ...profile, markup: markupForService(serverId, service) };
 }
 let providerCountriesCache: { items: any[]; expiresAt: number } | null = null;
 async function getProviderCountries(): Promise<any[]> {
