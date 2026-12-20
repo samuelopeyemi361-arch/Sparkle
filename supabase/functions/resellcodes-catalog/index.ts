@@ -314,10 +314,12 @@ function retailCatalogue(node: any, action: string, rate: number): any {
   }
   for (const k of Object.keys(out)) {
     const compact=k.toLowerCase().replace(/[^a-z0-9]/g,"");
-    if (["price","amount_usd","unit_price_usd","price_per_star","cost","rate"].includes(k.toLowerCase())
+    // Remove supplier-facing USD unit-cost fields so the customer response
+    // contains the converted retail NGN amount only.
+    if (["price","amountusd","unitpriceusd","priceperstarusd","priceperstar","cost","rate"].includes(compact)
       || /^(supplier|provider|wholesale|api)(price|cost|rate|amount)/.test(compact)
       || /^(price|cost|rate|amount)(supplier|provider|wholesale|api)/.test(compact)
-      || ["supplier","provider","wholesale","api_cost","api_price"].includes(k.toLowerCase())) delete out[k];
+      || ["supplier","provider","wholesale","apicost","apiprice"].includes(compact)) delete out[k];
   }
   return out;
 }
