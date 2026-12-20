@@ -8762,7 +8762,7 @@ let selectedJambCatalogChoice=null;
 let educationPlansCache={};
 const JAMB_2027_CATALOG=[
   {code:"jamb-2027-utme-without-mock",label:"UTME without Mock",price:7200,saleWindow:"e-PIN vending: 3 Dec 2026 – 15 Jan 2027"},
-  {code:"jamb-2027-utme-with-mock",label:"UTME with Mock",price:8700,saleWindow:"e-PIN vending: 3 Dec 2026 – 15 Jan 2027"},
+  {code:"jamb-2027-utme-with-mock",label:"UTME with Mock",price:8700,saleWindow:"Mock selection closes: 20 Dec 2026"},
   {code:"jamb-2027-direct-entry",label:"Direct Entry",price:5700,saleWindow:"Sales: 18 Jan – 10 Mar 2027"}
 ];
 const EDUCATION_PAGE_ROUTES={
@@ -8898,7 +8898,7 @@ function renderEducationDetail(serviceId,plans){
     ).join("");
     if(directEntryNote){
       directEntryNote.style.display="block";
-      directEntryNote.textContent="JAMB 2027 published fees: UTME without Mock ₦7,200; UTME with Mock ₦8,700; Direct Entry ₦5,700. UTME e-PIN vending runs 3 Dec 2026–15 Jan 2027. Direct Entry sales run 18 Jan–10 Mar 2027. TheSparkle checkout is not available yet because the supplier’s JAMB purchase API has not been confirmed. No payment can be made here yet.";
+      directEntryNote.textContent="JAMB 2027 published fees: UTME without Mock ₦7,200; UTME with Mock ₦8,700; Direct Entry ₦5,700. UTME e-PIN vending runs 3 Dec 2026–15 Jan 2027; mock selection closes 20 Dec 2026. Direct Entry sales run 18 Jan–10 Mar 2027. TheSparkle checkout is not available yet because the supplier’s JAMB purchase API has not been confirmed. No payment can be made here yet.";
     }
     if(amount)amount.value="Select a JAMB e-PIN type";
     if(selection)selection.textContent="Select an option to view its published 2027 fee.";
