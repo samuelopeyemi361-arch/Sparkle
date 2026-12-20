@@ -7,7 +7,7 @@ const cors = {
   "Content-Type": "application/json",
 };
 const CABLE = new Set(["dstv", "gotv", "startimes"]);
-const EDUCATION = new Set(["waec", "neco", "nabteb"]);
+const EDUCATION = new Set(["waec", "neco", "nabteb", "jamb"]);
 const BASE = "https://api.gsubz.com";
 
 function reply(body: unknown, status = 200) {
