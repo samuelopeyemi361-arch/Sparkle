@@ -192,10 +192,20 @@ Deno.serve(async (req) => {
   const isCable = CABLE.has(serviceID);
   const isEducation = EDUCATION.has(serviceID);
   const isJamb = serviceID === "jamb";
-  const phone = str(body.phone ?? body.phoneNumber);
+  let phone = "";
   const biller = str(body.customerID ?? body.billersCode ?? body.smartcard ?? body.iuc ?? (CABLE.has(serviceID) ? phone : ""));
   const profileCode = isJamb ? str(body.profileCode ?? body.customerID).toUpperCase() : "";
   const selectedPlan = str(body.plan ?? body.variation_code ?? body.planValue);
+
+  // Exam PIN delivery uses the phone number saved to the authenticated user's
+  // Sparkle profile. Never trust a recipient phone supplied by the browser.
+  if (isEducation) {
+    const profileResult = await admin.from("profiles").select("phone").eq("id", user.id).maybeSingle();
+    if (profileResult.error) return reply({ success: false, status: "not_started", error: "Could not verify your saved Sparkle phone number. No order was sent." }, 503);
+    let savedPhone = str(profileResult.data?.phone).replace(/\D/g, "");
+    if (savedPhone.startsWith("234") && savedPhone.length === 13) savedPhone = "0" + savedPhone.slice(3);
+    phone = /^0\d{10}$/.test(savedPhone) ? savedPhone : "";
+  }
   const requestId = str(body.requestID ?? body.requestId ?? body.reference).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
   const pin = str(body.pin);
 
