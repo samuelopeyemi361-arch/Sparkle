@@ -4327,6 +4327,7 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
       <button type="button" class="education-service-card" data-service="waec" onclick="selectEducationService('waec')"><h3>WAEC RESULTS PIN</h3><p>WAEC result checker</p><div class="education-price" data-price-for="waec">Loading…</div></button>
       <button type="button" class="education-service-card" data-service="neco" onclick="selectEducationService('neco')"><h3>NECO RESULTS PIN</h3><p>NECO result checker</p><div class="education-price" data-price-for="neco">Loading…</div></button>
       <button type="button" class="education-service-card" data-service="nabteb" onclick="selectEducationService('nabteb')"><h3>NABTEB RESULTS PIN</h3><p>NABTEB result checker</p><div class="education-price" data-price-for="nabteb">Loading…</div></button>
+      <button type="button" class="education-service-card" data-service="jamb" onclick="selectEducationService('jamb')"><h3>JAMB PIN</h3><p>UTME &amp; Direct Entry PIN</p><div class="education-price" data-price-for="jamb">Loading…</div></button>
     </div>
     <div class="data-beneficiary-card">
       <div class="phone-field-head"><span>Recipient phone number</span><small>11 digits</small></div>
@@ -8689,7 +8690,7 @@ let educationPlansCache={};
 let selectedElectricityService=null;
 
 async function loadEducationPlans(){
-  const ids=["waec","neco","nabteb"];
+  const ids=["waec","neco","nabteb","jamb"];
   await Promise.all(ids.map(async id=>{
     const priceEl=document.querySelector(`[data-price-for="${id}"]`);
     try{
