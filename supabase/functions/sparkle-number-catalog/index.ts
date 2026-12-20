@@ -67,12 +67,16 @@ function manualRateCountry(country: string): string {
   if (["de","germany"].includes(value)) return "de";
   return value;
 }
+function markupForService(serverId: string, service: string): number {
+  const profile = profileByServer[serverId];
+  return asText(service).toLowerCase() === "whatsapp" ? 50 : profile.markup;
+}
 function validateRoute(serverId: string, country: string, service: string): { markup: number; label: string } {
   const profile = profileByServer[serverId];
   if (!profile || serverId !== "server1") throw problem("The live number catalogue is currently unavailable.", 400, "INVALID_SERVER");
   if (!/^[a-z0-9][a-z0-9._-]{0,79}$/.test(service)) throw problem("Choose a valid verification service.", 400, "INVALID_SERVICE");
   providerCountry(country);
-  return profile;
+  return { ...profile, markup: markupForService(serverId, service) };
 }
 let providerCountriesCache: { items: any[]; expiresAt: number } | null = null;
 async function getProviderCountries(): Promise<any[]> {
@@ -709,7 +713,7 @@ Deno.serve(async (req:Request)=>{
      // Display all operators using the same live comparison window.
       const displayRate=recommendationWindow?x.rateWindows[recommendationWindow]:null;
       const displayWindow=recommendationWindow;
-     return {operator:x.operator,operator_label:operatorDisplayName(x.operator),selling_price_ngn:money(x.providerCostNgn*(1+profileByServer.server1.markup/100)),stock:x.count,in_stock:x.count>0,available,rate:displayRate,delivery_rate:displayRate,rate_available:displayRate!==null,rate_window:displayWindow??null,rate_window_label:rateWindowLabel(displayWindow),rate_source:x.rateSource??"5sim",rate_windows:x.rateWindows,recommended:isRecommended,recommendation_label:isRecommended?"Recommended":null,unavailable_reason:available?null:(x.count<=0?"No stock":null)};
+     return {operator:x.operator,operator_label:operatorDisplayName(x.operator),selling_price_ngn:money(x.providerCostNgn*(1+markupForService("server1",service)/100)),stock:x.count,in_stock:x.count>0,available,rate:displayRate,delivery_rate:displayRate,rate_available:displayRate!==null,rate_window:displayWindow??null,rate_window_label:rateWindowLabel(displayWindow),rate_source:x.rateSource??"5sim",rate_windows:x.rateWindows,recommended:isRecommended,recommendation_label:isRecommended?"Recommended":null,unavailable_reason:available?null:(x.count<=0?"No stock":null)};
    });
    return reply({success:true,data:{country,service,currency:"NGN",recommended_operator:recommended?.operator||null,default_operator:recommended?.operator||visibleOffers[0]?.operator||null,operators:[...specific.filter(x=>x.recommended),...specific.filter(x=>!x.recommended)]}});
   }
