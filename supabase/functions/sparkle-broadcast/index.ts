@@ -40,6 +40,12 @@ function htmlPage(title: string, message: string) {
   const html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + escapeHtml(title) + '</title><body style="margin:0;padding:32px 16px;background:#f4f7fc;font:16px Arial;color:#17233f"><main style="max-width:520px;margin:8vh auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px"><h1 style="font-size:22px">' + escapeHtml(title) + '</h1><p style="line-height:1.7">' + escapeHtml(message) + '</p><a href="' + siteUrl + '" style="color:#315fc1">Return to TheSparkle</a></main></body></html>';
   return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
+function unsubscribeConfirmPage(token: string) {
+  const actionUrl = projectUrl + "/functions/v1/sparkle-broadcast?action=unsubscribe&token=" + encodeURIComponent(token);
+  const html = '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Unsubscribe · TheSparkle</title><body style="margin:0;padding:32px 16px;background:#f4f7fc;font:16px Arial;color:#17233f"><main style="max-width:520px;margin:8vh auto;background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:28px"><div style="font-size:11px;letter-spacing:2px;font-weight:900;color:#496ac1">THESPARKLE</div><h1 style="font-size:22px">Unsubscribe from broadcast emails?</h1><p style="line-height:1.7;color:#52617d">Confirm below to stop promotional and announcement emails from TheSparkle. Important account, security and transaction emails will continue.</p><form method="post" action="' + escapeHtml(actionUrl) + '"><input type="hidden" name="List-Unsubscribe" value="One-Click"><button type="submit" style="border:0;border-radius:10px;background:#245ed5;color:#fff;font-weight:800;padding:13px 18px;cursor:pointer">Confirm unsubscribe</button></form><p style="font-size:12px;color:#71809e;margin-top:18px"><a href="' + siteUrl + '" style="color:#315fc1">Return to TheSparkle</a></p></main></body></html>';
+  return new Response(html, { status: 200, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
 async function updateCampaignStats(admin: any, campaignId: string) {
   const countStatus = async (status: string) => {
     const { count, error } = await admin.from("sparkle_email_campaign_recipients").select("id", { count: "exact", head: true }).eq("campaign_id", campaignId).eq("status", status);
@@ -72,15 +78,33 @@ Deno.serve(async (req: Request) => {
   try { admin = getAdminClient(); }
   catch (error) { return json({ success: false, error: error instanceof Error ? error.message : "Service unavailable." }, 503); }
 
-  if (req.method === "GET" && new URL(req.url).searchParams.get("action") === "unsubscribe") {
-    const token = new URL(req.url).searchParams.get("token") || "";
-    if (!/^[0-9a-f-]{36}$/i.test(token)) return htmlPage("Invalid unsubscribe link", "This unsubscribe link is invalid or incomplete.");
-    const { data, error } = await admin.from("sparkle_email_preferences")
-      .update({ marketing_opt_out: true, unsubscribed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
-      .eq("unsubscribe_token", token).select("user_id").maybeSingle();
-    if (error) return htmlPage("Unable to update preferences", "Please contact Sparkle support to update your email preferences.");
-    if (!data) return htmlPage("Link already used or expired", "No matching email preference was found. You may already be unsubscribed.");
-    return htmlPage("You are unsubscribed", "You will no longer receive TheSparkle broadcast emails. Transactional account and payment emails are not affected.");
+  const requestUrl = new URL(req.url);
+  if (requestUrl.searchParams.get("action") === "unsubscribe") {
+    const token = requestUrl.searchParams.get("token") || "";
+    if (!/^[0-9a-f-]{36}$/i.test(token)) {
+      return htmlPage("Invalid unsubscribe link", "This unsubscribe link is invalid or incomplete.");
+    }
+    if (req.method === "GET") {
+      // Do not unsubscribe on GET: email security scanners often prefetch links.
+      const { data, error } = await admin.from("sparkle_email_preferences")
+        .select("user_id").eq("unsubscribe_token", token).maybeSingle();
+      if (error) return htmlPage("Unable to verify unsubscribe link", "Please contact Sparkle support to update your email preferences.");
+      if (!data) return htmlPage("Link already used or expired", "No matching email preference was found. You may already be unsubscribed.");
+      return unsubscribeConfirmPage(token);
+    }
+    if (req.method === "POST") {
+      const formBody = await req.text();
+      const form = new URLSearchParams(formBody);
+      if (form.get("List-Unsubscribe") !== "One-Click") {
+        return json({ success: false, error: "Invalid unsubscribe request." }, 400);
+      }
+      const { data, error } = await admin.from("sparkle_email_preferences")
+        .update({ marketing_opt_out: true, unsubscribed_at: new Date().toISOString(), updated_at: new Date().toISOString() })
+        .eq("unsubscribe_token", token).select("user_id").maybeSingle();
+      if (error) return htmlPage("Unable to update preferences", "Please contact Sparkle support to update your email preferences.");
+      if (!data) return htmlPage("Link already used or expired", "No matching email preference was found. You may already be unsubscribed.");
+      return htmlPage("You are unsubscribed", "You will no longer receive TheSparkle broadcast emails. Transactional account and payment emails are not affected.");
+    }
   }
 
   if (req.method !== "POST") return json({ success: false, error: "POST required." }, 405);
