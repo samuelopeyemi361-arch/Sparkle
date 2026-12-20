@@ -12699,14 +12699,12 @@ function toggleSparkleMoreServices(){
     {symbol:"XRP",name:"XRP",id:"ripple",icon:"✕"},
     {symbol:"BCH",name:"Bitcoin Cash",id:"bitcoin-cash",icon:"Ƀ"}
   ];
-  const SENDING_FEES_USD = Object.freeze({BTC:5, ETH:1.5, TRX:0.8, USDC:0.8, SOL:0.8, USDT:1, BNB:0.7, TON:1.5, XRP:0.8, BCH:1});
   const PRICE_REFRESH_MS = 60 * 1000;
-  const FX_REFRESH_MS = 60 * 1000;
-  const state = {mode:"buy",selected:"",prices:{},fxNgn:null,fxUpdatedAt:0,fxFetchedAt:0,pricesUpdatedAt:0,loading:false,initialized:false,timer:null,lastError:"",pendingWhatsAppMessage:"",pendingReviewHtml:"",walletAddress:"",cryptoPinVerified:false};
+  const state = {mode:"buy",selected:"",prices:{},pricesUpdatedAt:0,loading:false,initialized:false,timer:null,lastError:"",pendingWhatsAppMessage:"",pendingReviewHtml:"",walletAddress:"",cryptoPinVerified:false};
   try{
     const savedReview=JSON.parse(sessionStorage.getItem("sparkleDedicatedReview")||"null");
     if(savedReview?.pageKey==="crypto-review"&&savedReview?.storageData?.service==="cryptoTrade"){
-      const saved=savedReview.storageData;state.pendingWhatsAppMessage=String(saved.pendingWhatsAppMessage||"");state.pendingReviewHtml=String(saved.pendingReviewHtml||"");state.walletAddress=String(saved.walletAddress||"");state.cryptoPinVerified=saved.cryptoPinVerified===true;
+      const saved=savedReview.storageData;state.pendingWhatsAppMessage=String(saved.pendingWhatsAppMessage||"").split(/\\r?\\n/).filter(line=>!/USD\\/NGN reference rate/i.test(line)).map(line=>line.replace(/Sending fee:.*$/i,"Sending fee: Please refresh the current Naira quote.")).join("\\n");state.pendingReviewHtml=String(saved.pendingReviewHtml||"").replace(/(<span>[^<]*sending fee<\\/span><strong>)[^<]*(<\\/strong><\\/div>)/i,"$1Please refresh the current Naira quote.$2");state.walletAddress=String(saved.walletAddress||"");state.cryptoPinVerified=saved.cryptoPinVerified===true;
       if(saved.mode==="buy"||saved.mode==="sell")state.mode=saved.mode;
       if(typeof saved.coin==="string"&&ASSETS.some(a=>a.symbol===saved.coin))state.selected=saved.coin;
     }
@@ -12717,13 +12715,10 @@ function toggleSparkleMoreServices(){
   const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   const naira = value => Number.isFinite(Number(value)) ? "₦" + Number(value).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2}) : "₦ —";
   const coinQuantity = value => Number.isFinite(Number(value)) ? Number(value).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:8}) : "—";
-  const usd = value => new Intl.NumberFormat("en-US",{style:"currency",currency:"USD",minimumFractionDigits:2,maximumFractionDigits:2}).format(Number(value)||0);
   function sparkleCryptoSellFeeRate(amount){ if(amount < 50000) return 0.05; if(amount <= 250000) return 0.03; return 0.02; }
   function priceFor(asset){
     const p=state.prices[asset.symbol];
-    if(!p || !Number.isFinite(p.usd) || !Number.isFinite(state.fxNgn)) return null;
-    // Convert the live USD market quote using the server-provided Naira pricing rate.
-    return p.usd * state.fxNgn;
+    return p && Number.isFinite(p.priceNgn) && p.priceNgn > 0 ? p.priceNgn : null;
   }
   function renderTicker(){
     const primary=$("sparkleCryptoTickerPrimary"), duplicate=$("sparkleCryptoTickerDuplicate");
@@ -12752,7 +12747,7 @@ function toggleSparkleMoreServices(){
     const status=$("sparkleCryptoLiveStatus");
     if(status){
       if(state.loading) status.textContent="Updating live market data…";
-      else if(state.pricesUpdatedAt&&state.fxNgn){
+      else if(state.pricesUpdatedAt){
         const age=Date.now()-state.pricesUpdatedAt;
         status.textContent=age<2*PRICE_REFRESH_MS?"Live prices connected · refreshes about every minute":"Showing latest retrieved prices";
       } else status.textContent=state.lastError||"Live market data unavailable. Try refresh.";
@@ -12761,13 +12756,11 @@ function toggleSparkleMoreServices(){
     if(updated){
       if(state.pricesUpdatedAt){
         const priceTime=new Date(state.pricesUpdatedAt).toLocaleTimeString("en-NG",{hour:"2-digit",minute:"2-digit"});
-        const fxTime=state.fxUpdatedAt?new Date(state.fxUpdatedAt).toLocaleDateString("en-NG",{day:"2-digit",month:"short"}):"—";
-        updated.textContent=`Prices checked ${priceTime} · conversion rate updated ${fxTime}`;
+        updated.textContent=`Prices checked ${priceTime}`;
       } else updated.textContent=state.lastError||"Waiting for live price feed";
     }
   }
-  async function fetchFx(force){
-    if(!force && state.fxNgn && Date.now()-state.fxFetchedAt<FX_REFRESH_MS) return;
+  async function fetchCoinPrices(){
     const sessionResult=await supabaseClient.auth.getSession();
     const accessToken=sessionResult?.data?.session?.access_token;
     if(!accessToken) throw new Error("Sign in to refresh live market prices.");
@@ -12778,41 +12771,36 @@ function toggleSparkleMoreServices(){
         Authorization:"Bearer "+accessToken,
         "Content-Type":"application/json"
       },
-      body:JSON.stringify({action:"customer_pricing"}),
+      body:JSON.stringify({action:"crypto_prices"}),
       cache:"no-store"
     });
-    const data=await response.json().catch(()=>null);
-    const rate=Number(data?.data?.conversion_rate);
-    if(!response.ok||data?.success!==true||!Number.isFinite(rate)||rate<100||rate>10000){
-      throw new Error("The Naira conversion rate is currently unavailable.");
+    const result=await response.json().catch(()=>null);
+    if(!response.ok||result?.success!==true||!result?.data?.prices){
+      throw new Error(result?.error||"The crypto price feed is temporarily unavailable.");
     }
-    state.fxNgn=rate;
-    state.fxUpdatedAt=Date.parse(String(data?.data?.updated_at||""))||Date.now();
-    state.fxFetchedAt=Date.now();
-  }
-  async function fetchCoinPrices(){
-    const ids=ASSETS.map(asset=>asset.id).join(",");
-    const url="https://api.coingecko.com/api/v3/simple/price?ids="+encodeURIComponent(ids)+"&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true";
-    const response=await fetch(url,{cache:"no-store",headers:{accept:"application/json"}});
-    if(!response.ok) throw new Error(response.status===429?"Market data is busy. Please wait a moment and refresh.":"The crypto price feed is temporarily unavailable.");
-    const data=await response.json();
+    const rows=result.data.prices;
     let received=0;
     ASSETS.forEach(asset=>{
-      const record=data && data[asset.id];
-      const usd=Number(record?.usd);
-      if(Number.isFinite(usd)&&usd>0){
-        state.prices[asset.symbol]={usd,change:Number.isFinite(Number(record.usd_24h_change))?Number(record.usd_24h_change):null,providerUpdatedAt:Number(record.last_updated_at)||null};
+      const record=rows[asset.symbol];
+      const priceNgn=Number(record?.price_ngn);
+      const sendingFeeNgn=Number(record?.sending_fee_ngn);
+      if(Number.isFinite(priceNgn)&&priceNgn>0&&Number.isFinite(sendingFeeNgn)&&sendingFeeNgn>=0){
+        state.prices[asset.symbol]={
+          priceNgn,
+          sendingFeeNgn,
+          change:Number.isFinite(Number(record.change_24h))?Number(record.change_24h):null,
+          providerUpdatedAt:Number(record.provider_updated_at)||null
+        };
         received++;
       }
     });
     if(received<ASSETS.length) throw new Error("Some coin prices are missing from the live feed. Refresh again shortly.");
-    state.pricesUpdatedAt=Date.now();
+    state.pricesUpdatedAt=Date.parse(String(result.data.updated_at||""))||Date.now();
   }
   async function refreshPrices(forceFx=false){
     if(state.loading) return;
     state.loading=true; state.lastError=""; renderStatus(); renderTicker();
     try{
-      await fetchFx(!!forceFx);
       await fetchCoinPrices();
     }catch(error){
       state.lastError=String(error?.message||"Live rates could not be updated.");
@@ -12882,19 +12870,19 @@ function toggleSparkleMoreServices(){
   };
   window.updateSparkleCryptoQuote = function(){
     const asset=ASSETS.find(item=>item.symbol===state.selected),amount=Number($("sparkleCryptoAmount")?.value||0),unitRate=asset?priceFor(asset):null;
-    const sendUsd=asset?(SENDING_FEES_USD[asset.symbol]||0):0,fx=Number(state.fxNgn);
+    const sendNgn=asset?Number(state.prices[asset.symbol]?.sendingFeeNgn):NaN;
     const walletAddress=String($("sparkleCryptoWalletAddress")?.value||"").trim();state.walletAddress=walletAddress;
     const baseValid=Number.isFinite(amount)&&amount>=5000;
     const addressValid=state.mode!=="buy"||Boolean(walletAddress);
     const buyFee=amount*0.03, sellPct=sparkleCryptoSellFeeRate(amount), sellFee=amount*sellPct;
-    const sendNgn=Number.isFinite(fx)&&fx>0?sendUsd*fx:null;
+    const sendingFeeAvailable=Number.isFinite(sendNgn)&&sendNgn>=0;
     if($("sparkleCryptoRate")) $("sparkleCryptoRate").textContent=unitRate===null?"₦ —":`${naira(unitRate)} / ${asset.symbol}`;
     if($("sparkleCryptoReceived")) $("sparkleCryptoReceived").textContent="—";
     if($("sparkleCryptoTotal")) $("sparkleCryptoTotal").textContent="₦ —";
     if($("sparkleCryptoFee")) $("sparkleCryptoFee").textContent=state.mode==="buy"?naira(buyFee):naira(sellFee);
     if($("sparkleCryptoSendingFeeLabel")) $("sparkleCryptoSendingFeeLabel").textContent=state.mode==="buy"?`${asset?asset.symbol:"Coin"} sending fee`:"Network fee (customer-paid)";
-    if($("sparkleCryptoSendingFee")) $("sparkleCryptoSendingFee").textContent=state.mode==="buy"?(sendNgn===null?`${usd(sendUsd)} equivalent in NGN`:`${usd(sendUsd)} ≈ ${naira(sendNgn)}`):"No additional Sparkle fee; user covers network fee";
-    const valid=!!asset&&unitRate!==null&&baseValid&&(state.mode==="sell"||(sendNgn!==null&&Number.isFinite(sendNgn)));
+    if($("sparkleCryptoSendingFee")) $("sparkleCryptoSendingFee").textContent=state.mode==="buy"?(sendingFeeAvailable?naira(sendNgn):"Currently unavailable"):"No additional Sparkle fee; user covers network fee";
+    const valid=!!asset&&unitRate!==null&&baseValid&&(state.mode==="sell"||sendingFeeAvailable);
     if(valid){
       if(state.mode==="buy"){
         const received=amount/unitRate,total=amount+buyFee+sendNgn;
@@ -12911,11 +12899,11 @@ function toggleSparkleMoreServices(){
     renderSparkleCryptoCoinOptions();
   };
   window.reviewSparkleCryptoQuote = function(){
-    const asset=ASSETS.find(item=>item.symbol===state.selected),amount=Number($("sparkleCryptoAmount")?.value||0),unitRate=asset?priceFor(asset):null,host=$("sparkleCryptoReviewResult"),fx=Number(state.fxNgn),walletAddress=String($("sparkleCryptoWalletAddress")?.value||"").trim();state.walletAddress=walletAddress;
+    const asset=ASSETS.find(item=>item.symbol===state.selected),amount=Number($("sparkleCryptoAmount")?.value||0),unitRate=asset?priceFor(asset):null,host=$("sparkleCryptoReviewResult"),sendNgn=asset?Number(state.prices[asset.symbol]?.sendingFeeNgn):NaN,walletAddress=String($("sparkleCryptoWalletAddress")?.value||"").trim();state.walletAddress=walletAddress;
     if(state.mode==="buy"&&!walletAddress){if(host){host.hidden=false;host.textContent="Enter the wallet address where you want to receive your crypto.";}return;}
-    if(!asset||!Number.isFinite(amount)||amount<5000||unitRate===null){if(host){host.hidden=false;host.textContent=amount<5000?"The minimum buy and sell amount is ₦5,000. Enter ₦5,000 or more to continue.":"Select a coin and wait for its live reference rate to load.";}return;}
-    const buy=state.mode==="buy",sendUsd=SENDING_FEES_USD[asset.symbol]||0,sendNgn=sendUsd*fx;
-    if(buy&&(!Number.isFinite(fx)||fx<=0)){if(host){host.hidden=false;host.textContent="The USD-to-NGN reference rate is not available, so the sending fee cannot be calculated safely. Refresh the rates and try again.";}return;}
+    if(!asset||!Number.isFinite(amount)||amount<5000||unitRate===null){if(host){host.hidden=false;host.textContent=amount<5000?"The minimum buy and sell amount is ₦5,000. Enter ₦5,000 or more to continue.":"Select a coin and wait for its live Naira price to load.";}return;}
+    const buy=state.mode==="buy";
+    if(buy&&(!Number.isFinite(sendNgn)||sendNgn<0)){if(host){host.hidden=false;host.textContent="The network sending fee is currently unavailable. Refresh the prices and try again.";}return;}
     const sparklePct=buy?0.03:sparkleCryptoSellFeeRate(amount),sparkleFee=amount*sparklePct;
     const total=buy?amount+sparkleFee+sendNgn:amount-sparkleFee;
     const approxCrypto=amount/unitRate;
@@ -12925,8 +12913,7 @@ function toggleSparkleMoreServices(){
       `Wallet address to receive: ${walletAddress}`,
       `Purchase amount: ${naira(amount)}`,
       `Sparkle fee: ${naira(sparkleFee)}`,
-      `Sending fee: ${usd(sendUsd)} (approx. ${naira(sendNgn)})`,
-      `USD/NGN reference rate: ₦${fx.toLocaleString("en-NG",{maximumFractionDigits:4})}`,
+      `Sending fee: ${naira(sendNgn)}`,
       `Estimated crypto: ${coinQuantity(approxCrypto)} ${asset.symbol}`,
       `Estimated total to pay: ${naira(total)}`,
       "Please confirm the final rate and network before payment. I understand Sparkle handles this manually."
@@ -12942,9 +12929,9 @@ function toggleSparkleMoreServices(){
     ].join("\n");
     state.pendingWhatsAppMessage=summaryLines;
     const detailRows=buy?
-      `<div class="sparkle-crypto-summary-line"><span>Wallet address</span><strong style="word-break:break-all">${escapeHTML(walletAddress)}</strong></div><div class="sparkle-crypto-summary-line"><span>Purchase amount</span><strong>${naira(amount)}</strong></div><div class="sparkle-crypto-summary-line"><span>Sparkle fee</span><strong>${naira(sparkleFee)}</strong></div><div class="sparkle-crypto-summary-line"><span>${asset.symbol} sending fee</span><strong>${usd(sendUsd)} · ${naira(sendNgn)}</strong></div><div class="sparkle-crypto-summary-line"><span>Estimated crypto</span><strong>${coinQuantity(approxCrypto)} ${asset.symbol}</strong></div><div class="sparkle-crypto-summary-total"><span>Estimated total to pay</span><strong>${naira(total)}</strong></div>`:
+      `<div class="sparkle-crypto-summary-line"><span>Wallet address</span><strong style="word-break:break-all">${escapeHTML(walletAddress)}</strong></div><div class="sparkle-crypto-summary-line"><span>Purchase amount</span><strong>${naira(amount)}</strong></div><div class="sparkle-crypto-summary-line"><span>Sparkle fee</span><strong>${naira(sparkleFee)}</strong></div><div class="sparkle-crypto-summary-line"><span>${asset.symbol} sending fee</span><strong>${naira(sendNgn)}</strong></div><div class="sparkle-crypto-summary-line"><span>Estimated crypto</span><strong>${coinQuantity(approxCrypto)} ${asset.symbol}</strong></div><div class="sparkle-crypto-summary-total"><span>Estimated total to pay</span><strong>${naira(total)}</strong></div>`:
       `<div class="sparkle-crypto-summary-line"><span>Sale value</span><strong>${naira(amount)}</strong></div><div class="sparkle-crypto-summary-line"><span>Sparkle fee (${pctText})</span><strong>${naira(sparkleFee)}</strong></div><div class="sparkle-crypto-summary-line"><span>Estimated crypto equivalent</span><strong>${coinQuantity(approxCrypto)} ${asset.symbol}</strong></div><div class="sparkle-crypto-summary-line"><span>Network fee</span><strong>Paid by you</strong></div><div class="sparkle-crypto-summary-total"><span>Estimated amount after fee</span><strong>${naira(total)}</strong></div>`;
-    const reviewHtml=`<div class="sparkle-summary-network"><span class="network-card-logo cable">✦</span><div><div class="sparkle-summary-network-name">Crypto Trade</div><div class="sparkle-summary-network-label">Transaction Summary · ${escapeHTML(buy?"Buy":"Sell")} ${escapeHTML(asset.symbol)}</div></div></div>${detailRows}<p class="sparkle-crypto-summary-note">Market rates are estimates, not a locked quote. This is a WhatsApp-assisted service: Sparkle will not debit your wallet or transfer cryptocurrency automatically from this screen. Verify your Transaction PIN before opening WhatsApp to request manual handling.</p><button type="button" class="btn primary full sparkle-crypto-make-payment" onclick="startSparkleCryptoPin()">Continue · Enter Transaction PIN</button>`;
+    const reviewHtml=`<div class="sparkle-summary-network"><span class="network-card-logo cable">✦</span><div><div class="sparkle-crypto-summary-network-name">Crypto Trade</div><div class="sparkle-crypto-summary-label">Transaction Summary · ${escapeHTML(buy?"Buy":"Sell")} ${escapeHTML(asset.symbol)}</div></div></div>${detailRows}<p class="sparkle-crypto-summary-note">Market rates are estimates, not a locked quote. This is a WhatsApp-assisted service: Sparkle will not debit your wallet or transfer cryptocurrency automatically from this screen. Verify your Transaction PIN before opening WhatsApp to request manual handling.</p><button type="button" class="btn primary full sparkle-crypto-make-payment" onclick="startSparkleCryptoPin()">Continue · Enter Transaction PIN</button>`;
     state.pendingReviewHtml=reviewHtml;state.cryptoPinVerified=false;
     if(host){host.hidden=true;host.innerHTML="";}
     if(typeof window.sparkleShowDedicatedReview==="function")window.sparkleShowDedicatedReview("Transaction Summary",reviewHtml,"crypto-review",{service:"cryptoTrade",mode:state.mode,coin:asset.symbol,amount,total,walletAddress:state.walletAddress,pendingWhatsAppMessage:state.pendingWhatsAppMessage,pendingReviewHtml:state.pendingReviewHtml,cryptoPinVerified:false});
