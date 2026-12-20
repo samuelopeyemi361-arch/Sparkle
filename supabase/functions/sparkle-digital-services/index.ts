@@ -8,8 +8,21 @@ const cors = {
   "Content-Type": "application/json",
 };
 
+function hideSupplierBrand(value: unknown): unknown {
+  if (typeof value === "string") {
+    return value
+      .replace(/\bGSUBZ_API_KEY\b/gi, "service configuration")
+      .replace(/api\.gsubz\.com/gi, "our service provider")
+      .replace(/\bg\s*subz\b/gi, "our service provider");
+  }
+  if (Array.isArray(value)) return value.map(hideSupplierBrand);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, hideSupplierBrand(item)]));
+  }
+  return value;
+}
 function reply(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), { status, headers: cors });
+  return new Response(JSON.stringify(hideSupplierBrand(data)), { status, headers: cors });
 }
 function str(v: unknown) { return String(v ?? "").trim(); }
 function money2(v: number) { return Math.ceil((v + Number.EPSILON) * 100) / 100; }
