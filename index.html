@@ -12288,6 +12288,12 @@ function toggleSparkleMoreServices(){
     if(socialSelectedType==="followers"&&socialSelectedFollowerType)showSocialWizardStep("follower");
     else showSocialWizardStep("service");
   }
+  function socialMinimumOrderPrice(plan){
+    const rate=Number(plan?.retailRatePerThousand);
+    const minimum=Number(plan?.min||1);
+    if(plan?.priceAvailable!==true||!Number.isFinite(rate)||rate<=0||!Number.isSafeInteger(minimum)||minimum<1)return null;
+    return Math.max(0.01,Number((rate*minimum/1000).toFixed(2)));
+  }
   function renderSparkleSocialPlanOptions(){
     const grid=document.getElementById("sparkleSocialPlanOptions");if(!grid)return;
     const query=(document.getElementById("sparkleSocialSearch")?.value||"").trim().toLowerCase();
@@ -12329,9 +12335,10 @@ function toggleSparkleMoreServices(){
       const priceBox=document.createElement("span");
       priceBox.className="sparkle-social-plan-price";
       const price=document.createElement("strong");
-      price.textContent=priced?fmt(p.retailRatePerThousand):"Price unavailable";
+      const minimumPrice=priced?socialMinimumOrderPrice(p):null;
+      price.textContent=minimumPrice!==null?fmt(minimumPrice):"Price unavailable";
       const unit=document.createElement("small");
-      unit.textContent=priced?(p.pricingUnit==="package"?"per package":"per 1,000"):"not available";
+      unit.textContent=priced?"minimum order":"not available";
       priceBox.append(price,unit);
       button.append(main,priceBox);
       button.addEventListener("click",()=>chooseSparkleSocialPlan(p.value));
@@ -12380,8 +12387,9 @@ function toggleSparkleMoreServices(){
     if(info){
       if(plan){
         const hasVerifiedPrice=plan.priceAvailable===true&&Number.isFinite(Number(plan.retailRatePerThousand))&&Number(plan.retailRatePerThousand)>0;
-        const unitLabel=plan.pricingUnit==="package"?"per package":"per 1,000 units";
-        info.innerHTML=`<strong>${esc(plan.displayName)}</strong>${hasVerifiedPrice?`<div>Current price: <b>${fmt(plan.retailRatePerThousand)}</b> ${unitLabel}.</div>`:'<div><b>Price unavailable</b></div><div>A verified live price is not available for this option. Checkout remains disabled; no money will be reserved.</div>'}<div>Minimum ${Number(plan.min||1).toLocaleString("en-NG")} · Maximum ${Number(plan.max||1000000).toLocaleString("en-NG")}</div>`;
+        const minimumQuantity=Number(plan.min||1);
+        const minimumPrice=hasVerifiedPrice?socialMinimumOrderPrice(plan):null;
+        info.innerHTML=`<strong>${esc(plan.displayName)}</strong>${hasVerifiedPrice?`<div>Minimum order price: <b>${fmt(minimumPrice)}</b> for ${minimumQuantity.toLocaleString("en-NG")} units.</div>`:'<div><b>Price unavailable</b></div><div>A verified live price is not available for this option. Checkout remains disabled; no money will be reserved.</div>'}<div>Minimum ${minimumQuantity.toLocaleString("en-NG")} · Maximum ${Number(plan.max||1000000).toLocaleString("en-NG")}</div>`;
       }else info.textContent=socialPlans.length?"Choose a live option to view its price and quantity range.":"No live social-media services are available. Refresh the platform list to try again.";
     }
     const qty=document.getElementById("sparkleSocialQuantity");
