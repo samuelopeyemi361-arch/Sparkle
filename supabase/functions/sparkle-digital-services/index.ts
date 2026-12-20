@@ -27,9 +27,9 @@ function reply(data: unknown, status = 200) {
 function str(v: unknown) { return String(v ?? "").trim(); }
 function money2(v: number) { return Math.ceil((v + Number.EPSILON) * 100) / 100; }
 function markup(which: "social" | "sms") {
-  // Sparkle owner-approved social-media markup: exactly 25% per plan.
+  // Sparkle owner-approved social-media markup: exactly 20% per plan.
   // Keep Bulk SMS pricing configuration unchanged.
-  if (which === "social") return 25;
+  if (which === "social") return 20;
   const raw = Number(Deno.env.get("SPARKLE_BULK_SMS_MARKUP_PERCENT") ?? "30");
   return Number.isFinite(raw) && raw >= 0 && raw <= 300 ? raw : 30;
 }
@@ -360,10 +360,10 @@ function planQuote(plan: any, quantity: number) {
   }
   const supplierEstimate = money2(plan.apiPricePerThousand * quantity / 1000);
   const usingPublishedCeiling = plan.priceSource === "normal_price_ceiling";
-  // Apply Sparkle's 25% markup to every Social Market supplier-rate basis.
+  // Apply Sparkle's 20% markup to every Social Market supplier-rate basis.
   // If GSubz omits its API cost, the published price remains a provisional
   // supplier-cost ceiling (not a verified API cost), but the customer quote
-  // still includes the same 25% markup.
+  // still includes the same 20% markup.
   const estimate = Math.max(0.01, money2(supplierEstimate * (1 + markup("social") / 100)));
   const reserve = usingPublishedCeiling
     ? money2(supplierEstimate * (1 + markup("social") / 100))
