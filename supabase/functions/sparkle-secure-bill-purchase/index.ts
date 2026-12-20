@@ -192,7 +192,7 @@ Deno.serve(async (req) => {
   const isCable = CABLE.has(serviceID);
   const isEducation = EDUCATION.has(serviceID);
   const isJamb = serviceID === "jamb";
-  let phone = "";
+  let phone = str(body.phone ?? body.phoneNumber);
   const biller = str(body.customerID ?? body.billersCode ?? body.smartcard ?? body.iuc ?? (CABLE.has(serviceID) ? phone : ""));
   const profileCode = isJamb ? str(body.profileCode ?? body.customerID).toUpperCase() : "";
   const selectedPlan = str(body.plan ?? body.variation_code ?? body.planValue);
