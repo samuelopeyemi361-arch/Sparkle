@@ -4399,7 +4399,11 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
           <label class="education-form-label" for="educationFixedPrice">Amount (NGN) <span class="education-required">*</span></label>
           <input id="educationFixedPrice" class="education-form-input" type="text" readonly value="Checking current price…">
         </div>
-        <div id="educationProfilePhoneNotice" class="education-profile-note" style="display:none">Delivery will use the phone number saved in your Sparkle profile. No recipient phone field is needed on this page.</div>
+        <div class="education-form-group">
+          <label class="education-form-label" for="educationRecipientPhone">Recipient phone number <span class="education-required">*</span></label>
+          <input id="educationRecipientPhone" class="education-form-input" type="tel" inputmode="numeric" autocomplete="tel" maxlength="14" placeholder="Enter recipient phone number">
+          <small class="education-form-help">Enter the active Nigerian phone number where the examination PIN should be delivered. You can use a different number from your Sparkle registration number.</small>
+        </div>
         <div id="educationSelection" class="education-selection-note" aria-live="polite">Checking the live supplier price…</div>
         <div id="educationError" role="status" aria-live="polite"></div>
         <button type="button" class="education-continue-btn" id="educationContinueButton" onclick="showEducationSummary()" disabled>Loading price…</button>
@@ -8849,9 +8853,10 @@ function selectEducationPlanByCode(code){
     :"Select the exact JAMB registration option you need.";
   if(button){
     const codeValue=String(document.getElementById("educationJambProfileCode")?.value||"").trim().toUpperCase();
-    button.disabled=!(selectedEducationPlan&&educationProfilePhone&&/^[A-Z0-9]{10}$/.test(codeValue));
+    const phone=normalizeEducationPhone(document.getElementById("educationRecipientPhone")?.value);
+    button.disabled=!(selectedEducationPlan&&phone&&/^[A-Z0-9]{10}$/.test(codeValue));
     button.textContent=button.disabled
-      ?(!educationProfilePhone?"Profile phone required":!selectedEducationPlan?"Select a JAMB PIN type":"Enter profile code")
+      ?(!phone?"Enter recipient phone":!selectedEducationPlan?"Select a JAMB PIN type":"Enter profile code")
       :"Continue";
   }
 }
@@ -8880,12 +8885,13 @@ function renderEducationDetail(serviceId,plans){
     :"Confirm the PIN type and current supplier price.";
   if(fixed)fixed.style.display=serviceId==="jamb"?"none":"block";
   if(jamb)jamb.style.display=serviceId==="jamb"?"block":"none";
-  if(profileNotice)profileNotice.style.display="flex";
+  if(profileNotice)profileNotice.style.display="none";
+  const recipientPhone=document.getElementById("educationRecipientPhone");
+  if(recipientPhone)recipientPhone.value=educationProfilePhone||"";
   if(jambCode)jambCode.value="";
   if(amount)amount.value=serviceId==="jamb"?"Select a JAMB e-PIN type":"Checking current price…";
   if(!educationProfilePhone){
-    educationShowError("A valid phone number is missing from your Sparkle profile. Review the price, then update your phone number in Profile before purchasing.");
-    if(selection)selection.textContent="Your saved Sparkle profile phone number is required for supplier delivery.";
+    educationShowError("");
   }else{
     educationShowError("");
   }
@@ -8937,8 +8943,8 @@ function renderEducationDetail(serviceId,plans){
   if(amount)amount.value=money(selectedEducationPlan._price);
   if(selection)selection.textContent="Current price confirmed from GSubz.";
   if(continueButton){
-    continueButton.disabled=!educationProfilePhone;
-    continueButton.textContent=educationProfilePhone?"Continue":"Profile phone required";
+    continueButton.disabled=!normalizeEducationPhone(document.getElementById("educationRecipientPhone")?.value);
+    continueButton.textContent=continueButton.disabled?"Enter recipient phone":"Continue";
   }
 }
 async function sparkleOpenEducationService(serviceId,updateUrl=true){
@@ -8994,8 +9000,10 @@ function showEducationSummary(){
     alert(selectedEducationService==="jamb"?"Select a JAMB e-PIN type first.":"The fixed Education PIN price is not ready. Refresh and try again.");
     return;
   }
-  if(!/^0\d{10}$/.test(educationProfilePhone)){
-    alert("Your Sparkle profile needs a valid 11-digit phone number. Update it in Profile before continuing.");
+  educationProfilePhone=normalizeEducationPhone(document.getElementById("educationRecipientPhone")?.value);
+  if(!educationProfilePhone){
+    alert("Enter a valid 11-digit Nigerian recipient phone number.");
+    document.getElementById("educationRecipientPhone")?.focus();
     return;
   }
   if(selectedEducationService==="jamb"&&!/^[A-Z0-9]{10}$/.test(code)){
@@ -9005,6 +9013,21 @@ function showEducationSummary(){
   }
   showPurchaseSummary("education");
 }
+document.getElementById("educationRecipientPhone")?.addEventListener("input",()=>{
+  const input=document.getElementById("educationRecipientPhone");
+  if(input)input.value=String(input.value||"").replace(/[^0-9+\s()-]/g,"").slice(0,14);
+  const phone=normalizeEducationPhone(input?.value);
+  const button=document.getElementById("educationContinueButton");
+  if(!button)return;
+  if(selectedEducationService==="jamb"){
+    const code=String(document.getElementById("educationJambProfileCode")?.value||"").trim().toUpperCase();
+    button.disabled=!(selectedEducationPlan&&phone&&/^[A-Z0-9]{10}$/.test(code));
+    button.textContent=button.disabled?(!phone?"Enter recipient phone":!selectedEducationPlan?"Select a JAMB PIN type":"Enter profile code"):"Continue";
+  }else if(selectedEducationPlan){
+    button.disabled=!phone;
+    button.textContent=phone?"Continue":"Enter recipient phone";
+  }
+});
 document.getElementById("educationJambProfileCode")?.addEventListener("input",()=>{
   const button=document.getElementById("educationContinueButton");
   if(!button||selectedEducationService!=="jamb")return;
@@ -9671,7 +9694,7 @@ function getSinglePurchase(service){
     return {
       service:"Education Pin",
       network:EDUCATION_LABELS[selectedEducationService]||"Education PIN",
-      phone:educationProfilePhone,
+      phone:normalizeEducationPhone(document.getElementById("educationRecipientPhone")?.value),
       customerID:jamb?profileCode:"",
       profileCode:jamb?profileCode:"",
       plan:plan?educationJambPlanLabel(plan):"",
