@@ -9556,8 +9556,20 @@ function getSinglePurchase(service){
     };
   }
   if(service==="education"){
-    const p=educationPlansCache[selectedEducationService];
-    return {service:"Education Pin",network:selectedEducationService||"",phone:document.getElementById("educationPhone")?.value.trim()||"",plan:p?._name||"",planValue:p?._value||"",serviceID:selectedEducationService||"",amount:Number(p?._price||0)};
+    const jamb=selectedEducationService==="jamb";
+    const plan=selectedEducationPlan;
+    const profileCode=String(document.getElementById("educationJambProfileCode")?.value||"").trim().toUpperCase();
+    return {
+      service:"Education Pin",
+      network:EDUCATION_LABELS[selectedEducationService]||"Education PIN",
+      phone:educationProfilePhone,
+      customerID:jamb?profileCode:"",
+      profileCode:jamb?profileCode:"",
+      plan:plan?educationJambPlanLabel(plan):"",
+      planValue:plan?._value||"",
+      serviceID:selectedEducationService||"",
+      amount:Number(plan?._price||0)
+    };
   }
   if(service==="electricity"){
     const type=document.getElementById("electricityType")?.value||"prepaid";
@@ -9591,8 +9603,8 @@ async function showPurchaseSummary(service){
       sparkleScrollToRequiredHint(missing[0]);return;
     }
   }
-  if(!p.phone || !p.amount || p.amount<=0 || (service==="data"&&!p.planValue) || (service==="cable"&&!p.planValue) || (service==="education"&&(!p.serviceID||!p.planValue)) || (service==="electricity"&&(!p.serviceID||!p.customerID))){
-    alert(service==="data" ? "Enter a phone number and select a data plan." : service==="cable" ? "Enter the decoder number and select a package." : service==="education" ? "Select an exam pin and enter a valid phone number." : service==="electricity" ? "Complete the electricity details first." : "Enter a phone number and valid amount.");
+  if((service!=="education"&&!p.phone) || !p.amount || p.amount<=0 || (service==="data"&&!p.planValue) || (service==="cable"&&!p.planValue) || (service==="education"&&(!p.serviceID||!p.planValue||(p.serviceID==="jamb"&&!p.customerID))) || (service==="electricity"&&(!p.serviceID||!p.customerID))){
+    alert(service==="data" ? "Enter a phone number and select a data plan." : service==="cable" ? "Enter the decoder number and select a package." : service==="education" ? "Select an exam PIN, choose a plan and enter the required JAMB profile code." : service==="electricity" ? "Complete the electricity details first." : "Enter a phone number and valid amount.");
     return;
   }
   if(service==="data" && document.getElementById("saveBeneficiaryToggle")?.classList.contains("on")){
@@ -9618,7 +9630,7 @@ async function showPurchaseSummary(service){
     <div class="summary-line"><span>Service</span><strong>${escapeHtml(p.service)}</strong></div>
     <div class="summary-line"><span>${service==="cable"?"TV provider":service==="education"?"Examination":"Network"}</span><strong>${escapeHtml(p.network)}</strong></div>
     ${service==="data"?`<div class="summary-line"><span>Plan type</span><strong>${escapeHtml(p.serviceLabel||p.serviceID||"")}</strong></div>`:""}
-    ${service==="cable"?`<div class="summary-line"><span>Decoder / IUC number</span><strong>${escapeHtml(p.phone)}</strong></div>`:`<div class="summary-line"><span>${topupReview?"Recipient number":"Recipient Phone"}</span><strong class="${topupReview?"sparkle-review-phone":""}">${escapeHtml(p.phone)}</strong></div>`}
+    ${service==="education"?(p.customerID?`<div class="summary-line"><span>JAMB profile code</span><strong>${escapeHtml(p.customerID)}</strong></div>`:""):service==="cable"?`<div class="summary-line"><span>Decoder / IUC number</span><strong>${escapeHtml(p.phone)}</strong></div>`:`<div class="summary-line"><span>${topupReview?"Recipient number":"Recipient Phone"}</span><strong class="${topupReview?"sparkle-review-phone":""}">${escapeHtml(p.phone)}</strong></div>`}
     <div class="summary-line"><span>${service==="data"?"Data plan":service==="cable"?"Subscription plan":service==="education"?"Exam PIN":"Airtime amount"}</span><strong>${escapeHtml(p.plan||money(p.amount))}</strong></div>
     ${service==="data"?`<div class="summary-line"><span>Validity</span><strong>${escapeHtml(p.validity||"—")}</strong></div>`:""}
     <div class="sparkle-summary-total"><span>Amount to pay</span><strong>${money(p.amount)}</strong></div>
@@ -10178,7 +10190,7 @@ async function processBulkRecharge(transactionPin){
     try{
       const requestID=pendingPurchase.requestID||("WEB-"+crypto.randomUUID());
       pendingPurchase.requestID=requestID;
-      const {data,error}=await supabaseClient.functions.invoke("sparkle-secure-bill-purchase",{body:{action:"purchase",serviceID:p.serviceID||(isCable?String(p.network||"").toLowerCase():String(p.network||"").toLowerCase()),phone:p.phone,customerID:isCable?p.phone:undefined,plan:p.planValue,amount:Number(p.amount),pin:transactionPin,requestID}});
+      const {data,error}=await supabaseClient.functions.invoke("sparkle-secure-bill-purchase",{body:{action:"purchase",serviceID:p.serviceID||(isCable?String(p.network||"").toLowerCase():String(p.network||"").toLowerCase()),phone:p.phone,customerID:isCable?p.phone:(p.customerID||undefined),profileCode:p.profileCode||undefined,plan:p.planValue,amount:Number(p.amount),pin:transactionPin,requestID}});
       if(error&&!data)throw new Error(await sparkleFunctionErrorMessage(error,isCable?"Cable TV purchase could not be confirmed.":"Education PIN purchase could not be confirmed."));
       const authResult=await supabaseClient.auth.getUser();
       const userId=authResult?.data?.user?.id;
@@ -10187,7 +10199,7 @@ async function processBulkRecharge(transactionPin){
         pendingPurchase=null;try{sessionStorage.removeItem("sparklePendingPurchase");}catch(e){}
         if(overlay)overlay.classList.remove("show");
         if(userId){await loadWallet(userId);await loadTransactions(userId);}
-        showReceipt({service:isCable?"Cable TV":"Education Pin",reference:data.reference||"—",customer:isCable?(data.customerName||p.phone):p.phone,provider:isCable?p.network:p.network,plan:p.plan,phone:p.phone,amount:Number(data.amount||p.amount),status:"successful"});
+        showReceipt({service:isCable?"Cable TV":"Education Pin",reference:data.reference||"—",customer:isCable?(data.customerName||p.phone):"—",provider:p.network,plan:p.plan,phone:isCable?p.phone:undefined,amount:Number(data.amount||p.amount),status:"successful"});
         return;
       }
       if(data?.status==="service_unavailable"){
