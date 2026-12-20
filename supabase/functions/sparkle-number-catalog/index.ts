@@ -32,7 +32,7 @@ const profileByServer: Record<string,{markup:number;label:string}> = {
   // Customers see one live catalogue, not supplier server choices.
   server1:{markup:75,label:"Live number catalogue"}
 };
-let fxCache: { rate: number; updatedAt: number; sourceUpdatedAt: number } | null = null;
+let fxCache: { rate: number; updatedAt: number } | null = null;
 
 const reply = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), {
@@ -165,59 +165,35 @@ async function providerProfile(): Promise<{ balance: number }> {
 }
 
 async function usdToNgn(): Promise<number> {
-  const maxSourceAgeMs = 36 * 60 * 60 * 1000;
-  const usableCachedRate = () => {
-    if (!fxCache) return null;
-    const sourceAge = Date.now() - fxCache.sourceUpdatedAt;
-    return sourceAge >= 0 && sourceAge <= maxSourceAgeMs ? fxCache.rate : null;
-  };
-  if (fxCache && Date.now() - fxCache.updatedAt < 60 * 60 * 1000 && usableCachedRate() !== null) {
-    return fxCache.rate;
+  const now = Date.now();
+  if (fxCache && now - fxCache.updatedAt < 60_000) return fxCache.rate;
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+  if (!supabaseUrl || !serviceKey) {
+    throw problem("Live Naira pricing is temporarily unavailable. Please try again shortly.", 503, "FX_UNAVAILABLE");
   }
 
-  // Primary live exchange-rate source.
+  let response: Response;
   try {
-    const response = await fetch("https://open.er-api.com/v6/latest/USD", {
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(9000),
+    response = await fetch(supabaseUrl.replace(/\/+$/, "") + "/functions/v1/resellcodes-catalog", {
+      method: "POST",
+      headers: { apikey: serviceKey, "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "p2p_rate_internal" }),
+      signal: AbortSignal.timeout(12_000),
     });
-    const data: any = await response.json().catch(() => null);
-    const last = Number(data?.time_last_update_unix);
-    const rate = Number(data?.rates?.NGN);
-    const age = Math.floor(Date.now() / 1000) - last;
-    if (response.ok && data?.result === "success" && Number.isFinite(rate) && rate >= 100 && rate <= 10000 &&
-        Number.isFinite(last) && age >= 0 && age <= 36 * 60 * 60) {
-      fxCache = { rate, updatedAt: Date.now(), sourceUpdatedAt: last * 1000 };
-      return rate;
-    }
   } catch {
-    // Try the independent daily-updated public currency feed below.
+    throw problem("Live Naira pricing is temporarily unavailable. Please try again shortly.", 503, "FX_UNAVAILABLE");
   }
 
-  // Independent fallback: daily USD rates; accept only a recent, plausible NGN quote.
-  try {
-    const response = await fetch("https://latest.currency-api.pages.dev/v1/currencies/usd.json", {
-      headers: { Accept: "application/json" },
-      signal: AbortSignal.timeout(7000),
-    });
-    const data: any = await response.json().catch(() => null);
-    const rate = Number(data?.usd?.ngn);
-    const date = String(data?.date || "");
-    const last = Date.parse(date + "T00:00:00Z");
-    const age = Date.now() - last;
-    if (response.ok && Number.isFinite(rate) && rate >= 100 && rate <= 10000 &&
-        Number.isFinite(last) && age >= -24 * 60 * 60 * 1000 && age <= 36 * 60 * 60 * 1000) {
-      fxCache = { rate, updatedAt: Date.now(), sourceUpdatedAt: last };
-      console.warn("[sparkle-number-fx-fallback]", JSON.stringify({ source: "currency-api-daily", date }));
-      return rate;
-    }
-  } catch {
-    // A previously verified cached rate remains the final safe fallback.
+  const data: any = await response.json().catch(() => null);
+  const rate = Number(data?.data?.rate_ngn);
+  if (!response.ok || data?.success !== true || !Number.isFinite(rate) || rate < 100 || rate > 10000) {
+    throw problem("Live Naira pricing is temporarily unavailable. Please try again shortly.", 503, "FX_UNAVAILABLE");
   }
 
-  const fallbackRate = usableCachedRate();
-  if (fallbackRate !== null) return fallbackRate;
-  throw problem("Live Naira pricing is temporarily unavailable. Please try again shortly.", 503, "FX_UNAVAILABLE");
+  fxCache = { rate, updatedAt: Date.now() };
+  return rate;
 }
 type ParsedOffer={operator:string;usd:number;count:number;rate:number|null;displayRate:number|null;rateWindow?:string|null;rateWindows:Record<string,number|null>;rateSource?:"5sim"|"manual_override";manualRateExpiresAt?:string|null};
 type ProviderOffer=ParsedOffer&{fx:number;providerCostNgn:number;providerBalanceUsd:number};
