@@ -191,15 +191,18 @@ Deno.serve(async (req) => {
   const serviceID = str(body.serviceID ?? body.service).toLowerCase();
   const isCable = CABLE.has(serviceID);
   const isEducation = EDUCATION.has(serviceID);
+  const isJamb = serviceID === "jamb";
   const phone = str(body.phone ?? body.phoneNumber);
   const biller = str(body.customerID ?? body.billersCode ?? body.smartcard ?? body.iuc ?? (CABLE.has(serviceID) ? phone : ""));
+  const profileCode = isJamb ? str(body.profileCode ?? body.customerID).toUpperCase() : "";
   const selectedPlan = str(body.plan ?? body.variation_code ?? body.planValue);
   const requestId = str(body.requestID ?? body.requestId ?? body.reference).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
   const pin = str(body.pin);
 
   if (!isCable && !isEducation) return reply({ success: false, status: "not_started", error: "Unsupported cable or education service." }, 400);
   if (!requestId || requestId.length < 8) return reply({ success: false, status: "not_started", error: "A valid purchase reference is required." }, 400);
-  if (isEducation && !/^0\d{10}$/.test(phone)) return reply({ success: false, status: "not_started", error: "Enter a valid 11-digit phone number." }, 400);
+  if (isEducation && !/^0\d{10}$/.test(phone)) return reply({ success: false, status: "not_started", error: "A valid phone number is required for exam PIN delivery. Update your Sparkle profile and try again." }, 400);
+  if (isJamb && !/^[A-Z0-9]{10}$/.test(profileCode)) return reply({ success: false, status: "not_started", error: "Enter the 10-character JAMB profile code." }, 400);
   if (!selectedPlan || selectedPlan.length > 200) return reply({ success: false, status: "not_started", error: "Select a valid plan." }, 400);
   if (isCable && (!biller || biller.length < 5 || biller.length > 40)) return reply({ success: false, status: "not_started", error: "Enter a valid smartcard/IUC number." }, 400);
   if (!/^\d{4}$/.test(pin)) return reply({ success: false, status: "not_started", error: "Enter your 4-digit transaction PIN." }, 400);
@@ -296,6 +299,11 @@ Deno.serve(async (req) => {
   } else {
     form.append("plan", selectedPlan);
     form.append("phone", phone);
+    if (isJamb) {
+      // GSubz's JAMB e-PIN order needs the profile code linked to this phone.
+      form.append("customerID", profileCode);
+      form.append("profileCode", profileCode);
+    }
   }
   form.append("amount", "");
   form.append("api", gsubzKey);
