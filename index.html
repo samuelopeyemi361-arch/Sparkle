@@ -10085,9 +10085,12 @@ function clearCompletedPurchaseInputs(service){
     resetValue('electricityType','prepaid');
     const box=document.getElementById('electricitySelection');if(box)box.textContent='Select an electricity provider';
   }else if(kind==='education'){
-    clearValue('educationPhone');
+    clearValue('educationJambProfileCode');
     if(typeof selectedEducationService!=='undefined')selectedEducationService=null;
+    if(typeof selectedEducationPlan!=='undefined')selectedEducationPlan=null;
     removeSelection('#educationServices .education-service-card','active');
+    const catalog=document.getElementById('educationCatalog');if(catalog)catalog.style.display='block';
+    const detail=document.getElementById('educationDetail');if(detail)detail.style.display='none';
     const box=document.getElementById('educationSelection');if(box)box.textContent='Select an exam PIN';
   }else if(kind==='rechargepin'){
     resetValue('rechargePinNetwork','MTN');resetValue('rechargePinDenomination','100');resetValue('rechargePinQuantity','10');
