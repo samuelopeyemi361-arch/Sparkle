@@ -203,6 +203,77 @@ async function getP2PBuyRate() {
   return data;
 }
 
+const CRYPTO_ASSETS = [
+  { symbol: "BTC", id: "bitcoin", sendingFeeUsd: 5 },
+  { symbol: "ETH", id: "ethereum", sendingFeeUsd: 1.5 },
+  { symbol: "TRX", id: "tron", sendingFeeUsd: 0.8 },
+  { symbol: "USDC", id: "usd-coin", sendingFeeUsd: 0.8 },
+  { symbol: "SOL", id: "solana", sendingFeeUsd: 0.8 },
+  { symbol: "USDT", id: "tether", sendingFeeUsd: 1 },
+  { symbol: "BNB", id: "binancecoin", sendingFeeUsd: 0.7 },
+  { symbol: "TON", id: "the-open-network", sendingFeeUsd: 1.5 },
+  { symbol: "XRP", id: "ripple", sendingFeeUsd: 0.8 },
+  { symbol: "BCH", id: "bitcoin-cash", sendingFeeUsd: 1 },
+] as const;
+
+async function getCryptoPricesNgn() {
+  const key = "crypto-prices-ngn";
+  const cached = cache.get(key);
+  if (cached && cached.expiresAt > Date.now()) return cached.data;
+
+  const ids = CRYPTO_ASSETS.map((asset) => asset.id).join(",");
+  const url = "https://api.coingecko.com/api/v3/simple/price?ids=" +
+    encodeURIComponent(ids) +
+    "&vs_currencies=usd&include_24hr_change=true&include_last_updated_at=true";
+  const response = await fetch(url, {
+    headers: { Accept: "application/json" },
+    signal: AbortSignal.timeout(12_000),
+  });
+  if (!response.ok) throw new Error("The crypto market feed is temporarily unavailable.");
+
+  const market = await response.json().catch(() => null);
+  if (!market || typeof market !== "object") {
+    throw new Error("The crypto market feed returned invalid data.");
+  }
+
+  const p2p = await getP2PBuyRate();
+  const rate = Number(p2p.rate_ngn);
+  if (!Number.isFinite(rate) || rate < 100 || rate > 10_000) {
+    throw new Error("The current market conversion is unavailable.");
+  }
+
+  const prices: Record<string, {
+    price_ngn: number;
+    sending_fee_ngn: number;
+    change_24h: number | null;
+    provider_updated_at: number | null;
+  }> = {};
+  for (const asset of CRYPTO_ASSETS) {
+    const row = (market as Record<string, any>)[asset.id];
+    const usdPrice = Number(row?.usd);
+    if (!Number.isFinite(usdPrice) || usdPrice <= 0) {
+      throw new Error("A current crypto price is unavailable.");
+    }
+    const priceNgn = Math.round(usdPrice * rate * 100) / 100;
+    const sendingFeeNgn = Math.round(asset.sendingFeeUsd * rate * 100) / 100;
+    if (!Number.isFinite(priceNgn) || priceNgn <= 0 ||
+        !Number.isFinite(sendingFeeNgn) || sendingFeeNgn < 0) {
+      throw new Error("The current crypto price could not be calculated.");
+    }
+    const change = Number(row?.usd_24h_change);
+    const providerUpdatedAt = Number(row?.last_updated_at);
+    prices[asset.symbol] = {
+      price_ngn: priceNgn,
+      sending_fee_ngn: sendingFeeNgn,
+      change_24h: Number.isFinite(change) ? change : null,
+      provider_updated_at: Number.isFinite(providerUpdatedAt) ? providerUpdatedAt : null,
+    };
+  }
+  const result = { prices, updated_at: new Date().toISOString() };
+  cache.set(key, { data: result, expiresAt: Date.now() + CACHE_TTL_MS });
+  return result;
+}
+
 function numPrice(v: unknown): number {
   if (typeof v==="number") return v;
   if (v===null || v===undefined || String(v).trim()==="") return NaN;
@@ -334,20 +405,16 @@ Deno.serve(async (req: Request) => {
     case "p2p_rate":
       // Public clients receive a neutral conversion multiplier only. The live supplier FX rate is server-only.
       return json({ success: true, action, data: { rate_ngn: 1, source: "Sparkle retail pricing" } });
-    case "customer_pricing": {
+    case "customer_pricing":
+      // Legacy customer action retained without exposing the private conversion rate.
+      return json({ success: true, action, data: { currency: "NGN" } });
+    case "crypto_prices": {
       try {
-        const rate = await getP2PBuyRate();
-        return json({
-          success: true,
-          action,
-          data: {
-            conversion_rate: Number(rate.rate_ngn),
-            updated_at: rate.updated_at,
-          },
-        });
+        const data = await getCryptoPricesNgn();
+        return json({ success: true, action, data });
       } catch (error) {
-        console.error("Customer pricing lookup failed", error);
-        return json({ success: false, action, error: "Pricing is temporarily unavailable." }, 502);
+        console.error("Customer crypto pricing lookup failed", error);
+        return json({ success: false, action, error: "Market pricing is temporarily unavailable." }, 502);
       }
     }
     case "p2p_rate_internal": {
