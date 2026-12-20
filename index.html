@@ -11474,7 +11474,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     const type=String(el.type||"").toLowerCase();
     if(["password","file","submit","button","reset","hidden"].includes(type))return false;
     const label=String((el.id||"")+" "+(el.name||"")+" "+(el.autocomplete||"")).toLowerCase();
-    if(/transaction.?pin|password|secret|token|verification.?code|one.?time.?code|otp.?code|code.?otp/.test(label))return false;
+    if(/transaction.?pin|password|secret|token|verification.?code|one.?time.?code|otp.?code|code.?otp|jamb.?profile.?code|profile.?code/.test(label))return false;
     return true;
   }
   function captureFields(page){
@@ -11506,7 +11506,8 @@ document.addEventListener("DOMContentLoaded",()=>{
       planValue:String(typeof selectedDataPlan!=="undefined"?selectedDataPlan?._value||"":"")
     };
     if(page==="cablePage")extra.cable={planValue:String(typeof selectedCablePlan!=="undefined"?selectedCablePlan?._value||"":"")};
-    if(page==="educationPage")extra.education={serviceId:String(typeof selectedEducationService!=="undefined"?selectedEducationService||"":"")};
+    if(page==="educationPage")extra.education={serviceId:String(typeof selectedEducationService!=="undefined"?selectedEducationService||"":""),
+      planValue:String(typeof selectedEducationPlan!=="undefined"?selectedEducationPlan?._value||"":"")};
     if(page==="electricityPage")extra.electricity={serviceId:String(typeof selectedElectricityService!=="undefined"?selectedElectricityService||"":""),type:document.getElementById("electricityType")?.value||"prepaid"};
     return extra;
   }
@@ -11608,9 +11609,10 @@ document.addEventListener("DOMContentLoaded",()=>{
       }
     }else if(page==="educationPage"&&extra.education){
       const id=String(extra.education.serviceId||"");
-      if(id){
-        await waitUntil(()=>typeof educationPlansCache!=="undefined"&&!!educationPlansCache[id],55,100);
-        if(typeof educationPlansCache!=="undefined"&&educationPlansCache[id]&&typeof window.selectEducationService==="function")window.selectEducationService(id);
+      if(id&&typeof window.sparkleOpenEducationService==="function"){
+        await window.sparkleOpenEducationService(id,true);
+        const planValue=String(extra.education.planValue||"");
+        if(planValue&&typeof window.selectEducationPlanByCode==="function")window.selectEducationPlanByCode(planValue);
       }
     }else if(page==="electricityPage"&&extra.electricity){
       const id=String(extra.electricity.serviceId||"");
