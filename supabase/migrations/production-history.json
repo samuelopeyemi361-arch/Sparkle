@@ -2,7 +2,7 @@
   "source": "supabase_migrations.schema_migrations",
   "captured_at": "2026-12-20",
   "project_ref": "dcuvhtpqwyljsudzirxg",
-  "applied_count": 72,
+  "applied_count": 73,
   "note": "Production migration-history snapshot. Update this manifest whenever a new migration is applied.",
   "migrations": [
     {
@@ -292,6 +292,10 @@
     {
       "version": "20261220054416",
       "name": "sparkle_email_broadcast"
+    },
+    {
+      "version": "20261220062720",
+      "name": "sparkle_broadcast_image_upload"
     }
   ]
 }
