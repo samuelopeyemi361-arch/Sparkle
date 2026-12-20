@@ -31,13 +31,13 @@ function getAdminClient() {
   return createClient(projectUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 function renderEmail(preview: string, bodyText: string, imageUrl: string | null = null, unsubscribeUrl: string | null = null, test = false) {
-  const blocks = bodyText.split(/\\r?\\n\\s*\\r?\\n/).map((block) => block.trim()).filter(Boolean);
+  const blocks = bodyText.replaceAll("\r\n", "\n").split("\n\n").map((part) => part.trim()).filter(Boolean);
   const imageHtml = imageUrl
-    ? '<div style="margin:18px 0 22px;text-align:center"><img src="' + escapeHtml(imageUrl) + '" alt="TheSparkle announcement" width="568" style="display:block;width:100%;max-width:568px;height:auto;margin:0 auto;border:0;outline:none;text-decoration:none;border-radius:8px"></div>'
+    ? '<div style="margin:18px 0 22px;text-align:center"><img src="' + escapeHtml(imageUrl) + '" alt="TheSparkle announcement image" width="568" style="display:block;width:100%;max-width:568px;height:auto;margin:0 auto;border:0;outline:none;text-decoration:none;border-radius:8px"></div>'
     : "";
   let messageHtml = "";
-  blocks.forEach((block, index) => {
-    messageHtml += '<p style="margin:0 0 16px;line-height:1.7;white-space:pre-line">' + escapeHtml(block) + "</p>";
+  blocks.forEach((part, index) => {
+    messageHtml += '<p style="margin:0 0 16px;line-height:1.7;white-space:pre-line">' + escapeHtml(part) + "</p>";
     if (index === 0 && imageHtml) messageHtml += imageHtml;
   });
   if (!blocks.length && imageHtml) messageHtml = imageHtml;
@@ -51,10 +51,10 @@ function renderEmail(preview: string, bodyText: string, imageUrl: string | null 
 function getBroadcastImageUrl(value: unknown): string | null {
   const raw = clean(value, 2048);
   if (!raw) return null;
-  const expectedPrefix = projectUrl.replace(/\\/+$/, "") + "/storage/v1/object/public/sparkle-broadcast-images/campaigns/" + OWNER_ID + "/";
   let parsed: URL;
   try { parsed = new URL(raw); } catch { throw new Error("The selected image URL is invalid. Upload the image again."); }
-  if (parsed.protocol !== "https:" || parsed.origin !== new URL(projectUrl).origin || !parsed.href.startsWith(expectedPrefix)) {
+  const allowedPath = "/storage/v1/object/public/sparkle-broadcast-images/campaigns/" + OWNER_ID + "/";
+  if (parsed.protocol !== "https:" || parsed.origin !== new URL(projectUrl).origin || !parsed.pathname.startsWith(allowedPath) || parsed.search || parsed.hash) {
     throw new Error("Only images uploaded through the Sparkle broadcast image uploader are allowed.");
   }
   return parsed.href;
