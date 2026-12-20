@@ -1672,6 +1672,25 @@ body.dark-mode #profilePage .profile-logout-row{background:#2b1727;border-color:
 #dataPage .data-plan-validity{font-size:11.5px;line-height:1.25;margin-top:4px}
 #dataPage .data-plan-price{font-size:14.5px;line-height:1.2;padding-top:7px}
 #dataPage .data-plan-service{font-size:9.5px;line-height:1.2;margin-top:4px}
+#dataPage .data-plan-card{position:relative}
+#dataPage .data-plan-card.selected::after{
+  content:"✓";
+  position:absolute;
+  top:7px;
+  right:7px;
+  width:20px;
+  height:20px;
+  display:grid;
+  place-items:center;
+  border-radius:50%;
+  background:#1768f5;
+  color:#fff;
+  font-size:13px;
+  line-height:1;
+  font-weight:900;
+  box-shadow:0 2px 6px rgba(23,104,245,.24);
+  pointer-events:none;
+}
 /* Medium, readable controls consistently across service pages */
 .service-page .form-input,.service-page .field input,.service-page .field select,.service-page select.form-select:not(#electricityType),.service-page textarea,.form-select:not(#electricityType),#numberCountrySelect,#numberAppSelect{min-height:44px;box-sizing:border-box;padding:11px 12px;font-size:14px;border-radius:11px}
 .form-field label,.field label{font-size:13px}
@@ -8531,7 +8550,7 @@ function renderDataPlans(plans){
 
   box._shownPlans=filtered;
   box.innerHTML=filtered.map((p,i)=>`
-    <button type="button" class="data-plan-card ${selectedDataPlan?._value===p._value?"selected":""}" data-plan-index="${i}" data-plan-value="${escapeHtml(p._value)}">
+    <button type="button" class="data-plan-card ${selectedDataPlan?._value===p._value?"selected":""}" data-plan-index="${i}" data-plan-value="${escapeHtml(p._value)}" aria-pressed="${selectedDataPlan?._value===p._value?"true":"false"}">
       <div class="data-plan-size">${formatPlanDisplayName(p._size||p._name)}</div>
       <div class="data-plan-validity">${escapeHtml(p._duration||"Validity varies")}</div>
       <div class="data-plan-price">₦${p._price.toLocaleString("en-NG",{maximumFractionDigits:0})}</div>
@@ -8558,9 +8577,12 @@ function selectDataPlan(index,value,price,name,duration){
     _duration:String(duration||"")
   };
   if(box){
-    box.querySelectorAll(".data-plan-card").forEach(card=>card.classList.remove("selected"));
     const cards=box.querySelectorAll(".data-plan-card");
-    if(cards[index]) cards[index].classList.add("selected");
+    cards.forEach((card,i)=>{
+      const active=i===Number(index);
+      card.classList.toggle("selected",active);
+      card.setAttribute("aria-pressed",active?"true":"false");
+    });
   }
 }
 
