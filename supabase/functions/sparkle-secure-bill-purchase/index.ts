@@ -197,21 +197,16 @@ Deno.serve(async (req) => {
   const profileCode = isJamb ? str(body.profileCode ?? body.customerID).toUpperCase() : "";
   const selectedPlan = str(body.plan ?? body.variation_code ?? body.planValue);
 
-  // Exam PIN delivery uses the phone number saved to the authenticated user's
-  // Sparkle profile. Never trust a recipient phone supplied by the browser.
   if (isEducation) {
-    const profileResult = await admin.from("profiles").select("phone").eq("id", user.id).maybeSingle();
-    if (profileResult.error) return reply({ success: false, status: "not_started", error: "Could not verify your saved Sparkle phone number. No order was sent." }, 503);
-    let savedPhone = str(profileResult.data?.phone).replace(/\D/g, "");
-    if (savedPhone.startsWith("234") && savedPhone.length === 13) savedPhone = "0" + savedPhone.slice(3);
-    phone = /^0\d{10}$/.test(savedPhone) ? savedPhone : "";
+    phone = phone.replace(/\D/g, "");
+    if (phone.startsWith("234") && phone.length === 13) phone = "0" + phone.slice(3);
   }
   const requestId = str(body.requestID ?? body.requestId ?? body.reference).replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 80);
   const pin = str(body.pin);
 
   if (!isCable && !isEducation) return reply({ success: false, status: "not_started", error: "Unsupported cable or education service." }, 400);
   if (!requestId || requestId.length < 8) return reply({ success: false, status: "not_started", error: "A valid purchase reference is required." }, 400);
-  if (isEducation && !/^0\d{10}$/.test(phone)) return reply({ success: false, status: "not_started", error: "A valid phone number is required for exam PIN delivery. Update your Sparkle profile and try again." }, 400);
+  if (isEducation && !/^0\d{10}$/.test(phone)) return reply({ success: false, status: "not_started", error: "Enter a valid 11-digit Nigerian recipient phone number for exam PIN delivery." }, 400);
   if (isJamb && !/^[A-Z0-9]{10}$/.test(profileCode)) return reply({ success: false, status: "not_started", error: "Enter the 10-character JAMB profile code." }, 400);
   if (!selectedPlan || selectedPlan.length > 200) return reply({ success: false, status: "not_started", error: "Select a valid plan." }, 400);
   if (isCable && (!biller || biller.length < 5 || biller.length > 40)) return reply({ success: false, status: "not_started", error: "Enter a valid smartcard/IUC number." }, 400);
