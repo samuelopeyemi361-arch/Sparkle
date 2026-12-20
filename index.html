@@ -4320,24 +4320,42 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
 
 <section class="page" id="educationPage">
   <div class="service-page">
-    <div class="data-topbar"><button class="data-back" onclick="showDashPage('home',document.querySelector('.nav-item'))">‹</button><h1>Education Pins</h1></div>
-    <div class="network-picker-title">1. Select result pin</div>
-    <p class="network-picker-subtitle">Choose the examination result checker you want to purchase.</p>
-    <div class="education-service-grid" id="educationServices">
-      <button type="button" class="education-service-card" data-service="waec" onclick="selectEducationService('waec')"><h3>WAEC RESULTS PIN</h3><p>WAEC result checker</p><div class="education-price" data-price-for="waec">Loading…</div></button>
-      <button type="button" class="education-service-card" data-service="neco" onclick="selectEducationService('neco')"><h3>NECO RESULTS PIN</h3><p>NECO result checker</p><div class="education-price" data-price-for="neco">Loading…</div></button>
-      <button type="button" class="education-service-card" data-service="nabteb" onclick="selectEducationService('nabteb')"><h3>NABTEB RESULTS PIN</h3><p>NABTEB result checker</p><div class="education-price" data-price-for="nabteb">Loading…</div></button>
-      <button type="button" class="education-service-card" data-service="jamb" onclick="selectEducationService('jamb')"><h3>JAMB PIN</h3><p>UTME &amp; Direct Entry PIN</p><div class="education-price" data-price-for="jamb">Loading…</div></button>
+    <div id="educationCatalog">
+      <div class="data-topbar"><button class="data-back" onclick="showDashPage('home',document.querySelector('.nav-item'))">‹</button><h1>Education Pins</h1></div>
+      <div class="network-picker-title">Choose an exam PIN</div>
+      <p class="network-picker-subtitle">Select the examination PIN you want. Each service opens its own secure order page.</p>
+      <div class="education-service-grid" id="educationServices">
+        <button type="button" class="education-service-card" data-service="waec" onclick="sparkleOpenEducationService('waec')"><h3>WAEC RESULTS PIN</h3><p>WAEC result checker</p><span class="education-card-action">View fixed price <span aria-hidden="true">→</span></span></button>
+        <button type="button" class="education-service-card" data-service="neco" onclick="sparkleOpenEducationService('neco')"><h3>NECO RESULTS PIN</h3><p>NECO result checker</p><span class="education-card-action">View fixed price <span aria-hidden="true">→</span></span></button>
+        <button type="button" class="education-service-card" data-service="nabteb" onclick="sparkleOpenEducationService('nabteb')"><h3>NABTEB RESULTS PIN</h3><p>NABTEB result checker</p><span class="education-card-action">View fixed price <span aria-hidden="true">→</span></span></button>
+        <button type="button" class="education-service-card" data-service="jamb" onclick="sparkleOpenEducationService('jamb')"><h3>JAMB E-PIN</h3><p>UTME and Direct Entry registration</p><span class="education-card-action">View PIN options <span aria-hidden="true">→</span></span></button>
+      </div>
     </div>
-    <div class="data-beneficiary-card">
-      <div class="phone-field-head"><span>Recipient phone number</span><small>11 digits</small></div>
-      <div class="data-phone-row"><span class="phone-prefix">+234</span><input class="data-phone-input" id="educationPhone" type="tel" inputmode="numeric" maxlength="11" placeholder="08012345678" autocomplete="tel"></div>
-      <div class="data-divider"></div>
-      <div id="educationSelection" class="electricity-note">Select a result pin above.</div>
+
+    <div id="educationDetail" style="display:none">
+      <div class="data-topbar"><button class="data-back" onclick="sparkleOpenEducationCatalog()">‹</button><h1 id="educationDetailTitle">Education PIN</h1></div>
+      <p id="educationDetailDescription" class="network-picker-subtitle"></p>
+      <div class="data-beneficiary-card">
+        <div id="educationFixedPricePanel" style="display:none">
+          <div class="network-picker-title">Fixed price</div>
+          <div id="educationFixedPrice" class="education-fixed-price">Loading price…</div>
+          <p class="electricity-note">This service has one fixed PIN price. Your registered Sparkle phone number will be used for delivery.</p>
+        </div>
+        <div id="educationJambPanel" style="display:none">
+          <div class="network-picker-title">Choose JAMB e-PIN type</div>
+          <p class="network-picker-subtitle">Select the exact registration PIN you need.</p>
+          <div id="educationJambPlans" class="education-jamb-plan-list"><div class="education-loading">Loading JAMB PIN options…</div></div>
+          <div class="data-divider"></div>
+          <label class="education-field-label" for="educationJambProfileCode">JAMB profile code</label>
+          <input id="educationJambProfileCode" class="data-phone-input education-text-input" type="text" inputmode="text" maxlength="10" autocomplete="off" autocapitalize="characters" placeholder="Enter your 10-character profile code">
+          <p class="electricity-note">We will use the phone number saved in your Sparkle profile. Make sure it is the same phone number linked to this JAMB profile code. Update your profile before payment if needed.</p>
+        </div>
+        <div id="educationProfilePhoneNotice" class="electricity-note" style="display:none">This PIN will be sent using the phone number saved in your Sparkle profile. No recipient number is required on this page.</div>
+        <div id="educationSelection" class="electricity-note" aria-live="polite">Loading live service details…</div>
+      </div>
+      <div id="educationError" role="status" aria-live="polite"></div>
+      <div class="data-bottom-action"><button class="btn primary full" id="educationContinueButton" onclick="showEducationSummary()" disabled>Loading price…</button></div>
     </div>
-    <div id="educationError"></div>
-    <div class="data-bottom-action"><button class="btn primary full" onclick="showEducationSummary()">Continue</button></div>
-    <div class="summary-card" id="educationSummary"></div>
   </div>
 </section>
 
