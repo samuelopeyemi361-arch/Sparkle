@@ -8704,37 +8704,203 @@ async function verifyCable(){
    EDUCATION + ELECTRICITY
    ===================================================== */
 let selectedEducationService=null;
+let selectedEducationPlan=null;
 let educationPlansCache={};
-let selectedElectricityService=null;
-
-async function loadEducationPlans(){
-  const ids=["waec","neco","nabteb","jamb"];
-  await Promise.all(ids.map(async id=>{
-    const priceEl=document.querySelector(`[data-price-for="${id}"]`);
-    try{
-      const result=await gsubzRequest("/api/plans/?service="+encodeURIComponent(id),"GET");
-      const plans=Array.isArray(result?.data?.plans)?result.data.plans:(Array.isArray(result?.plans)?result.plans:[]);
-      const p=plans[0];
-      if(p){
-        educationPlansCache[id]={...p,_value:p.value??p.plan??p.variation_code??"",_price:Number(p.api_price??p.price??0),_name:p.displayName||p.display_name||id.toUpperCase()+" RESULTS PIN"};
-        if(priceEl)priceEl.textContent=money(educationPlansCache[id]._price);
-      }else if(priceEl)priceEl.textContent="Unavailable";
-    }catch(e){if(priceEl)priceEl.textContent="Unavailable";console.error("Education plan error",id,e);}
-  }));
+let educationProfilePhone="";
+const EDUCATION_PAGE_ROUTES={
+  waec:"/waec-results-pin",
+  neco:"/neco-results-pin",
+  nabteb:"/nabteb-results-pin",
+  jamb:"/jamb-pin"
+};
+const EDUCATION_LABELS={
+  waec:"WAEC Results PIN",
+  neco:"NECO Results PIN",
+  nabteb:"NABTEB Results PIN",
+  jamb:"JAMB e-PIN"
+};
+function normalizeEducationPhone(value){
+  let phone=String(value||"").replace(/\D/g,"");
+  if(phone.startsWith("234")&&phone.length===13)phone="0"+phone.slice(3);
+  return /^0\d{10}$/.test(phone)?phone:"";
+}
+function educationShowError(message){
+  const box=document.getElementById("educationError");
+  if(box)box.innerHTML=message?'<div class="gsubz-error">'+escapeHtml(message)+'</div>':"";
+}
+async function loadEducationProfilePhone(){
+  try{
+    const auth=await supabaseClient.auth.getUser();
+    const user=auth?.data?.user;
+    if(auth?.error||!user)throw new Error("Sign in again to continue.");
+    const result=await supabaseClient.from("profiles").select("phone").eq("id",user.id).maybeSingle();
+    if(result.error)throw new Error("Could not read your saved phone number. Please try again.");
+    educationProfilePhone=normalizeEducationPhone(result.data?.phone||user.user_metadata?.phone||"");
+    return educationProfilePhone;
+  }catch(error){
+    educationProfilePhone="";
+    throw error;
+  }
+}
+async function loadEducationPlans(serviceId=selectedEducationService){
+  if(!serviceId||!["waec","neco","nabteb","jamb"].includes(serviceId))return [];
+  const result=await gsubzRequest("/api/plans/?service="+encodeURIComponent(serviceId),"GET");
+  const raw=Array.isArray(result?.plans)?result.plans:
+    Array.isArray(result?.data?.plans)?result.data.plans:
+    Array.isArray(result?.data?.data?.plans)?result.data.data.plans:[];
+  const plans=raw.map(item=>{
+    const value=item?.value??item?.plan??item?.variation_code??item?.variationCode??item?.code??item?.id??"";
+    const price=Number(item?.api_price??item?.price??item?.amount??item?.selling_price??item?.sellingPrice??0);
+    const name=item?.displayName||item?.display_name||item?.name||item?.label||item?.title||item?.package_name||item?.packageName||item?.plan_name||"";
+    if(!String(value).trim()||!String(name).trim()||!Number.isFinite(price)||price<=0)return null;
+    return {...item,_value:String(value),_price:price,_name:String(name).trim()};
+  }).filter(Boolean);
+  educationPlansCache[serviceId]=plans;
+  return plans;
+}
+function educationJambPlanLabel(plan){
+  const name=String(plan?._name||"").trim();
+  const normalized=name.toLowerCase().replace(/[()_]+/g," ");
+  if(/direct\s*entry|\bde\b/.test(normalized))return "Direct Entry";
+  if(/without.{0,12}mock|mock.{0,12}without/.test(normalized))return "UTME without Mock";
+  if(/with.{0,12}mock|mock.{0,12}with/.test(normalized))return "UTME with Mock";
+  return name;
+}
+function selectEducationPlanByCode(code){
+  const plans=educationPlansCache[selectedEducationService]||[];
+  selectedEducationPlan=plans.find(plan=>String(plan._value)===String(code))||null;
+  const box=document.getElementById("educationJambPlans");
+  box?.querySelectorAll("[data-education-plan]").forEach(button=>{
+    button.classList.toggle("selected",button.dataset.educationPlan===String(code));
+    button.setAttribute("aria-pressed",button.dataset.educationPlan===String(code)?"true":"false");
+  });
+  const selection=document.getElementById("educationSelection");
+  if(selection&&selectedEducationPlan)selection.textContent=educationJambPlanLabel(selectedEducationPlan)+" • "+money(selectedEducationPlan._price);
+  const button=document.getElementById("educationContinueButton");
+  if(button)button.disabled=!(selectedEducationPlan&&educationProfilePhone);
+  if(button&&selectedEducationPlan&&educationProfilePhone)button.textContent="Continue to payment summary";
+}
+function renderEducationDetail(serviceId,plans){
+  const fixed=document.getElementById("educationFixedPricePanel");
+  const jamb=document.getElementById("educationJambPanel");
+  const profileNotice=document.getElementById("educationProfilePhoneNotice");
+  const selection=document.getElementById("educationSelection");
+  const continueButton=document.getElementById("educationContinueButton");
+  const description=document.getElementById("educationDetailDescription");
+  const title=document.getElementById("educationDetailTitle");
+  if(title)title.textContent=EDUCATION_LABELS[serviceId]||"Education PIN";
+  if(description)description.textContent=serviceId==="jamb"
+    ?"Choose one of the three JAMB e-PIN types and enter the candidate's profile code."
+    :"This exam PIN has one fixed provider price. Confirm it before proceeding.";
+  if(fixed)fixed.style.display=serviceId==="jamb"?"none":"block";
+  if(jamb)jamb.style.display=serviceId==="jamb"?"block":"none";
+  if(profileNotice)profileNotice.style.display="block";
+  if(!educationProfilePhone){
+    educationShowError("A valid phone number is missing from your Sparkle profile. Update your phone number in Profile before purchasing an Education PIN.");
+    if(continueButton){continueButton.disabled=true;continueButton.textContent="Profile phone required";}
+    if(selection)selection.textContent="Your saved profile phone number is required for supplier delivery.";
+    return;
+  }
+  if(serviceId==="jamb"){
+    const box=document.getElementById("educationJambPlans");
+    const codeInput=document.getElementById("educationJambProfileCode");
+    if(codeInput)codeInput.value="";
+    // Do not guess a JAMB plan or its price. GSubz must return all three
+    // supported e-PIN types before the customer can proceed.
+    let choices=plans;
+    if(choices.length>3){
+      const relevant=choices.filter(plan=>/utme|direct\s*entry|\bde\b/i.test(plan._name));
+      if(relevant.length===3)choices=relevant;
+    }
+    if(choices.length!==3){
+      if(box)box.innerHTML='<div class="education-loading">GSubz did not return all three JAMB PIN options. Please refresh or try again later.</div>';
+      if(continueButton){continueButton.disabled=true;continueButton.textContent="JAMB options unavailable";}
+      if(selection)selection.textContent="We will not guess a PIN type or price.";
+      return;
+    }
+    if(box){
+      box.innerHTML=choices.map(plan=>'<button type="button" class="education-jamb-plan" data-education-plan="'+escapeHtml(plan._value)+'" aria-pressed="false"><span class="education-jamb-plan-name">'+escapeHtml(educationJambPlanLabel(plan))+'</span><strong>'+escapeHtml(money(plan._price))+'</strong></button>').join("");
+      box.querySelectorAll("[data-education-plan]").forEach(item=>item.addEventListener("click",()=>selectEducationPlanByCode(item.dataset.educationPlan)));
+    }
+    selectedEducationPlan=null;
+    if(selection)selection.textContent="Select one JAMB e-PIN type.";
+    if(continueButton){continueButton.disabled=true;continueButton.textContent="Select a JAMB PIN type";}
+    return;
+  }
+  if(!Array.isArray(plans)||plans.length!==1){
+    educationShowError("GSubz did not return one verified fixed-price plan for this service. Please refresh before purchasing.");
+    if(continueButton){continueButton.disabled=true;continueButton.textContent="Fixed price unavailable";}
+    if(selection)selection.textContent="The plan or price could not be verified.";
+    return;
+  }
+  selectedEducationPlan=plans[0];
+  const price=document.getElementById("educationFixedPrice");
+  if(price)price.textContent=money(selectedEducationPlan._price);
+  if(selection)selection.textContent="Fixed "+EDUCATION_LABELS[serviceId]+" price confirmed.";
+  if(continueButton){continueButton.disabled=false;continueButton.textContent="Continue to payment summary";}
+}
+async function sparkleOpenEducationService(serviceId,updateUrl=true){
+  if(!EDUCATION_PAGE_ROUTES[serviceId])return;
+  if(!sparkleInitialAuthResolved){
+    sparkleQueuedServiceOpen="education";
+    return;
+  }
+  if(!window.currentSparkleUser||!document.getElementById("dashboard")?.classList.contains("active")){
+    openAuth("login");
+    return;
+  }
+  if(!document.getElementById("educationPage")?.classList.contains("active"))openServicePage("education");
+  selectedEducationService=serviceId;
+  selectedEducationPlan=null;
+  document.getElementById("educationCatalog").style.display="none";
+  document.getElementById("educationDetail").style.display="block";
+  educationShowError("");
+  const fixed=document.getElementById("educationFixedPrice");
+  if(fixed)fixed.textContent="Loading price…";
+  const selection=document.getElementById("educationSelection");
+  if(selection)selection.textContent="Checking live GSubz price…";
+  const continueButton=document.getElementById("educationContinueButton");
+  if(continueButton){continueButton.disabled=true;continueButton.textContent="Loading price…";}
+  if(updateUrl){
+    const route=EDUCATION_PAGE_ROUTES[serviceId];
+    if(window.location.pathname!==route)window.history.pushState({sparkleRoute:true},"",route);
+  }
+  try{
+    const [plans]=await Promise.all([loadEducationPlans(serviceId),loadEducationProfilePhone()]);
+    renderEducationDetail(serviceId,plans);
+  }catch(error){
+    educationShowError(String(error?.message||"Could not load this Education PIN. Please refresh and try again."));
+    if(continueButton){continueButton.disabled=true;continueButton.textContent="Service unavailable";}
+    if(selection)selection.textContent="The live service price could not be checked.";
+  }
+}
+function sparkleOpenEducationCatalog(updateUrl=true){
+  if(!document.getElementById("educationPage")?.classList.contains("active"))openServicePage("education");
+  document.getElementById("educationCatalog").style.display="block";
+  document.getElementById("educationDetail").style.display="none";
+  selectedEducationService=null;
+  selectedEducationPlan=null;
+  educationShowError("");
+  if(updateUrl&&window.location.pathname!=="/education")window.history.pushState({sparkleRoute:true},"","/education");
 }
 function selectEducationService(id){
-  selectedEducationService=id;
-  document.querySelectorAll("#educationServices .education-service-card").forEach(b=>b.classList.toggle("active",b.dataset.service===id));
-  const p=educationPlansCache[id];
-  const box=document.getElementById("educationSelection");
-  if(box)box.textContent=p?`${p._name} • ${money(p._price)}`:"Loading live price…";
+  return sparkleOpenEducationService(id,true);
 }
 function showEducationSummary(){
-  const phone=(document.getElementById("educationPhone")?.value||"").trim();
-  const p=educationPlansCache[selectedEducationService];
-  if(!selectedEducationService||!p){alert("Select a result pin first. If the price is still loading, wait a moment and try again.");return;}
-  if(!/^0\d{10}$/.test(phone)){alert("Enter a valid 11-digit phone number.");return;}
-  if(!p._value||!Number.isFinite(Number(p._price))||Number(p._price)<=0){alert("The current exam PIN plan or price could not be verified. Refresh the plans and try again.");return;}
+  const code=String(document.getElementById("educationJambProfileCode")?.value||"").trim().toUpperCase();
+  if(!selectedEducationService||!selectedEducationPlan){
+    alert(selectedEducationService==="jamb"?"Select a JAMB e-PIN type first.":"The fixed Education PIN price is not ready. Refresh and try again.");
+    return;
+  }
+  if(!/^0\d{10}$/.test(educationProfilePhone)){
+    alert("Your Sparkle profile needs a valid 11-digit phone number. Update it in Profile before continuing.");
+    return;
+  }
+  if(selectedEducationService==="jamb"&&!/^[A-Z0-9]{10}$/.test(code)){
+    alert("Enter the 10-character JAMB profile code.");
+    document.getElementById("educationJambProfileCode")?.focus();
+    return;
+  }
   showPurchaseSummary("education");
 }
 function selectElectricityType(type){
