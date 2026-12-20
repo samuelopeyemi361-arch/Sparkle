@@ -259,22 +259,22 @@ Deno.serve(async (req) => {
       if (failed) {
         const finished = await admin.rpc("sparkle_finish_recharge_pin", {
           p_user_id: user.id, p_request_id: requestId, p_status: "failed",
-          p_provider_response: provider, p_error: "GSubz confirmed the order failed during status verification.",
+          p_provider_response: provider, p_error: "The order was confirmed as failed during status verification.",
         });
-        if (finished.error) return reply({ success: false, status: "unknown", request_id: requestId, error: "GSubz reports failure, but the refund needs support reconciliation. Do not retry." }, 202);
-        return reply({ success: false, status: "failed", request_id: requestId, error: "GSubz confirmed failure. Sparkle has processed the wallet refund." });
+        if (finished.error) return reply({ success: false, status: "unknown", request_id: requestId, error: "The order failed, but the refund needs support reconciliation. Do not retry." }, 202);
+        return reply({ success: false, status: "failed", request_id: requestId, error: "The order failed. Sparkle has processed the wallet refund." });
       }
       await admin.rpc("sparkle_finish_recharge_pin", {
         p_user_id: user.id, p_request_id: requestId, p_status: "unknown",
         p_provider_response: provider, p_error: notFound
-          ? "GSubz could not find the transactionID during verification; order remains reserved."
+          ? "The order reference could not be matched during verification; the order remains reserved."
           : "Provider status is not yet final; order remains reserved.",
       });
       return reply({
         success: false, status: "unknown", request_id: requestId,
         error: notFound
-          ? "GSubz could not find this transaction ID. This is not proof of failure. Your funds remain reserved; do not buy again."
-          : "GSubz has not confirmed a complete delivery of all requested PINs. Your funds remain reserved; do not buy again.",
+          ? "We could not match this order reference. This is not proof of failure. Your funds remain reserved; do not buy again."
+          : "Complete delivery of all requested PINs has not been confirmed. Your funds remain reserved; do not buy again.",
       }, 202);
     } catch {
       return reply({ success: false, status: "unknown", request_id: requestId, error: "Could not verify this Recharge PIN order. Your funds remain reserved; do not buy again." }, 202);
@@ -530,7 +530,7 @@ Deno.serve(async (req) => {
 
     if (supplierBalanceInsufficient(provider)) {
       await notifySupplierBalanceLow("GSubz", "Recharge PIN Printing", requestId, supplierBalanceReason(provider));
-      const ok = await finish("failed", provider, "GSubz supplier account has insufficient balance.");
+      const ok = await finish("failed", provider, "Supplier account has insufficient balance.");
       if (!ok) return reply({ success: false, status: "unknown", request_id: requestId,
         error: "Service unavailable. Sparkle is confirming your wallet reversal. Do not retry yet." }, 202);
       return reply({ success: false, status: "service_unavailable", request_id: requestId,

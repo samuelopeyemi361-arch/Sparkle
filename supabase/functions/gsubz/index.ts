@@ -26,8 +26,21 @@ const corsHeaders = {
   "Content-Type": "application/json",
 };
 
+function hideSupplierBrand(value: unknown): unknown {
+  if (typeof value === "string") {
+    return value
+      .replace(/\bGSUBZ_API_KEY\b/gi, "service configuration")
+      .replace(/api\.gsubz\.com/gi, "our service provider")
+      .replace(/\bg\s*subz\b/gi, "our service provider");
+  }
+  if (Array.isArray(value)) return value.map(hideSupplierBrand);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, hideSupplierBrand(item)]));
+  }
+  return value;
+}
 function json(data: unknown, status = 200) {
-  return new Response(JSON.stringify(data), {
+  return new Response(JSON.stringify(hideSupplierBrand(data)), {
     status,
     headers: corsHeaders,
   });
@@ -178,7 +191,7 @@ serve(async (req) => {
 
       if (!apiKey) {
         return json(
-          { success: false, error: "GSUBZ_API_KEY is missing" },
+          { success: false, error: "Supplier connection is not configured." },
           500,
         );
       }
@@ -356,7 +369,7 @@ serve(async (req) => {
               success: false,
               error: "Recharge PIN provider unavailable",
               message:
-                "GSubz did not return a usable response. Check the order status before retrying to avoid duplicate purchases.",
+                "The service provider did not return a usable response. Check the order status before retrying to avoid duplicate purchases.",
             },
             502,
           );

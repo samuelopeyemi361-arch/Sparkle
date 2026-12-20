@@ -228,7 +228,7 @@ Deno.serve(async (req) => {
       });
       if (result.error || result.data?.success !== true) return reply({ success: false, status: "pending", reference, error: "Sparkle could not reconcile this transaction yet. Do not retry; contact support." }, 202);
       if (succeeded) return reply({ success: true, status: "successful", reference, amount: Number(tx.amount) });
-      if (verificationLookupNotFound) return reply({ success: false, status: "pending", reference, error: "GSubz could not find this requestID in its verification lookup. This is not proof of failure. Your funds remain reserved; do not retry." }, 202);
+      if (verificationLookupNotFound) return reply({ success: false, status: "pending", reference, error: "We could not match this order reference during verification. This is not proof of failure. Your funds remain reserved; do not retry." }, 202);
       if (failed) return reply({ success: false, status: "refunded", reference, error: "The provider confirmed failure. Your Sparkle wallet has been refunded." });
       return reply({ success: false, status: "pending", reference, error: "The provider has not confirmed success or failure. Funds remain reserved; do not retry." }, 202);
     } catch {
@@ -489,7 +489,6 @@ Deno.serve(async (req) => {
       network: networkInput,
       phone,
       amount,
-      provider: providerData,
     });
   }
 
@@ -525,8 +524,7 @@ Deno.serve(async (req) => {
       status: "refunded",
       reference,
       error:
-        "GSubz did not complete the airtime order. Your wallet has been refunded.",
-      provider: providerData,
+        "The airtime order could not be completed. Your wallet has been refunded.",
     });
   }
 
@@ -549,7 +547,6 @@ Deno.serve(async (req) => {
     status: "pending",
     reference,
     error:
-      "GSubz has not confirmed the order. Funds remain reserved until the result can be checked.",
-    provider: providerData,
+      "The order status is not confirmed yet. Funds remain reserved until Sparkle completes the check. Do not retry.",
   }, 202);
 });

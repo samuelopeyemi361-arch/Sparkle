@@ -143,7 +143,7 @@ Deno.serve(async (req) => {
         p_amount: Number(tx.amount), p_service: tx.service,
         p_metadata: { bill_verification_unavailable: true, stage: "provider_pending" },
       });
-      return reply({ success: false, status: "pending", reference, error: "GSubz could not be reached. Your funds remain reserved; do not submit the bill again." }, 202);
+      return reply({ success: false, status: "pending", reference, error: "The service could not be reached. Your funds remain reserved; do not submit the bill again." }, 202);
     }
 
     const provider = checked?.data ?? {};
@@ -154,7 +154,7 @@ Deno.serve(async (req) => {
         p_amount: Number(tx.amount), p_service: tx.service,
         p_metadata: { provider_check: provider, verification_lookup_inconclusive: true, stage: "provider_pending" },
       });
-      return reply({ success: false, status: "pending", reference, error: "GSubz could not find this requestID in its verification lookup. This is not proof of failure. Your funds remain reserved; do not retry." }, 202);
+      return reply({ success: false, status: "pending", reference, error: "We could not match this order reference during verification. This is not proof of failure. Your funds remain reserved; do not retry." }, 202);
     }
     if (checked?.response.ok && successStatus(providerStatus)) {
       const settled = await admin.rpc("sparkle_airtime_wallet_action", {
@@ -163,9 +163,9 @@ Deno.serve(async (req) => {
         p_metadata: { bill_status_checked: true, provider_check: provider },
       });
       if (settled.error || settled.data?.success !== true) {
-        return reply({ success: false, status: "pending", reference, error: "GSubz confirmed success, but Sparkle is still reconciling the wallet record. Do not retry." }, 202);
+        return reply({ success: false, status: "pending", reference, error: "The order was confirmed, but Sparkle is still reconciling the wallet record. Do not retry." }, 202);
       }
-      return reply({ success: true, status: "successful", reference, amount: Number(tx.amount), provider });
+      return reply({ success: true, status: "successful", reference, amount: Number(tx.amount) });
     }
     if (checked?.response.ok && failureStatus(providerStatus)) {
       const refunded = await admin.rpc("sparkle_airtime_wallet_action", {
@@ -174,16 +174,16 @@ Deno.serve(async (req) => {
         p_metadata: { bill_status_checked: true, provider_check: provider, stage: "refunded" },
       });
       if (refunded.error || refunded.data?.success !== true) {
-        return reply({ success: false, status: "pending", reference, error: "GSubz reports failure, but Sparkle is still reconciling the refund. Do not retry." }, 202);
+        return reply({ success: false, status: "pending", reference, error: "The order failed, but Sparkle is still reconciling the refund. Do not retry." }, 202);
       }
-      return reply({ success: false, status: "refunded", reference, amount: Number(tx.amount), error: "GSubz confirmed the bill purchase failed. Your Sparkle wallet has been refunded." });
+      return reply({ success: false, status: "refunded", reference, amount: Number(tx.amount), error: "The bill purchase failed. Your Sparkle wallet has been refunded." });
     }
     await admin.rpc("sparkle_airtime_wallet_action", {
       p_user_id: user.id, p_action: "pending", p_reference: reference,
       p_amount: Number(tx.amount), p_service: tx.service,
       p_metadata: { bill_status_checked: true, provider_check: provider, stage: "provider_pending" },
     });
-    return reply({ success: false, status: "pending", reference, error: "GSubz has not confirmed success or failure. Your funds remain reserved; do not submit another bill payment." }, 202);
+    return reply({ success: false, status: "pending", reference, error: "The bill status has not been confirmed. Your funds remain reserved; do not submit another bill payment." }, 202);
   }
 
   if (action !== "purchase") return reply({ success: false, status: "not_started", error: "Unsupported bill action." }, 400);
@@ -356,7 +356,7 @@ Deno.serve(async (req) => {
       p_metadata: { provider: "GSubz", provider_service: serviceID, plan_code: selectedPlan, plan_name: planName(chosen), provider_response: provider },
     });
     if (final.error || !final.data?.success) return reply({ success: false, status: "pending", reference, amount, error: "Provider reported success, but Sparkle needs to reconcile the transaction. Do not retry." }, 202);
-    return reply({ success: true, status: "successful", reference, service: isCable ? "Cable TV" : "Education Pin", serviceID, plan: planName(chosen), phone, amount, provider });
+    return reply({ success: true, status: "successful", reference, service: isCable ? "Cable TV" : "Education Pin", serviceID, plan: planName(chosen), phone, amount });
   }
 
   if (failureStatus(providerStatus)) {
@@ -366,7 +366,7 @@ Deno.serve(async (req) => {
       p_metadata: { provider: "GSubz", provider_service: serviceID, plan_code: selectedPlan, provider_response: provider, stage: "refunded" },
     });
     if (refund.error || !refund.data?.success) return reply({ success: false, status: "pending", reference, amount, error: "Provider rejected the order, but the refund needs reconciliation. Do not retry." }, 202);
-    return reply({ success: false, status: "refunded", reference, amount, error: "Purchase failed. Your Sparkle wallet has been refunded.", provider });
+    return reply({ success: false, status: "refunded", reference, amount, error: "Purchase failed. Your Sparkle wallet has been refunded." });
   }
 
   await admin.rpc("sparkle_airtime_wallet_action", {
@@ -374,5 +374,5 @@ Deno.serve(async (req) => {
     p_service: isCable ? "Cable TV" : "Education Pin", p_phone: phone,
     p_metadata: { provider: "GSubz", provider_service: serviceID, plan_code: selectedPlan, provider_response: provider, provider_http_ok: httpOK },
   });
-  return reply({ success: false, status: "pending", reference, amount, error: "The provider has not confirmed this order. Funds remain reserved while Sparkle checks it. Do not retry yet.", provider }, 202);
+  return reply({ success: false, status: "pending", reference, amount, error: "The provider has not confirmed this order. Funds remain reserved while Sparkle checks it. Do not retry yet." }, 202);
 });

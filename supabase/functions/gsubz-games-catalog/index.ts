@@ -24,8 +24,21 @@ let upstreamQueue: Promise<void> = Promise.resolve();
 let lastUpstreamRequestAt = 0;
 let catalogueInFlight: Promise<Record<string, unknown>> | null = null;
 
+function hideSupplierBrand(value: unknown): unknown {
+  if (typeof value === "string") {
+    return value
+      .replace(/\bGSUBZ_API_KEY\b/gi, "service configuration")
+      .replace(/api\.gsubz\.com/gi, "our service provider")
+      .replace(/\bg\s*subz\b/gi, "our service provider");
+  }
+  if (Array.isArray(value)) return value.map(hideSupplierBrand);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(Object.entries(value as Record<string, unknown>).map(([key, item]) => [key, hideSupplierBrand(item)]));
+  }
+  return value;
+}
 function json(data: unknown, status = 200, extraHeaders: Record<string, string> = {}) {
-  return new Response(JSON.stringify(data), {
+  return new Response(JSON.stringify(hideSupplierBrand(data)), {
     status,
     headers: { ...corsHeaders, ...extraHeaders },
   });
@@ -68,7 +81,7 @@ async function fetchUpstream(url: URL): Promise<UpstreamResult> {
   try {
     parsed = raw ? JSON.parse(raw) : {};
   } catch {
-    throw new Error("GSubz returned an unreadable catalogue response.");
+    throw new Error("The game catalogue returned an unreadable response.");
   }
   const data = parsed && typeof parsed === "object" ? parsed as Record<string, unknown> : {};
   return {
@@ -135,7 +148,7 @@ async function loadFullCatalogue(): Promise<Record<string, unknown>> {
     const listUrl = new URL("/api/games/list/", GSUBZ_BASE);
     const listResult = await fetchCached("games:list", listUrl, LIST_CACHE_TTL_MS);
     if (!isSuccessful(listResult)) {
-      const err = new Error(String(listResult.data.description || listResult.data.api_response || "GSubz game list is unavailable."));
+      const err = new Error(String(listResult.data.description || listResult.data.api_response || "The game list is unavailable."));
       (err as Error & { status?: number; retryAfterSeconds?: number | null }).status =
         listResult.status === 429 || Number(listResult.data.code) === 429 ? 429 : listResult.status;
       (err as Error & { retryAfterSeconds?: number | null }).retryAfterSeconds = listResult.retryAfterSeconds;
@@ -173,7 +186,7 @@ async function loadFullCatalogue(): Promise<Record<string, unknown>> {
             result = await fetchCached(cacheKey, url, PRODUCT_CACHE_TTL_MS);
             if (!isSuccessful(result)) {
               rateLimited = result.status === 429 || Number(result.data.code) === 429;
-              errorMessage = String(result.data.description || result.data.api_response || "GSubz is still rate-limiting catalogue requests.");
+              errorMessage = String(result.data.description || result.data.api_response || "The catalogue service is temporarily rate-limiting requests.");
             }
           }
         }
@@ -202,14 +215,14 @@ async function loadFullCatalogue(): Promise<Record<string, unknown>> {
 
           if (result && isSuccessful(result) && receivedProducts < expectedProducts) {
             responseCache.delete(cacheKey);
-            errorMessage = "GSubz returned " + receivedProducts + " of " + expectedProducts +
+            errorMessage = "The catalogue returned " + receivedProducts + " of " + expectedProducts +
               " listed products. This brand will be retried instead of cached as complete.";
             result = null;
           } else if (result && !isSuccessful(result) &&
               (result.status === 429 || Number(result.data.code) === 429)) {
             rateLimited = true;
             errorMessage = String(result.data.description || result.data.api_response ||
-              "GSubz is still rate-limiting catalogue requests.");
+              "The catalogue service is temporarily rate-limiting requests.");
           }
         }
       }
@@ -237,7 +250,7 @@ async function loadFullCatalogue(): Promise<Record<string, unknown>> {
             ...sourceGames[remaining],
             lines: [],
             catalogueLoaded: false,
-            catalogueError: "GSubz rate limit; supplier check pending.",
+            catalogueError: "Catalogue rate limit; supplier check pending.",
           });
         }
         break;
@@ -289,7 +302,7 @@ Deno.serve(async (req: Request) => {
       return json({
         status: "failed",
         code: status,
-        description: typed.message || "GSubz catalogue is temporarily unavailable.",
+        description: typed.message || "The game catalogue is temporarily unavailable.",
         retryAfterSeconds: typed.retryAfterSeconds || null,
       }, status, headers);
     }
@@ -325,6 +338,6 @@ Deno.serve(async (req: Request) => {
     }
     return json(result.data);
   } catch {
-    return json({ status: "failed", error: "GSubz catalogue is temporarily unavailable." }, 502);
+    return json({ status: "failed", error: "The game catalogue is temporarily unavailable." }, 502);
   }
 });

@@ -1125,7 +1125,7 @@ body.dark-mode .earn-user-chip{background:#12264a;border-color:#263f70;color:#a9
 
 /* =====================================================
    SPARKLE FINTECH DATA / AIRTIME UI
-   Compact, mobile-first and GSUBZ driven.
+   Compact, mobile-first and live-data driven.
    ===================================================== */
 .data-page-shell,.service-page{background:#f7f8fb;border-radius:20px;padding:0;overflow:hidden}
 .network-picker-title{font-size:28px;line-height:1.2;font-weight:950;color:#111827;margin:4px 0 12px}
@@ -1241,8 +1241,8 @@ body.dark-mode .earn-user-chip{background:#12264a;border-color:#263f70;color:#a9
 .data-empty{grid-column:1/-1;padding:25px 14px;text-align:center;color:#667085;background:#fff;border:1px solid #e7eaf0;border-radius:14px;font-size:13px}.data-empty-title{display:block;font-size:24px;line-height:1.25;color:#111827;font-weight:950;margin-bottom:7px}.data-empty-sub{display:block;color:#667085;font-size:13px;font-weight:650}
 .data-bottom-action{position:sticky;bottom:0;background:linear-gradient(transparent,#f7f8fb 14%);padding:12px 0 2px;margin-top:5px}
 .data-bottom-action .btn{border-radius:11px}
-.gsubz-error{grid-column:1/-1;background:#fff4f4;color:#a40000;border:1px solid #ffd6d6;padding:11px;border-radius:11px;margin:7px 0;font-size:12px}
-.gsubz-customer{background:#effcf5;border:1px solid #bcebd1;color:#166534;border-radius:11px;padding:11px;margin:10px 0;font-size:12px}
+.sparkle-service-error{grid-column:1/-1;background:#fff4f4;color:#a40000;border:1px solid #ffd6d6;padding:11px;border-radius:11px;margin:7px 0;font-size:12px}
+.sparkle-service-customer{background:#effcf5;border:1px solid #bcebd1;color:#166534;border-radius:11px;padding:11px;margin:10px 0;font-size:12px}
 @media(max-width:700px){
  .data-page-shell,.service-page{margin:0 -2px;border-radius:16px}
  .data-phone-row{grid-template-columns:105px 1fr 27px}
@@ -8023,8 +8023,8 @@ async function shareReferral(){
 
 
 /* =====================================================
-   GSUBZ LIVE DATA INTEGRATION
-   Network → Service → Sparkle loader → Live GSUBZ plans
+   LIVE DATA INTEGRATION
+   Network → Service → Sparkle loader → Live supplier plans
    ===================================================== */
 const GSUBZ_FUNCTION_NAME = "gsubz"; // existing Supabase Edge Function
 
@@ -8443,7 +8443,7 @@ async function loadDataPlans(serviceID){
     if(!isRequestCurrent())return;
     console.error("[Sparkle DATA] Plans request failed for serviceID:",requestedServiceID,e);
     if(box) box.innerHTML="";
-    if(error) error.innerHTML='<div class="gsubz-error">Unable to load current plans. Please refresh and try again.</div>';
+    if(error) error.innerHTML='<div class="sparkle-service-error">Unable to load current plans. Please refresh and try again.</div>';
   }
 }
 
@@ -8452,7 +8452,7 @@ function renderDataPlans(plans){
   if(!box)return;
   const safePlans=Array.isArray(plans)?plans:[];
 
-  // GSUBZ is the source of truth. Do not require HOT/DAILY/WEEKLY/MONTHLY
+  // The live catalogue is the source of truth. Do not require HOT/DAILY/WEEKLY/MONTHLY
   // (or any other category) before showing returned plans.
   renderDataCategoryTabs(safePlans);
 
@@ -8711,7 +8711,7 @@ async function loadCablePlans(){
       const shape=result&&typeof result==="object"?Object.keys(result).join(", "):typeof result;
       console.error("[Sparkle cable plans] No usable plans",{provider,service,responseKeys:shape,response:result});
       const reason="The current plan list is unavailable or incomplete. Please refresh and try again.";
-      box.innerHTML='<div class="gsubz-error"><strong>'+escapeHtml(String(reason))+'</strong><p>Choose another plan or try again shortly.</p></div>';
+      box.innerHTML='<div class="sparkle-service-error"><strong>'+escapeHtml(String(reason))+'</strong><p>Choose another plan or try again shortly.</p></div>';
       box._plans=[];return;
     }
     box._plans=plans;
@@ -8730,7 +8730,7 @@ async function loadCablePlans(){
       });
     });
   }catch(e){
-    box.innerHTML='<div class="gsubz-error">Unable to load cable plans. Please refresh and try again.</div>';
+    box.innerHTML='<div class="sparkle-service-error">Unable to load cable plans. Please refresh and try again.</div>';
   }
 }
 function selectCablePlan(index,value,price,name){
@@ -8743,14 +8743,14 @@ async function verifyCable(){
   const provider={DSTV:"dstv",GOtv:"gotv",Startimes:"startimes"}[document.getElementById("cableProvider").value];
   const number=document.getElementById("cableNumber").value.trim();
   const box=document.getElementById("cableVerify");
-  if(!number){box.innerHTML='<div class="gsubz-error">Enter your smartcard/IUC number first.</div>';return;}
+  if(!number){box.innerHTML='<div class="sparkle-service-error">Enter your smartcard/IUC number first.</div>';return;}
   box.textContent="Verifying subscriber…";
   try{
     const result=await gsubzRequest("/api/verify-customer/","POST",{serviceID:provider,billersCode:number});
     if(result?.status==="successful"){
-      box.innerHTML='<div class="gsubz-customer">✓ '+escapeHtml(result.content?.customerName||"Subscriber verified")+'</div>';
+      box.innerHTML='<div class="sparkle-service-customer">✓ '+escapeHtml(result.content?.customerName||"Subscriber verified")+'</div>';
     }else throw new Error(result?.api_response||result?.description||"Subscriber verification failed.");
-  }catch(e){box.innerHTML='<div class="gsubz-error">We could not verify the account details. Check the number and try again.</div>';}
+  }catch(e){box.innerHTML='<div class="sparkle-service-error">We could not verify the account details. Check the number and try again.</div>';}
 }
 
 /* =====================================================
@@ -8782,9 +8782,15 @@ function normalizeEducationPhone(value){
   if(phone.startsWith("234")&&phone.length===13)phone="0"+phone.slice(3);
   return /^0\d{10}$/.test(phone)?phone:"";
 }
+function sparkleCustomerSafeText(value,fallback=""){
+  return String(value??fallback??"")
+    .replace(/\bGSUBZ_API_KEY\b/gi,"service configuration")
+    .replace(/api\.gsubz\.com/gi,"our service provider")
+    .replace(/\bg\s*subz\b/gi,"our service provider");
+}
 function educationShowError(message){
   const box=document.getElementById("educationError");
-  if(box)box.innerHTML=message?'<div class="gsubz-error">'+escapeHtml(message)+'</div>':"";
+  if(box)box.innerHTML=message?'<div class="sparkle-service-error">'+escapeHtml(sparkleCustomerSafeText(message))+'</div>':"";
 }
 function educationNumber(value){
   const normalized=String(value??"").replace(/[^0-9.]/g,"");
@@ -8819,7 +8825,7 @@ function educationJambPlanKind(plan){
   if(/without\s*(?:the\s*)?(?:optional\s*)?mock|no\s*mock|non\s*mock|exclude(?:d|s|ing)?\s*mock|utme\s*regular/.test(normalized))return "utme_without_mock";
   if(/with\s*(?:the\s*)?(?:optional\s*)?mock|mock\s*(?:included|option|exam)?|utme\s*mock/.test(normalized))return "utme_with_mock";
   const referencePrice=educationNumber(plan?._normalPrice||plan?._price);
-  // GSubz's current 2027 JAMB guide lists ₦7,200 without mock and ₦8,700 with mock.
+  // JAMB's current 2027 guide lists ₦7,200 without mock and ₦8,700 with mock.
   // Use these current provider-published prices only when the plan label itself is ambiguous.
   if(Math.abs(referencePrice-7200)<1)return "utme_without_mock";
   if(Math.abs(referencePrice-8700)<1)return "utme_with_mock";
@@ -8906,7 +8912,7 @@ function renderEducationDetail(serviceId,plans){
     return;
   }
   if(!Array.isArray(plans)||plans.length!==1){
-    educationShowError("GSubz did not return one verified fixed-price plan for this service. Refresh before purchasing.");
+    educationShowError("The current fixed-price option could not be confirmed. Refresh before purchasing.");
     if(continueButton){continueButton.disabled=true;continueButton.textContent="Fixed price unavailable";}
     if(amount)amount.value="Price unavailable";
     if(selection)selection.textContent="The live plan or price could not be verified.";
@@ -8915,7 +8921,7 @@ function renderEducationDetail(serviceId,plans){
   selectedEducationPlan=plans[0];
   if(fixedPlan)fixedPlan.value=serviceId==="waec"?"WAEC Result Checker PIN":serviceId==="neco"?"NECO Result Checker PIN":"NABTEB Result Checker PIN";
   if(amount)amount.value=money(selectedEducationPlan._price);
-  if(selection)selection.textContent="Current price confirmed from GSubz.";
+  if(selection)selection.textContent="Current supplier price confirmed.";
   if(continueButton){
     continueButton.disabled=!normalizeEducationPhone(document.getElementById("educationRecipientPhone")?.value);
     continueButton.textContent=continueButton.disabled?"Enter recipient phone":"Continue";
@@ -8940,7 +8946,7 @@ async function sparkleOpenEducationService(serviceId,updateUrl=true){
   const fixed=document.getElementById("educationFixedPrice");
   if(fixed)fixed.textContent="Loading price…";
   const selection=document.getElementById("educationSelection");
-  if(selection)selection.textContent="Checking live GSubz price…";
+  if(selection)selection.textContent="Checking current supplier price…";
   const continueButton=document.getElementById("educationContinueButton");
   if(continueButton){continueButton.disabled=true;continueButton.textContent="Loading price…";}
   if(updateUrl){
@@ -9047,7 +9053,7 @@ async function sparkleFunctionErrorMessage(error, fallback="The request could no
           try{const raw=await context.clone().text();if(raw)payload={message:raw};}catch(__){}
         }
       }else if(typeof context==="object") payload=context;
-      const message=String(payload?.message||payload?.error_description||payload?.error||payload?.msg||payload?.api_response||payload?.details||payload?.hint||"").trim();
+      const message=sparkleCustomerSafeText(payload?.message||payload?.error_description||payload?.error||payload?.msg||payload?.api_response||payload?.details||payload?.hint||"").trim();
       if(/insufficient funds|insufficient balance|not enough funds/i.test(message)) return "Insufficient Sparkle wallet balance. Your wallet has not been charged. Please fund your wallet and try again.";
       if(message) return message;
       const status=Number(context.status||error?.status||0);
@@ -9056,11 +9062,11 @@ async function sparkleFunctionErrorMessage(error, fallback="The request could no
       if(status) return `Sparkle service returned HTTP ${status}. Please try again. If it continues, contact support.`;
     }
   }catch(e){}
-  const message=String(error?.message||"").trim();
+  const message=sparkleCustomerSafeText(error?.message||"").trim();
   if(/insufficient funds|insufficient balance|not enough funds/i.test(message)) return "Insufficient Sparkle wallet balance. Your wallet has not been charged. Please fund your wallet and try again.";
   if(/429|too many attempts|temporarily locked/i.test(message)) return "Too many attempts. Please wait before trying your transaction PIN again.";
   if(message && !/edge function returned a non-2xx status code/i.test(message)) return message;
-  return fallback;
+  return sparkleCustomerSafeText(fallback);
 }
 
 async function showElectricitySummary(){
@@ -9225,11 +9231,11 @@ async function confirmRechargePinPurchase(pin){
   const quantity=Number(document.getElementById("rechargePinQuantity")?.value||0);
   if(!button||!resultBox)return;
   if(![100,200,400,500].includes(denomination)||!Number.isInteger(quantity)||quantity<1||quantity>100000||(denomination<500&&quantity<10)){
-    resultBox.innerHTML='<div class="gsubz-error">Invalid quantity. For denominations below ₦500, order at least 10 cards.</div>';return;
+    resultBox.innerHTML='<div class="sparkle-service-error">Invalid quantity. For denominations below ₦500, order at least 10 cards.</div>';return;
   }
   let unitPrice=getRechargePinPrice(network,denomination);
-  try{if(unitPrice===null){await loadRechargePinPrices(true);unitPrice=getRechargePinPrice(network,denomination);}}catch(e){resultBox.innerHTML='<div class="gsubz-error">Could not load current prices. Please try again.</div>';return;}
-  if(unitPrice===null){resultBox.innerHTML='<div class="gsubz-error">This Recharge PIN price is not configured. Please contact support.</div>';return;}
+  try{if(unitPrice===null){await loadRechargePinPrices(true);unitPrice=getRechargePinPrice(network,denomination);}}catch(e){resultBox.innerHTML='<div class="sparkle-service-error">Could not load current prices. Please try again.</div>';return;}
+  if(unitPrice===null){resultBox.innerHTML='<div class="sparkle-service-error">This Recharge PIN price is not configured. Please contact support.</div>';return;}
   const total=Number((unitPrice*quantity).toFixed(2));
   button.disabled=true;button.textContent="Processing order…";
   resultBox.innerHTML='<p>Checking your account and processing securely. Please do not close this page or submit again.</p>';
@@ -9252,7 +9258,7 @@ async function confirmRechargePinPurchase(pin){
       if(errorData?.status==="unknown"||errorData?.status==="pending"||httpStatus===502||(!error.context&&!serverMessage)){
         button.textContent="Order status needs checking";
         window.sparkleRechargePinPendingRequestId=requestId;
-        resultBox.innerHTML='<div class="gsubz-error"><strong>We could not confirm the order status.</strong><p>Your existing order is still being checked. Do not submit it again.</p><button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Check Order Status</button></div>';
+        resultBox.innerHTML='<div class="sparkle-service-error"><strong>We could not confirm the order status.</strong><p>Your existing order is still being checked. Do not submit it again.</p><button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Check Order Status</button></div>';
         return;
       }
       if(/insufficient/i.test(serverMessage))throw new Error("Insufficient Sparkle wallet balance. Your wallet has not been charged. Required amount: "+money(Number(errorData?.required_amount||total))+". Please fund your wallet and try again.");
@@ -9262,13 +9268,13 @@ async function confirmRechargePinPurchase(pin){
       const userResult=await supabaseClient.auth.getUser(),userId=userResult?.data?.user?.id;
       if(userId){await loadWallet(userId);await loadTransactions(userId);}
       button.disabled=true;button.textContent="Service unavailable";
-      resultBox.innerHTML='<div class="gsubz-error"><strong>Service unavailable.</strong><p>Please try again later. Your Sparkle wallet has not been charged.</p></div>';
+      resultBox.innerHTML='<div class="sparkle-service-error"><strong>Service unavailable.</strong><p>Please try again later. Your Sparkle wallet has not been charged.</p></div>';
       return;
     }
     if(data?.status==="unknown"||data?.status==="pending"){
       button.textContent="Order status needs checking";
       window.sparkleRechargePinPendingRequestId=requestId;
-      resultBox.innerHTML='<div class="gsubz-error"><strong>Order status could not be confirmed.</strong><p>Your funds remain reserved while Sparkle checks the existing order. Do not submit it again.</p><p>Reference: '+escapeHtml(data.request_id||data.reference||requestId)+'</p><button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Check Order Status</button></div>';
+      resultBox.innerHTML='<div class="sparkle-service-error"><strong>Order status could not be confirmed.</strong><p>Your funds remain reserved while Sparkle checks the existing order. Do not submit it again.</p><p>Reference: '+escapeHtml(data.request_id||data.reference||requestId)+'</p><button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Check Order Status</button></div>';
       return;
     }
     if(!data?.success||data?.status!=="success")throw new Error("The order has not been confirmed successful. Check with Sparkle support before retrying.");
@@ -9286,7 +9292,7 @@ async function confirmRechargePinPurchase(pin){
     loadTransactions(userId).catch(e=>console.warn("Recharge PIN transaction refresh:",e));
   }catch(e){
     console.error("Secure Recharge PIN purchase:",e);
-    if(resultBox&&!resultBox.innerHTML.includes("Do not submit again")&&!resultBox.innerHTML.includes("Order status could not be confirmed"))resultBox.innerHTML='<div class="gsubz-error">'+escapeHtml(e.message||"Unable to complete the order.")+'</div>';
+    if(resultBox&&!resultBox.innerHTML.includes("Do not submit again")&&!resultBox.innerHTML.includes("Order status could not be confirmed"))resultBox.innerHTML='<div class="sparkle-service-error">'+escapeHtml(sparkleCustomerSafeText(e.message||"Unable to complete the order."))+'</div>';
     if(button&&button.textContent!=="Order status needs checking"&&button.style.display!=="none"){button.disabled=false;button.textContent="Try again";}
   }
 }
@@ -9316,13 +9322,13 @@ async function checkRechargePinOrder(){
     }
     if(status==="failed"){
       const userResult=await supabaseClient.auth.getUser(),userId=userResult?.data?.user?.id;
-      resultBox.innerHTML='<div class="gsubz-error"><strong>Recharge PIN order failed.</strong><p>Sparkle could not complete this order. Check your wallet and order history for the refund status.</p><p>Reference: '+escapeHtml(requestId)+'</p></div>';
+      resultBox.innerHTML='<div class="sparkle-service-error"><strong>Recharge PIN order failed.</strong><p>Sparkle could not complete this order. Check your wallet and order history for the refund status.</p><p>Reference: '+escapeHtml(requestId)+'</p></div>';
       if(userId){await loadWallet(userId);await loadTransactions(userId);}
       return;
     }
-    resultBox.innerHTML='<div class="gsubz-error"><strong>Order is still being reconciled.</strong><p>Your wallet funds remain reserved while Sparkle checks the existing order.</p><p>Reference: '+escapeHtml(requestId)+'</p><button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Check Again</button><p>Do not submit another order.</p></div>';
+    resultBox.innerHTML='<div class="sparkle-service-error"><strong>Order is still being reconciled.</strong><p>Your wallet funds remain reserved while Sparkle checks the existing order.</p><p>Reference: '+escapeHtml(requestId)+'</p><button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Check Again</button><p>Do not submit another order.</p></div>';
   }catch(error){
-    resultBox.innerHTML='<div class="gsubz-error"><strong>Could not check the order.</strong><p>'+escapeHtml(error?.message||"Please try again later.")+'</p><button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Try Again</button></div>';
+    resultBox.innerHTML='<div class="sparkle-service-error"><strong>Could not check the order.</strong><p>'+escapeHtml(sparkleCustomerSafeText(error?.message||"Please try again later."))+'</p><button class="btn primary full" type="button" onclick="checkRechargePinOrder()">Try Again</button></div>';
   }
 }
 
@@ -10430,7 +10436,7 @@ async function processBulkRecharge(transactionPin){
 
 function showReceipt(result){
   const d=result||{};
-  const safe=v=>escapeHtml(v==null||v===""?"—":String(v));
+  const safe=v=>escapeHtml(sparkleCustomerSafeText(v==null||v===""?"—":String(v)));
   const status=String(d.status||"successful").toLowerCase();
   const failed=/fail|declin|revers|cancel|refund|expired/.test(status);
   const pending=/pending|process|initiated|unknown|awaiting/.test(status);
@@ -11291,7 +11297,7 @@ supabaseClient.auth.onAuthStateChange((event, session)=>{
 loadUser();
 
 
-/* Initialize live Gsubz plan screens */
+/* Initialize live supplier plan screens */
 document.addEventListener("DOMContentLoaded",()=>{
   setTimeout(()=>{
     loadCablePlans();
@@ -11695,7 +11701,7 @@ document.addEventListener("DOMContentLoaded",()=>{
     }else if(page==="cablePage"&&extra.cable){
       if(typeof window.loadCablePlans==="function")await window.loadCablePlans();
       const box=document.getElementById("cablePlans");
-      await waitUntil(()=>!!(box&&Array.isArray(box._plans)&&box.querySelector(".data-plan-card, .gsubz-error")),55,100);
+      await waitUntil(()=>!!(box&&Array.isArray(box._plans)&&box.querySelector(".data-plan-card, .sparkle-service-error")),55,100);
       const plans=Array.isArray(box?._plans)?box._plans:[];
       const index=plans.findIndex(p=>String(p._value)===String(extra.cable.planValue||""));
       if(index>=0&&typeof window.selectCablePlan==="function"){

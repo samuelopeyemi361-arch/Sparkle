@@ -260,8 +260,8 @@ Deno.serve(async (req) => {
       });
       if (result.error || result.data?.success !== true) return reply({ success: false, status: "pending", reference, error: "Sparkle could not reconcile this data order yet. Do not retry." }, 202);
       if (succeeded) return reply({ success: true, status: "successful", reference, amount: Number(tx.amount) });
-      if (failed) return reply({ success: false, status: "refunded", reference, error: "GSubz confirmed failure. Your wallet has been refunded." });
-      return reply({ success: false, status: "pending", reference, error: "GSubz has not confirmed success or failure. Funds remain reserved; do not retry." }, 202);
+      if (failed) return reply({ success: false, status: "refunded", reference, error: "The data order failed. Your wallet has been refunded." });
+      return reply({ success: false, status: "pending", reference, error: "The order status is not confirmed yet. Funds remain reserved; do not retry." }, 202);
     } catch {
       return reply({ success: false, status: "pending", reference, error: "Provider verification is unavailable. Funds remain reserved; do not retry." }, 202);
     }
@@ -529,7 +529,7 @@ Deno.serve(async (req) => {
       status: "pending",
       reference,
       error:
-        "GSubz has not returned a definite result. Your funds remain reserved while the order is checked. Do not retry yet.",
+        "The supplier has not returned a definite result. Your funds remain reserved while the order is checked. Do not retry yet.",
     }, 202);
   }
 
@@ -574,7 +574,7 @@ Deno.serve(async (req) => {
         status: "pending",
         reference,
         error:
-          "GSubz reported success, but Sparkle could not finalize the wallet transaction. Contact support before retrying.",
+          "The order was reported successful, but Sparkle could not finalize the wallet transaction. Contact support before retrying.",
       }, 202);
     }
 
@@ -587,7 +587,6 @@ Deno.serve(async (req) => {
       phone,
       plan,
       amount,
-      provider: providerData,
     });
   }
 
@@ -623,7 +622,6 @@ Deno.serve(async (req) => {
       status: "refunded",
       reference,
       error: "The data order failed. Your wallet has been refunded.",
-      provider: providerData,
     });
   }
 
@@ -647,7 +645,6 @@ Deno.serve(async (req) => {
     status: "pending",
     reference,
     error:
-      "GSubz has not confirmed the result. Your funds remain reserved while the order is checked.",
-    provider: providerData,
+      "The order result has not been confirmed. Your funds remain reserved while Sparkle checks it.",
   }, 202);
 });
