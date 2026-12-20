@@ -31,7 +31,7 @@ function getAdminClient() {
   return createClient(projectUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 function renderEmail(subject: string, preview: string, bodyText: string, unsubscribeUrl: string | null = null, test = false) {
-  const paragraphs = bodyText.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean)
+  const paragraphs = bodyText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
     .map((line) => '<p style="margin:0 0 14px;line-height:1.7">' + escapeHtml(line) + "</p>").join("");
   const previewBlock = preview ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0">' + escapeHtml(preview) + "</div>" : "";
   const testBanner = test ? '<p style="padding:10px 12px;background:#eff6ff;color:#1d4ed8;border-radius:8px">This is a test message sent only to the Sparkle administrator.</p>' : "";
