@@ -8758,8 +8758,13 @@ async function verifyCable(){
    ===================================================== */
 let selectedEducationService=null;
 let selectedEducationPlan=null;
+let selectedJambCatalogChoice=null;
 let educationPlansCache={};
-let educationProfilePhone="";
+const JAMB_2027_CATALOG=[
+  {code:"jamb-2027-utme-without-mock",label:"UTME without Mock",price:7200,saleWindow:"e-PIN vending: 3 Dec 2026 – 15 Jan 2027"},
+  {code:"jamb-2027-utme-with-mock",label:"UTME with Mock",price:8700,saleWindow:"e-PIN vending: 3 Dec 2026 – 15 Jan 2027"},
+  {code:"jamb-2027-direct-entry",label:"Direct Entry",price:5700,saleWindow:"Sales: 18 Jan – 10 Mar 2027"}
+];
 const EDUCATION_PAGE_ROUTES={
   waec:"/waec-results-pin",
   neco:"/neco-results-pin",
@@ -8780,20 +8785,6 @@ function normalizeEducationPhone(value){
 function educationShowError(message){
   const box=document.getElementById("educationError");
   if(box)box.innerHTML=message?'<div class="gsubz-error">'+escapeHtml(message)+'</div>':"";
-}
-async function loadEducationProfilePhone(){
-  try{
-    const auth=await supabaseClient.auth.getUser();
-    const user=auth?.data?.user;
-    if(auth?.error||!user)throw new Error("Sign in again to continue.");
-    const result=await supabaseClient.from("profiles").select("phone").eq("id",user.id).maybeSingle();
-    if(result.error)throw new Error("Could not read your saved phone number. Please try again.");
-    educationProfilePhone=normalizeEducationPhone(result.data?.phone||user.user_metadata?.phone||"");
-    return educationProfilePhone;
-  }catch(error){
-    educationProfilePhone="";
-    throw error;
-  }
 }
 function educationNumber(value){
   const normalized=String(value??"").replace(/[^0-9.]/g,"");
@@ -8842,23 +8833,26 @@ function educationJambPlanLabel(plan){
   return String(plan?._name||"").trim();
 }
 function selectEducationPlanByCode(code){
-  const plans=educationPlansCache[selectedEducationService]||[];
-  selectedEducationPlan=plans.find(plan=>String(plan._value)===String(code))||null;
   const amount=document.getElementById("educationFixedPrice");
   const selection=document.getElementById("educationSelection");
   const button=document.getElementById("educationContinueButton");
+  if(selectedEducationService==="jamb"){
+    selectedJambCatalogChoice=JAMB_2027_CATALOG.find(item=>item.code===String(code))||null;
+    selectedEducationPlan=null;
+    if(amount)amount.value=selectedJambCatalogChoice?money(selectedJambCatalogChoice.price):"Select a JAMB e-PIN type";
+    if(selection)selection.textContent=selectedJambCatalogChoice
+      ?selectedJambCatalogChoice.label+" • "+money(selectedJambCatalogChoice.price)+" • "+selectedJambCatalogChoice.saleWindow
+      :"Select the JAMB 2027 registration option you need.";
+    if(button){button.disabled=true;button.textContent="JAMB checkout coming soon";}
+    return;
+  }
+  const plans=educationPlansCache[selectedEducationService]||[];
+  selectedEducationPlan=plans.find(plan=>String(plan._value)===String(code))||null;
   if(amount)amount.value=selectedEducationPlan?money(selectedEducationPlan._price):"Select a JAMB e-PIN type";
   if(selection)selection.textContent=selectedEducationPlan
     ?educationJambPlanLabel(selectedEducationPlan)+" • "+money(selectedEducationPlan._price)
     :"Select the exact JAMB registration option you need.";
-  if(button){
-    const codeValue=String(document.getElementById("educationJambProfileCode")?.value||"").trim().toUpperCase();
-    const phone=normalizeEducationPhone(document.getElementById("educationRecipientPhone")?.value);
-    button.disabled=!(selectedEducationPlan&&phone&&/^[A-Z0-9]{10}$/.test(codeValue));
-    button.textContent=button.disabled
-      ?(!phone?"Enter recipient phone":!selectedEducationPlan?"Select a JAMB PIN type":"Enter profile code")
-      :"Continue";
-  }
+  if(button){button.disabled=true;button.textContent="JAMB checkout coming soon";}
 }
 function renderEducationDetail(serviceId,plans){
   const fixed=document.getElementById("educationFixedPricePanel");
@@ -8887,48 +8881,28 @@ function renderEducationDetail(serviceId,plans){
   if(jamb)jamb.style.display=serviceId==="jamb"?"block":"none";
   if(profileNotice)profileNotice.style.display="none";
   const recipientPhone=document.getElementById("educationRecipientPhone");
-  if(recipientPhone)recipientPhone.value=educationProfilePhone||"";
+  if(recipientPhone)recipientPhone.value="";
   if(jambCode)jambCode.value="";
   if(amount)amount.value=serviceId==="jamb"?"Select a JAMB e-PIN type":"Checking current price…";
-  if(!educationProfilePhone){
-    educationShowError("");
-  }else{
-    educationShowError("");
-  }
+  educationShowError("");
   selectedEducationPlan=null;
+  selectedJambCatalogChoice=null;
   if(serviceId==="jamb"){
-    const kindOrder={utme_without_mock:0,utme_with_mock:1,direct_entry:2};
-    const seen=new Set();
-    const choices=(Array.isArray(plans)?plans:[])
-      .map(plan=>({plan,kind:educationJambPlanKind(plan)}))
-      .filter(item=>item.kind&&!seen.has(item.kind)&&seen.add(item.kind))
-      .sort((a,b)=>kindOrder[a.kind]-kindOrder[b.kind]);
-    const hasWithout=choices.some(item=>item.kind==="utme_without_mock");
-    const hasWith=choices.some(item=>item.kind==="utme_with_mock");
     if(!jambSelect){
-      educationShowError("The JAMB plan selector could not be loaded. Refresh and try again.");
+      educationShowError("The JAMB option selector could not be loaded. Refresh and try again.");
       if(continueButton){continueButton.disabled=true;continueButton.textContent="Service unavailable";}
       return;
     }
-    if(!hasWithout||!hasWith){
-      jambSelect.innerHTML='<option value="">JAMB options unavailable</option>';
-      if(amount)amount.value="Unavailable";
-      educationShowError("GSubz has not returned clearly identified UTME with-mock and without-mock plans with verified prices. No payment can be made until both options are confirmed.");
-      if(directEntryNote){directEntryNote.style.display="block";directEntryNote.textContent="Direct Entry will be shown here when GSubz publishes its live plan and price.";}
-      if(continueButton){continueButton.disabled=true;continueButton.textContent="JAMB options unavailable";}
-      if(selection)selection.textContent="We will not guess a JAMB PIN type or price.";
-      return;
-    }
-    jambSelect.innerHTML='<option value="">Select a JAMB e-PIN type</option>'+choices.map(item=>
-      '<option value="'+escapeHtml(item.plan._value)+'">'+escapeHtml(educationJambPlanLabel(item.plan))+' — '+escapeHtml(money(item.plan._price))+'</option>'
+    jambSelect.innerHTML='<option value="">Select a JAMB 2027 e-PIN type</option>'+JAMB_2027_CATALOG.map(item=>
+      '<option value="'+escapeHtml(item.code)+'">'+escapeHtml(item.label)+' — '+escapeHtml(money(item.price))+'</option>'
     ).join("");
     if(directEntryNote){
-      directEntryNote.style.display=choices.some(item=>item.kind==="direct_entry")?"none":"block";
-      directEntryNote.textContent="Direct Entry is not in GSubz’s current live plan list. It will appear here once the supplier publishes its active plan and price.";
+      directEntryNote.style.display="block";
+      directEntryNote.textContent="JAMB 2027 published fees: UTME without Mock ₦7,200; UTME with Mock ₦8,700; Direct Entry ₦5,700. UTME e-PIN vending runs 3 Dec 2026–15 Jan 2027. Direct Entry sales run 18 Jan–10 Mar 2027. TheSparkle checkout is not available yet because the supplier’s JAMB purchase API has not been confirmed. No payment can be made here yet.";
     }
     if(amount)amount.value="Select a JAMB e-PIN type";
-    if(selection)selection.textContent="Both UTME options are listed using GSubz’s current plan details.";
-    if(continueButton){continueButton.disabled=true;continueButton.textContent="Select a JAMB PIN type";}
+    if(selection)selection.textContent="Select an option to view its published 2027 fee.";
+    if(continueButton){continueButton.disabled=true;continueButton.textContent="JAMB checkout coming soon";}
     return;
   }
   if(!Array.isArray(plans)||plans.length!==1){
@@ -8974,7 +8948,7 @@ async function sparkleOpenEducationService(serviceId,updateUrl=true){
     if(window.location.pathname!==route)window.history.pushState({sparkleRoute:true},"",route);
   }
   try{
-    const [plans]=await Promise.all([loadEducationPlans(serviceId),loadEducationProfilePhone()]);
+    const plans=serviceId==="jamb"?[]:await loadEducationPlans(serviceId);
     renderEducationDetail(serviceId,plans);
   }catch(error){
     educationShowError(String(error?.message||"Could not load this Education PIN. Please refresh and try again."));
@@ -8995,13 +8969,17 @@ function selectEducationService(id){
   return sparkleOpenEducationService(id,true);
 }
 function showEducationSummary(){
-  const code=String(document.getElementById("educationJambProfileCode")?.value||"").trim().toUpperCase();
-  if(!selectedEducationService||!selectedEducationPlan){
-    alert(selectedEducationService==="jamb"?"Select a JAMB e-PIN type first.":"The fixed Education PIN price is not ready. Refresh and try again.");
+  if(selectedEducationService==="jamb"){
+    alert("The JAMB 2027 options and published fees are displayed, but TheSparkle checkout is not available yet while supplier fulfilment is being confirmed. No payment has been taken.");
     return;
   }
-  educationProfilePhone=normalizeEducationPhone(document.getElementById("educationRecipientPhone")?.value);
-  if(!educationProfilePhone){
+  const code=String(document.getElementById("educationJambProfileCode")?.value||"").trim().toUpperCase();
+  if(!selectedEducationService||!selectedEducationPlan){
+    alert("The fixed Education PIN price is not ready. Refresh and try again.");
+    return;
+  }
+  const recipientPhone=normalizeEducationPhone(document.getElementById("educationRecipientPhone")?.value);
+  if(!recipientPhone){
     alert("Enter a valid 11-digit Nigerian recipient phone number.");
     document.getElementById("educationRecipientPhone")?.focus();
     return;
@@ -9020,9 +8998,8 @@ document.getElementById("educationRecipientPhone")?.addEventListener("input",()=
   const button=document.getElementById("educationContinueButton");
   if(!button)return;
   if(selectedEducationService==="jamb"){
-    const code=String(document.getElementById("educationJambProfileCode")?.value||"").trim().toUpperCase();
-    button.disabled=!(selectedEducationPlan&&phone&&/^[A-Z0-9]{10}$/.test(code));
-    button.textContent=button.disabled?(!phone?"Enter recipient phone":!selectedEducationPlan?"Select a JAMB PIN type":"Enter profile code"):"Continue";
+    button.disabled=true;
+    button.textContent="JAMB checkout coming soon";
   }else if(selectedEducationPlan){
     button.disabled=!phone;
     button.textContent=phone?"Continue":"Enter recipient phone";
@@ -9031,9 +9008,8 @@ document.getElementById("educationRecipientPhone")?.addEventListener("input",()=
 document.getElementById("educationJambProfileCode")?.addEventListener("input",()=>{
   const button=document.getElementById("educationContinueButton");
   if(!button||selectedEducationService!=="jamb")return;
-  const code=String(document.getElementById("educationJambProfileCode")?.value||"").trim().toUpperCase();
-  button.disabled=!(selectedEducationPlan&&educationProfilePhone&&/^[A-Z0-9]{10}$/.test(code));
-  button.textContent=button.disabled?"Enter profile code":"Continue";
+  button.disabled=true;
+  button.textContent="JAMB checkout coming soon";
 });
 function selectElectricityType(type){
   if(!["prepaid","postpaid"].includes(type))return;
