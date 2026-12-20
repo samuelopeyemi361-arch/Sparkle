@@ -30,15 +30,34 @@ function getAdminClient() {
   if (!projectUrl || !serviceKey) throw new Error("Broadcast service is not configured.");
   return createClient(projectUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
-function renderEmail(preview: string, bodyText: string, unsubscribeUrl: string | null = null, test = false) {
-  const paragraphs = bodyText.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean)
-    .map((line) => '<p style="margin:0 0 14px;line-height:1.7">' + escapeHtml(line) + "</p>").join("");
+function renderEmail(preview: string, bodyText: string, imageUrl: string | null = null, unsubscribeUrl: string | null = null, test = false) {
+  const blocks = bodyText.split(/\\r?\\n\\s*\\r?\\n/).map((block) => block.trim()).filter(Boolean);
+  const imageHtml = imageUrl
+    ? '<div style="margin:18px 0 22px;text-align:center"><img src="' + escapeHtml(imageUrl) + '" alt="TheSparkle announcement" width="568" style="display:block;width:100%;max-width:568px;height:auto;margin:0 auto;border:0;outline:none;text-decoration:none;border-radius:8px"></div>'
+    : "";
+  let messageHtml = "";
+  blocks.forEach((block, index) => {
+    messageHtml += '<p style="margin:0 0 16px;line-height:1.7;white-space:pre-line">' + escapeHtml(block) + "</p>";
+    if (index === 0 && imageHtml) messageHtml += imageHtml;
+  });
+  if (!blocks.length && imageHtml) messageHtml = imageHtml;
   const previewBlock = preview ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0">' + escapeHtml(preview) + "</div>" : "";
   const testBanner = test ? '<p style="padding:10px 12px;background:#eff6ff;color:#1d4ed8;border-radius:8px">This is a test message sent only to the Sparkle administrator.</p>' : "";
   const footer = test
     ? '<div style="padding:18px 26px;border-top:1px solid #edf0f5;color:#778197;font-size:12px;line-height:1.6">This is a test email for the Sparkle administrator. Real customer broadcasts include a unique unsubscribe link for each recipient.</div>'
     : '<div style="padding:18px 26px;border-top:1px solid #edf0f5;color:#778197;font-size:12px;line-height:1.6">You are receiving this email because you have a TheSparkle account.<br><a href="' + escapeHtml(unsubscribeUrl || "") + '" style="color:#315fc1">Unsubscribe from broadcast emails</a></div>';
-  return previewBlock + '<div style="margin:0;padding:28px 12px;background:#f4f7fc;font-family:Arial,Helvetica,sans-serif;color:#17233f"><div style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #e5eaf3;border-radius:16px;overflow:hidden"><div style="padding:13px 26px;background:#142b63;color:#fff"><div style="font-size:15px;letter-spacing:1.4px;font-weight:800">TheSparkle</div></div><div style="padding:26px">' + testBanner + paragraphs + '</div>' + footer + '</div></div>';
+  return previewBlock + '<div style="margin:0;padding:28px 12px;background:#f4f7fc;font-family:Arial,Helvetica,sans-serif;color:#17233f"><div style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #e5eaf3;border-radius:16px;overflow:hidden"><div style="padding:13px 26px;background:#142b63;color:#fff"><div style="font-size:15px;letter-spacing:1.4px;font-weight:800">TheSparkle</div></div><div style="padding:26px">' + testBanner + messageHtml + "</div>" + footer + "</div></div>";
+}
+function getBroadcastImageUrl(value: unknown): string | null {
+  const raw = clean(value, 2048);
+  if (!raw) return null;
+  const expectedPrefix = projectUrl.replace(/\\/+$/, "") + "/storage/v1/object/public/sparkle-broadcast-images/campaigns/" + OWNER_ID + "/";
+  let parsed: URL;
+  try { parsed = new URL(raw); } catch { throw new Error("The selected image URL is invalid. Upload the image again."); }
+  if (parsed.protocol !== "https:" || parsed.origin !== new URL(projectUrl).origin || !parsed.href.startsWith(expectedPrefix)) {
+    throw new Error("Only images uploaded through the Sparkle broadcast image uploader are allowed.");
+  }
+  return parsed.href;
 }
 async function digest(value: string) {
   const bytes = new TextEncoder().encode(value);
@@ -151,7 +170,10 @@ Deno.serve(async (req: Request) => {
       const campaignName = clean(body.name, 180), bodyText = String(body.body_text ?? "").trim(), preview = clean(body.preview_text, 180);
       if (!campaignName || !bodyText || bodyText.length > 12000) return json({ success: false, error: "Enter a campaign name and message before sending a test." }, 400);
       if (!actor.email || !validEmail(actor.email)) return json({ success: false, error: "Your administrator account has no valid email address for the test." }, 400);
-      const html = renderEmail(preview, bodyText, null, true);
+      let imageUrl: string | null;
+      try { imageUrl = getBroadcastImageUrl(body.image_url); }
+      catch (error) { return json({ success: false, error: clean(error instanceof Error ? error.message : "Invalid image URL.", 300) }, 400); }
+      const html = renderEmail(preview, bodyText, imageUrl, null, true);
       const testText = campaignName + "\\n\\n" + bodyText + "\\n\\nTEST ONLY — This copy is for the Sparkle administrator. Real customer broadcasts include a unique unsubscribe link for each recipient.";
       const { response, result } = await resendSingle(actor.email, "TEST — " + campaignName, html, testText);
       if (!response.ok) return json({ success: false, error: clean(result?.message || response.statusText, 400) }, 502);
@@ -163,6 +185,9 @@ Deno.serve(async (req: Request) => {
       const name = clean(body.name, 180);
       const subject = name, preview = clean(body.preview_text, 180), bodyText = String(body.body_text ?? "").trim();
       if (!name || !bodyText) return json({ success: false, error: "Campaign name and message are required." }, 400);
+      let imageUrl: string | null;
+      try { imageUrl = getBroadcastImageUrl(body.image_url); }
+      catch (error) { return json({ success: false, error: clean(error instanceof Error ? error.message : "Invalid image URL.", 300) }, 400); }
       if (bodyText.length > 12000) return json({ success: false, error: "Message is too long. Keep it under 12,000 characters." }, 400);
 
       const authUsers: any[] = [];
@@ -211,7 +236,7 @@ Deno.serve(async (req: Request) => {
       if (!included.length) return json({ success: false, error: "All eligible customers have opted out of broadcast emails." }, 409);
 
       const { data: campaign, error: campaignError } = await admin.from("sparkle_email_campaigns").insert({
-        name, subject, preview_text: preview, body_text: bodyText, created_by: actor.id, audience_total: included.length
+        name, subject, preview_text: preview, body_text: bodyText, image_url: imageUrl, created_by: actor.id, audience_total: included.length
       }).select("id,name,subject,status,audience_total,created_at").single();
       if (campaignError || !campaign) throw campaignError || new Error("Could not create campaign.");
       const rows = included.map((t) => ({ campaign_id: campaign.id, user_id: t.user_id, email_address: t.email_address }));
@@ -229,7 +254,7 @@ Deno.serve(async (req: Request) => {
       if (!resendKey || !fromHeader) return json({ success: false, error: "Resend is not configured. Add RESEND_API_KEY and BROADCAST_FROM_EMAIL (or SUPPLIER_ALERT_FROM_EMAIL) to Supabase Edge Function secrets." }, 503);
       const campaignId = clean(body.campaign_id, 36);
       if (!/^[0-9a-f-]{36}$/i.test(campaignId)) return json({ success: false, error: "Choose a valid campaign." }, 400);
-      const { data: campaign, error: campaignError } = await admin.from("sparkle_email_campaigns").select("id,name,subject,preview_text,body_text,status").eq("id", campaignId).maybeSingle();
+      const { data: campaign, error: campaignError } = await admin.from("sparkle_email_campaigns").select("id,name,subject,preview_text,body_text,image_url,status").eq("id", campaignId).maybeSingle();
       if (campaignError || !campaign) return json({ success: false, error: "Campaign not found." }, 404);
       if (campaign.status === "sent") return json({ success: false, error: "This campaign is already complete." }, 409);
       await admin.from("sparkle_email_campaigns").update({ status: "sending", last_error: null, updated_at: new Date().toISOString() }).eq("id", campaignId);
@@ -262,7 +287,7 @@ Deno.serve(async (req: Request) => {
         const unsubscribeUrl = projectUrl + "/functions/v1/sparkle-broadcast?action=unsubscribe&token=" + pref.unsubscribe_token;
         return {
           from: fromHeader, to: [r.email_address], subject: campaign.subject,
-          html: renderEmail(campaign.preview_text || "", campaign.body_text, unsubscribeUrl),
+          html: renderEmail(campaign.preview_text || "", campaign.body_text, campaign.image_url || null, unsubscribeUrl),
           text: (campaign.name || campaign.subject) + "\n\n" + campaign.body_text + "\n\nYou are receiving this email because you have a TheSparkle account.\nUnsubscribe: " + unsubscribeUrl,
           headers: { "List-Unsubscribe": "<" + unsubscribeUrl + ">", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
         };
