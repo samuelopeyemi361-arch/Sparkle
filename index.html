@@ -10924,6 +10924,10 @@ supabaseClient.auth.onAuthStateChange((event, session)=>{
     "/electricity": "electricity", "/purchases/electricity": "electricity",
     "/cable-tv": "cable", "/cable": "cable", "/purchases/cable-tv": "cable",
     "/education": "education", "/purchases/education": "education",
+    "/waec-results-pin": "education",
+    "/neco-results-pin": "education",
+    "/nabteb-results-pin": "education",
+    "/jamb-pin": "education",
     "/recharge-pin-printing": "rechargepin", "/rechargepin": "rechargepin",
     "/purchases/recharge-pin-printing": "rechargepin",
     "/bulk-sms": "bulkSms", "/purchases/bulk-sms": "bulkSms",
@@ -11091,6 +11095,17 @@ supabaseClient.auth.onAuthStateChange((event, session)=>{
       }
       if (service) {
         openServicePage(service);
+        if (service === "education") {
+          const educationServiceByPath = {
+            "/waec-results-pin":"waec",
+            "/neco-results-pin":"neco",
+            "/nabteb-results-pin":"nabteb",
+            "/jamb-pin":"jamb"
+          };
+          const educationService = educationServiceByPath[path];
+          if (educationService) await sparkleOpenEducationService(educationService,false);
+          else sparkleOpenEducationCatalog(false);
+        }
         if (service === "telegram" && typeof window.sparkleTelegramOpen === "function") window.sparkleTelegramOpen();
         if(path==="/us-number"&&new URLSearchParams(window.location.search).has("service"))void openNumberCategoryRoute();
         return;
