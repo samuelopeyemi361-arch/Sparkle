@@ -30,15 +30,15 @@ function getAdminClient() {
   if (!projectUrl || !serviceKey) throw new Error("Broadcast service is not configured.");
   return createClient(projectUrl, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 }
-function renderEmail(campaignName: string, subject: string, preview: string, bodyText: string, unsubscribeUrl: string | null = null, test = false) {
-  const paragraphs = bodyText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean)
+function renderEmail(preview: string, bodyText: string, unsubscribeUrl: string | null = null, test = false) {
+  const paragraphs = bodyText.split(/\\r?\\n/).map((line) => line.trim()).filter(Boolean)
     .map((line) => '<p style="margin:0 0 14px;line-height:1.7">' + escapeHtml(line) + "</p>").join("");
   const previewBlock = preview ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0">' + escapeHtml(preview) + "</div>" : "";
   const testBanner = test ? '<p style="padding:10px 12px;background:#eff6ff;color:#1d4ed8;border-radius:8px">This is a test message sent only to the Sparkle administrator.</p>' : "";
   const footer = test
     ? '<div style="padding:18px 26px;border-top:1px solid #edf0f5;color:#778197;font-size:12px;line-height:1.6">This is a test email for the Sparkle administrator. Real customer broadcasts include a unique unsubscribe link for each recipient.</div>'
     : '<div style="padding:18px 26px;border-top:1px solid #edf0f5;color:#778197;font-size:12px;line-height:1.6">You are receiving this email because you have a TheSparkle account.<br><a href="' + escapeHtml(unsubscribeUrl || "") + '" style="color:#315fc1">Unsubscribe from broadcast emails</a></div>';
-  return previewBlock + '<div style="margin:0;padding:28px 12px;background:#f4f7fc;font-family:Arial,Helvetica,sans-serif;color:#17233f"><div style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #e5eaf3;border-radius:16px;overflow:hidden"><div style="padding:22px 26px;background:#142b63;color:#fff"><div style="font-size:15px;letter-spacing:1.4px;font-weight:800">TheSparkle</div><div style="font-size:10px;letter-spacing:1.8px;text-transform:uppercase;font-weight:800;color:#a9c3ff;margin-top:16px">Campaign</div><div style="font-size:24px;font-weight:800;line-height:1.25;margin-top:6px;overflow-wrap:anywhere">' + escapeHtml(campaignName) + '</div><div style="font-size:14px;line-height:1.5;margin-top:9px;color:#dbe7ff">' + escapeHtml(subject) + "</div></div><div style=\"padding:26px\">" + testBanner + paragraphs + "</div>" + footer + "</div></div>";
+  return previewBlock + '<div style="margin:0;padding:28px 12px;background:#f4f7fc;font-family:Arial,Helvetica,sans-serif;color:#17233f"><div style="max-width:620px;margin:0 auto;background:#fff;border:1px solid #e5eaf3;border-radius:16px;overflow:hidden"><div style="padding:13px 26px;background:#142b63;color:#fff"><div style="font-size:15px;letter-spacing:1.4px;font-weight:800">TheSparkle</div></div><div style="padding:26px">' + testBanner + paragraphs + '</div>' + footer + '</div></div>';
 }
 async function digest(value: string) {
   const bytes = new TextEncoder().encode(value);
@@ -148,21 +148,21 @@ Deno.serve(async (req: Request) => {
 
     if (action === "send_test") {
       if (!resendKey || !fromHeader) return json({ success: false, error: "Resend is not configured. Add RESEND_API_KEY and BROADCAST_FROM_EMAIL (or SUPPLIER_ALERT_FROM_EMAIL) to Supabase Edge Function secrets." }, 503);
-      const campaignName = clean(body.name, 120), subject = clean(body.subject, 180), bodyText = String(body.body_text ?? "").trim(), preview = clean(body.preview_text, 180);
-      if (!campaignName || !subject || !bodyText || bodyText.length > 12000) return json({ success: false, error: "Enter a campaign name, email subject and message before sending a test." }, 400);
+      const campaignName = clean(body.name, 180), bodyText = String(body.body_text ?? "").trim(), preview = clean(body.preview_text, 180);
+      if (!campaignName || !bodyText || bodyText.length > 12000) return json({ success: false, error: "Enter a campaign name and message before sending a test." }, 400);
       if (!actor.email || !validEmail(actor.email)) return json({ success: false, error: "Your administrator account has no valid email address for the test." }, 400);
-      const html = renderEmail(campaignName, subject, preview, bodyText, null, true);
-      const testText = campaignName + "\n" + subject + "\n\n" + bodyText + "\n\nTEST ONLY — This copy is for the Sparkle administrator. Real customer broadcasts include a unique unsubscribe link for each recipient.";
-      const { response, result } = await resendSingle(actor.email, "TEST — " + subject, html, testText);
+      const html = renderEmail(preview, bodyText, null, true);
+      const testText = campaignName + "\\n\\n" + bodyText + "\\n\\nTEST ONLY — This copy is for the Sparkle administrator. Real customer broadcasts include a unique unsubscribe link for each recipient.";
+      const { response, result } = await resendSingle(actor.email, "TEST — " + campaignName, html, testText);
       if (!response.ok) return json({ success: false, error: clean(result?.message || response.statusText, 400) }, 502);
       return json({ success: true, message: "Test email sent to " + actor.email + ".", providerId: result?.id || null });
     }
 
     if (action === "create") {
       if (!resendKey || !fromHeader) return json({ success: false, error: "Email sending is not configured. Add RESEND_API_KEY and BROADCAST_FROM_EMAIL (or SUPPLIER_ALERT_FROM_EMAIL) to Supabase Edge Function secrets." }, 503);
-      const name = clean(body.name, 120);
-      const subject = clean(body.subject, 180), preview = clean(body.preview_text, 180), bodyText = String(body.body_text ?? "").trim();
-      if (!name || !subject || !bodyText) return json({ success: false, error: "Campaign name, subject and message are required." }, 400);
+      const name = clean(body.name, 180);
+      const subject = name, preview = clean(body.preview_text, 180), bodyText = String(body.body_text ?? "").trim();
+      if (!name || !bodyText) return json({ success: false, error: "Campaign name and message are required." }, 400);
       if (bodyText.length > 12000) return json({ success: false, error: "Message is too long. Keep it under 12,000 characters." }, 400);
 
       const authUsers: any[] = [];
@@ -262,8 +262,8 @@ Deno.serve(async (req: Request) => {
         const unsubscribeUrl = projectUrl + "/functions/v1/sparkle-broadcast?action=unsubscribe&token=" + pref.unsubscribe_token;
         return {
           from: fromHeader, to: [r.email_address], subject: campaign.subject,
-          html: renderEmail(campaign.name || campaign.subject, campaign.subject, campaign.preview_text || "", campaign.body_text, unsubscribeUrl),
-          text: (campaign.name || campaign.subject) + "\n" + campaign.subject + "\n\n" + campaign.body_text + "\n\nYou are receiving this email because you have a TheSparkle account.\nUnsubscribe: " + unsubscribeUrl,
+          html: renderEmail(campaign.preview_text || "", campaign.body_text, unsubscribeUrl),
+          text: (campaign.name || campaign.subject) + "\n\n" + campaign.body_text + "\n\nYou are receiving this email because you have a TheSparkle account.\nUnsubscribe: " + unsubscribeUrl,
           headers: { "List-Unsubscribe": "<" + unsubscribeUrl + ">", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" }
         };
       });
