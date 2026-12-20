@@ -334,6 +334,22 @@ Deno.serve(async (req: Request) => {
     case "p2p_rate":
       // Public clients receive a neutral conversion multiplier only. The live supplier FX rate is server-only.
       return json({ success: true, action, data: { rate_ngn: 1, source: "Sparkle retail pricing" } });
+    case "customer_pricing": {
+      try {
+        const rate = await getP2PBuyRate();
+        return json({
+          success: true,
+          action,
+          data: {
+            conversion_rate: Number(rate.rate_ngn),
+            updated_at: rate.updated_at,
+          },
+        });
+      } catch (error) {
+        console.error("Customer pricing lookup failed", error);
+        return json({ success: false, action, error: "Pricing is temporarily unavailable." }, 502);
+      }
+    }
     case "p2p_rate_internal": {
       try {
         const rate = await getP2PBuyRate();
