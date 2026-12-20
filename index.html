@@ -8247,8 +8247,14 @@ function sparkleHandlePhoneNetworkInput(service,force=false){
     if(status) status.textContent="";
     return;
   }
-  if(detected.network && (!sparkleManualNetworkChoice[service] || force)){
+  const networkMismatch=!!select.value && !!detected.network && select.value!==detected.network;
+  if(detected.network && (!sparkleManualNetworkChoice[service] || force || networkMismatch)){
+    sparkleManualNetworkChoice[service]=false;
     sparkleApplyNetwork(service,detected.network,"auto");
+    if(networkMismatch){
+      const status=document.getElementById(service+"NetworkAutoStatus");
+      if(status) status.textContent="Network corrected to "+detected.network+" based on the phone number.";
+    }
   }else if(!detected.network && !sparkleManualNetworkChoice[service]){
     const status=document.getElementById(service+"NetworkAutoStatus");
     if(status) status.textContent="Network not recognized — please choose it manually.";
@@ -8257,9 +8263,16 @@ function sparkleHandlePhoneNetworkInput(service,force=false){
 function selectNetworkCard(service,network){
   const select=document.getElementById(service+"Network");
   if(!select)return;
-  sparkleManualNetworkChoice[service]=true;
   const detected=sparkleDetectNgNetwork(document.getElementById(service+"Phone")?.value||"");
   sparkleLastDetectedPrefix[service]=detected.prefix;
+  if(detected.network && detected.network!==network){
+    sparkleManualNetworkChoice[service]=false;
+    sparkleApplyNetwork(service,detected.network,"auto");
+    const status=document.getElementById(service+"NetworkAutoStatus");
+    if(status) status.textContent="Network corrected to "+detected.network+" based on the phone number.";
+    return;
+  }
+  sparkleManualNetworkChoice[service]=true;
   sparkleApplyNetwork(service,network,"manual");
 }
 function sparkleInitNetworkAutodetect(){
