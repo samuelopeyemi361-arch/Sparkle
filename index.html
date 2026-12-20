@@ -8792,7 +8792,7 @@ function selectEducationPlanByCode(code){
   if(selection&&selectedEducationPlan)selection.textContent=educationJambPlanLabel(selectedEducationPlan)+" • "+money(selectedEducationPlan._price);
   const button=document.getElementById("educationContinueButton");
   if(button)button.disabled=!(selectedEducationPlan&&educationProfilePhone);
-  if(button&&selectedEducationPlan&&educationProfilePhone)button.textContent="Continue to payment summary";
+  if(button&&selectedEducationPlan)button.textContent=educationProfilePhone?"Continue to payment summary":"Profile phone required";
 }
 function renderEducationDetail(serviceId,plans){
   const fixed=document.getElementById("educationFixedPricePanel");
@@ -8810,10 +8810,10 @@ function renderEducationDetail(serviceId,plans){
   if(jamb)jamb.style.display=serviceId==="jamb"?"block":"none";
   if(profileNotice)profileNotice.style.display="block";
   if(!educationProfilePhone){
-    educationShowError("A valid phone number is missing from your Sparkle profile. Update your phone number in Profile before purchasing an Education PIN.");
-    if(continueButton){continueButton.disabled=true;continueButton.textContent="Profile phone required";}
+    educationShowError("A valid phone number is missing from your Sparkle profile. You can review the price now, but update your phone number in Profile before purchasing.");
     if(selection)selection.textContent="Your saved profile phone number is required for supplier delivery.";
-    return;
+  }else{
+    educationShowError("");
   }
   if(serviceId==="jamb"){
     const box=document.getElementById("educationJambPlans");
@@ -8851,7 +8851,7 @@ function renderEducationDetail(serviceId,plans){
   const price=document.getElementById("educationFixedPrice");
   if(price)price.textContent=money(selectedEducationPlan._price);
   if(selection)selection.textContent="Fixed "+EDUCATION_LABELS[serviceId]+" price confirmed.";
-  if(continueButton){continueButton.disabled=false;continueButton.textContent="Continue to payment summary";}
+  if(continueButton){continueButton.disabled=!educationProfilePhone;continueButton.textContent=educationProfilePhone?"Continue to payment summary":"Profile phone required";}
 }
 async function sparkleOpenEducationService(serviceId,updateUrl=true){
   if(!EDUCATION_PAGE_ROUTES[serviceId])return;
