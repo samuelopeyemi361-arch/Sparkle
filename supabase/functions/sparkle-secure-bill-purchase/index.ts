@@ -247,10 +247,12 @@ Deno.serve(async (req) => {
   const candidates = [catalogue?.plans, catalogue?.data?.plans, catalogue?.data?.data?.plans, catalogue?.result?.plans, catalogue?.results?.plans, Array.isArray(catalogue?.data) ? catalogue.data : null, Array.isArray(catalogue?.result) ? catalogue.result : null, Array.isArray(catalogue?.results) ? catalogue.results : null, Array.isArray(catalogue) ? catalogue : null];
   const plans = candidates.find((x) => Array.isArray(x)) ?? [];
   const chosen = plans.find((p: any) => planCode(p) === selectedPlan || planName(p).toLowerCase() === selectedPlan.toLowerCase());
-  const amount = chosen ? Math.round((planPrice(chosen) + Number.EPSILON) * 100) / 100 : NaN;
+  const supplierPrice = chosen ? planPrice(chosen) : NaN;
+  const educationProfit = isEducation && !isJamb ? 100 : 0;
+  const amount = Number.isFinite(supplierPrice) ? Math.round((supplierPrice + educationProfit + Number.EPSILON) * 100) / 100 : NaN;
   const reviewedAmount = Number(body.amount);
   if (!Number.isFinite(reviewedAmount) || Math.round((reviewedAmount + Number.EPSILON) * 100) / 100 !== amount) {
-    return reply({ success: false, status: "not_started", error: "The selected plan price does not match the live provider price. Refresh plans and review again. No money was deducted." }, 409);
+    return reply({ success: false, status: "not_started", error: "The selected plan price does not match the current Sparkle price. Refresh plans and review again. No money was deducted." }, 409);
   }
   if (!chosen || !Number.isFinite(amount) || amount < 1 || amount > 1000000 || !planName(chosen)) {
     return reply({ success: false, status: "not_started", error: "The selected plan or its current price could not be verified. No money was deducted." }, 409);

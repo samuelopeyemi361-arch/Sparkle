@@ -1221,6 +1221,33 @@ body.dark-mode .earn-user-chip{background:#12264a;border-color:#263f70;color:#a9
 .education-continue-btn:focus-visible{outline:3px solid rgba(15,23,42,.18);outline-offset:2px}
 .education-continue-btn:disabled{background:#94A3B8;color:#F8FAFC;cursor:not-allowed;transform:none}
 #educationError{margin-top:10px}
+
+/* Real service marks displayed as low-opacity watermarks beside the service name. */
+.education-service-card{position:relative;overflow:hidden;min-height:142px;padding:15px 86px 14px 15px}
+.education-service-copy{position:relative;z-index:2;display:block;min-width:0}
+.education-service-card h3,.education-service-card p{position:relative;z-index:2}
+.education-service-card .education-card-action{position:relative;z-index:2;justify-content:flex-start;margin-top:14px}
+.education-service-watermark{position:absolute;z-index:1;right:9px;top:50%;transform:translateY(-50%);width:76px;height:76px;display:grid;place-items:center;pointer-events:none}
+.education-service-watermark img{display:block;width:100%;height:100%;object-fit:contain;opacity:.20;filter:saturate(.82)}
+.education-card-emblem{flex:0 0 58px;width:58px;height:58px;border:0;background:transparent;border-radius:0;padding:0;overflow:visible}
+.education-brand-mark{position:relative;display:inline-grid;place-items:center;flex:0 0 auto;width:58px;height:58px;overflow:hidden;pointer-events:none}
+.education-brand-mark img{position:relative;z-index:2;display:block;width:100%;height:100%;object-fit:contain;opacity:.25;filter:saturate(.82)}
+.education-brand-fallback{position:absolute;inset:0;z-index:1;display:grid;place-items:center;color:#0F172A;font-size:12px;font-weight:950;opacity:.18}
+.education-brand-mark.sparkle-review-watermark-logo{width:66px;height:66px;flex:0 0 66px}
+.education-brand-mark.sparkle-review-watermark-logo img{opacity:.20}
+.education-card-emblem .education-brand-mark{width:58px;height:58px}
+.education-card-emblem .education-brand-mark img{opacity:.26}
+.sparkle-summary-network .sparkle-review-watermark-logo{width:66px;height:66px;flex:0 0 66px;opacity:.20;filter:saturate(.78)}
+.sparkle-summary-network .sparkle-review-watermark-logo[src$="/mtn.svg"]{opacity:.18}
+.sparkle-summary-network .education-brand-mark{flex:0 0 66px;width:66px;height:66px}
+.sparkle-summary-network .education-brand-mark img{opacity:.20}
+.sparkle-summary-network>div{position:relative;z-index:2;min-width:0}
+@media(max-width:700px){
+  .education-service-card{min-height:126px;padding:14px 82px 14px 14px}
+  .education-service-watermark{right:8px;width:70px;height:70px}
+  .education-card-emblem{flex-basis:54px;width:54px;height:54px}
+  .education-card-emblem .education-brand-mark{width:54px;height:54px}
+}
 @media(max-width:700px){.education-checkout-card{padding:0 15px 16px;border-radius:13px}.education-checkout-card:before{margin-left:-15px;margin-right:-15px}.education-card-heading h2{font-size:17px}.education-card-emblem{flex-basis:42px;width:42px;height:42px}.education-form-select,.education-form-input{height:48px;font-size:16px}}
 
 
@@ -4357,10 +4384,22 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
       <div class="network-picker-title">Choose an exam PIN</div>
       <p class="network-picker-subtitle">Select the examination PIN you want. Each service opens its own secure order page.</p>
       <div class="education-service-grid" id="educationServices">
-        <button type="button" class="education-service-card" data-service="waec" onclick="sparkleOpenEducationService('waec')"><h3>WAEC RESULTS PIN</h3><p>WAEC result checker</p><span class="education-card-action">View fixed price <span aria-hidden="true">→</span></span></button>
-        <button type="button" class="education-service-card" data-service="neco" onclick="sparkleOpenEducationService('neco')"><h3>NECO RESULTS PIN</h3><p>NECO result checker</p><span class="education-card-action">View fixed price <span aria-hidden="true">→</span></span></button>
-        <button type="button" class="education-service-card" data-service="nabteb" onclick="sparkleOpenEducationService('nabteb')"><h3>NABTEB RESULTS PIN</h3><p>NABTEB result checker</p><span class="education-card-action">View fixed price <span aria-hidden="true">→</span></span></button>
-        <button type="button" class="education-service-card" data-service="jamb" onclick="sparkleOpenEducationService('jamb')"><h3>JAMB E-PIN</h3><p>UTME and Direct Entry registration</p><span class="education-card-action">View PIN options <span aria-hidden="true">→</span></span></button>
+        <button type="button" class="education-service-card" data-service="waec" onclick="sparkleOpenEducationService('waec')">
+          <span class="education-service-copy"><h3>WAEC RESULTS PIN</h3><p>WAEC result checker</p><span class="education-card-action">View fixed price <span aria-hidden="true">→</span></span></span>
+          <span class="education-service-watermark" aria-hidden="true"><img src="https://waecinternational.org/timetable/images/logo.png" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"></span>
+        </button>
+        <button type="button" class="education-service-card" data-service="neco" onclick="sparkleOpenEducationService('neco')">
+          <span class="education-service-copy"><h3>NECO RESULTS PIN</h3><p>NECO result checker</p><span class="education-card-action">View fixed price <span aria-hidden="true">→</span></span></span>
+          <span class="education-service-watermark" aria-hidden="true"><img src="https://ssceexternal.neco.gov.ng/assets/neco-logo.df6f9256.png" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"></span>
+        </button>
+        <button type="button" class="education-service-card" data-service="nabteb" onclick="sparkleOpenEducationService('nabteb')">
+          <span class="education-service-copy"><h3>NABTEB RESULTS PIN</h3><p>NABTEB result checker</p><span class="education-card-action">View fixed price <span aria-hidden="true">→</span></span></span>
+          <span class="education-service-watermark" aria-hidden="true"><img src="https://nabteb.gov.ng/wp-content/uploads/2021/09/logonew.png" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"></span>
+        </button>
+        <button type="button" class="education-service-card" data-service="jamb" onclick="sparkleOpenEducationService('jamb')">
+          <span class="education-service-copy"><h3>JAMB E-PIN</h3><p>UTME and Direct Entry registration</p><span class="education-card-action">View PIN options <span aria-hidden="true">→</span></span></span>
+          <span class="education-service-watermark" aria-hidden="true"><img src="https://www.nigeriaprivateschools.com/blogimages/JAMB%20LOGO.jpg" alt="" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"></span>
+        </button>
       </div>
     </div>
 
@@ -4373,7 +4412,7 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
             <h2 id="educationFormTitle">Education PIN purchase</h2>
             <p id="educationFormSubtitle">Review the details before continuing.</p>
           </div>
-          <div class="education-card-emblem" aria-hidden="true">✦</div>
+          <div class="education-card-emblem" id="educationServiceEmblem" aria-hidden="true"><span class="education-brand-fallback">PIN</span></div>
         </div>
         <div id="educationFixedPricePanel" style="display:none">
           <div class="education-form-group">
@@ -8777,6 +8816,20 @@ const EDUCATION_LABELS={
   nabteb:"NABTEB Results PIN",
   jamb:"JAMB e-PIN"
 };
+const EDUCATION_LOGOS={
+  waec:"https://waecinternational.org/timetable/images/logo.png",
+  neco:"https://ssceexternal.neco.gov.ng/assets/neco-logo.df6f9256.png",
+  nabteb:"https://nabteb.gov.ng/wp-content/uploads/2021/09/logonew.png",
+  jamb:"https://www.nigeriaprivateschools.com/blogimages/JAMB%20LOGO.jpg"
+};
+function sparkleEducationLogoMarkup(serviceId,extraClass=""){
+  const key=String(serviceId||"").trim().toLowerCase();
+  const src=EDUCATION_LOGOS[key];
+  const label=key==="waec"?"WAEC":key==="neco"?"NECO":key==="nabteb"?"NABTEB":key==="jamb"?"JAMB":"PIN";
+  const fallback='<span class="education-brand-fallback">'+label+'</span>';
+  if(!src)return '<span class="education-brand-mark '+escapeHtml(extraClass)+'">'+fallback+'</span>';
+  return '<span class="education-brand-mark '+escapeHtml(extraClass)+'">'+fallback+'<img src="'+src+'" alt="" aria-hidden="true" loading="eager" decoding="async" referrerpolicy="no-referrer" onerror="this.remove()"></span>';
+}
 function normalizeEducationPhone(value){
   let phone=String(value||"").replace(/\D/g,"");
   if(phone.startsWith("234")&&phone.length===13)phone="0"+phone.slice(3);
@@ -8810,7 +8863,8 @@ async function loadEducationPlans(serviceId=selectedEducationService){
     const price=educationNumber(item?.api_price??item?.apiPrice??item?.sparkle_price??item?.selling_price??item?.sellingPrice??item?.cost??normalPrice);
     const name=item?.displayName||item?.display_name||item?.name||item?.label||item?.title||item?.package_name||item?.packageName||item?.plan_name||item?.planName||item?.description||"";
     if(!String(value).trim()||!String(name).trim()||!Number.isFinite(price)||price<=0)return null;
-    return {...item,_value:String(value),_price:price,_normalPrice:normalPrice||price,_name:String(name).trim()};
+    const sparkleProfit=serviceId==="jamb"?0:100;
+    return {...item,_value:String(value),_supplierPrice:price,_price:price+sparkleProfit,_normalPrice:normalPrice||price,_name:String(name).trim()};
   }).filter(Boolean);
   educationPlansCache[serviceId]=plans;
   return plans;
@@ -8875,6 +8929,8 @@ function renderEducationDetail(serviceId,plans){
   const jambSelect=document.getElementById("educationJambPlanSelect");
   const jambCode=document.getElementById("educationJambProfileCode");
   const directEntryNote=document.getElementById("educationDirectEntryNote");
+  const serviceEmblem=document.getElementById("educationServiceEmblem");
+  if(serviceEmblem)serviceEmblem.innerHTML=sparkleEducationLogoMarkup(serviceId,"education-form-watermark");
   if(title)title.textContent=EDUCATION_LABELS[serviceId]||"Education PIN";
   if(description)description.textContent=serviceId==="jamb"
     ?"Select the JAMB registration option and enter the candidate's profile code."
@@ -9737,7 +9793,7 @@ async function showPurchaseSummary(service){
   const networkMark={mtn:"mtn",airtel:"at",glo:"glo",nine:"9m",cable:"TV",education:"PIN"}[networkKey];
   const summaryLabel=service==="data"?"Data purchase":service==="airtime"?"Airtime purchase":service==="education"?"Education PIN purchase":"Cable TV subscription";
   const topupReview=service==="airtime"||service==="data";
-  const networkLogo=topupReview?sparkleNetworkLogoMarkup(p.network):'<span class="network-card-logo '+networkKey+'">'+networkMark+'</span>';
+  const networkLogo=topupReview?sparkleNetworkLogoMarkup(p.network,"sparkle-review-watermark-logo"):service==="education"?sparkleEducationLogoMarkup(p.serviceID,"sparkle-review-watermark-logo"):'<span class="network-card-logo '+networkKey+'">'+networkMark+'</span>';
   const summaryMarkup=`
     ${topupReview?'<div class="sparkle-airtime-data-review"><div class="sparkle-review-kicker"><span aria-hidden="true">✓</span> SECURE PURCHASE REVIEW</div>':""}
     <div class="sparkle-summary-network">${networkLogo}<div><div class="sparkle-summary-network-name">${escapeHtml(p.network||p.service)}</div><div class="sparkle-summary-network-label">${summaryLabel}</div></div></div>
