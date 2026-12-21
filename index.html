@@ -2825,8 +2825,8 @@ a.tx.sparkle-tx-row:focus-visible{outline:2px solid #0b5cff;outline-offset:2px}
 #sparkle-login-welcome-modal{position:fixed;inset:0;z-index:100006;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(9,20,43,.26);backdrop-filter:none;-webkit-backdrop-filter:none;pointer-events:auto}
 #sparkle-login-welcome-modal.is-open{display:flex}
 #sparkle-login-welcome-modal .sparkle-welcome-card{pointer-events:auto;position:relative;box-sizing:border-box;width:min(100%,390px);max-height:calc(100dvh - 32px);overflow:auto;padding:24px 22px 17px;border:1px solid rgba(255,255,255,.92);border-radius:24px;background:linear-gradient(145deg,#fff 0%,#f6f8fd 100%);box-shadow:0 20px 58px rgba(4,16,43,.24),0 2px 8px rgba(4,16,43,.08);color:#142344;text-align:center}
-#sparkle-login-welcome-modal .sparkle-welcome-mark{display:grid;place-items:center;width:44px;height:44px;margin:0 auto 15px;border:1px solid #dbe6ff;border-radius:50%;background:linear-gradient(145deg,#f4f7ff,#e4ecff);color:#1756ce;font-size:21px;font-weight:950;box-shadow:0 5px 13px rgba(24,70,150,.12)}
-#sparkle-login-welcome-modal .sparkle-welcome-eyebrow{margin:0 0 7px;color:#315fc1;font-size:9px;font-weight:900;letter-spacing:1.35px;text-transform:uppercase}
+#sparkle-login-welcome-modal .sparkle-welcome-christmas{position:absolute;top:8px;right:10px;display:flex;align-items:center;gap:2px;font-size:19px;line-height:1;pointer-events:none;filter:drop-shadow(0 2px 3px rgba(20,40,80,.12))}
+
 #sparkle-login-welcome-modal .sparkle-welcome-title{margin:0 0 10px;color:#101d35;font-size:clamp(20px,4.6vw,23px);line-height:1.23;font-weight:900;letter-spacing:-.55px;overflow-wrap:anywhere}
 #sparkle-login-welcome-modal .sparkle-welcome-copy{margin:0 auto 19px;max-width:310px;color:#56657d;font-size:13px;line-height:1.55;font-weight:450}
 #sparkle-login-welcome-modal .sparkle-welcome-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;align-items:stretch}
@@ -13452,10 +13452,9 @@ async function sparkleAdminDeleteNumberRate(id){if(!confirm('Delete this manual 
 <!-- Compact Sparkle login welcome -->
 <div id="sparkle-login-welcome-modal" aria-hidden="true">
   <section class="sparkle-welcome-card" role="dialog" aria-modal="true" aria-labelledby="sparkle-login-welcome-title" aria-describedby="sparkle-login-welcome-copy">
-    <div class="sparkle-welcome-mark" aria-hidden="true">✦</div>
-    <p class="sparkle-welcome-eyebrow">Share the Sparkle. Earn rewards.</p>
-    <h2 class="sparkle-welcome-title" id="sparkle-login-welcome-title">Welcome to Sparkle, <span id="sparkle-login-welcome-name">there</span>!</h2>
-    <p class="sparkle-welcome-copy" id="sparkle-login-welcome-copy">Invite your friends to join TheSparkle and earn <strong>5% referral commission</strong> on each friend’s first successful purchase. Share your referral code and get rewarded when they make their first purchase. Start earning together!</p>
+    <div class="sparkle-welcome-christmas" aria-hidden="true">🎄❄️</div>
+    <h2 class="sparkle-welcome-title" id="sparkle-login-welcome-title">Welcome to Sparkle!</h2>
+    <p class="sparkle-welcome-copy" id="sparkle-login-welcome-copy">Invite your friends to join TheSparkle and earn <strong>5% referral commission</strong> on each friend’s first successful purchase. Share your referral code and get rewarded.</p>
     <div class="sparkle-welcome-actions">
       <button type="button" class="sparkle-welcome-action" id="sparkle-login-welcome-referrals">Refer a Friend <span aria-hidden="true">↗</span></button>
       <button type="button" class="sparkle-welcome-action close-action" id="sparkle-login-welcome-later">OK</button>
@@ -13473,10 +13472,6 @@ async function sparkleAdminDeleteNumberRate(id){if(!confirm('Delete this manual 
   }
   window.sparkleShowLoginWelcome=function(user,preferredName){
     if(window.__sparkleOnboardingInProgress)return;
-    const profileName=String(preferredName||"").trim()||(document.getElementById("userName")?.textContent||"").trim();
-    const fallbackName=user?.user_metadata?.first_name||user?.user_metadata?.full_name||user?.email?.split("@")?.[0]||"there";
-    const name=profileName&&profileName!=="User"?profileName:fallbackName;
-    document.getElementById("sparkle-login-welcome-name").textContent=name;
     overlay.classList.add("is-open");
     overlay.setAttribute("aria-hidden","false");
     document.getElementById("sparkle-login-welcome-referrals")?.focus({preventScroll:true});
