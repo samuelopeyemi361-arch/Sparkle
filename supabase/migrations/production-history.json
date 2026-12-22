@@ -1,8 +1,8 @@
 {
   "source": "supabase_migrations.schema_migrations",
-  "captured_at": "2026-12-22T06:35:34.409Z",
+  "captured_at": "2026-12-22T06:36:42.190Z",
   "project_ref": "dcuvhtpqwyljsudzirxg",
-  "applied_count": 75,
+  "applied_count": 76,
   "note": "Production migration-history snapshot. Update this manifest whenever a new migration is applied.",
   "migrations": [
     {
@@ -304,6 +304,10 @@
     {
       "version": "20261222074000",
       "name": "harden_wallet_amount_settlement"
+    },
+    {
+      "version": "20261222080500",
+      "name": "require_exact_cents_for_admin_wallet_adjustment"
     }
   ]
 }
