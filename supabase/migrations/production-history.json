@@ -1,8 +1,8 @@
 {
   "source": "supabase_migrations.schema_migrations",
-  "captured_at": "2026-12-20",
+  "captured_at": "2026-12-22T06:35:34.409Z",
   "project_ref": "dcuvhtpqwyljsudzirxg",
-  "applied_count": 74,
+  "applied_count": 75,
   "note": "Production migration-history snapshot. Update this manifest whenever a new migration is applied.",
   "migrations": [
     {
@@ -300,6 +300,10 @@
     {
       "version": "20261220062910",
       "name": "sparkle_broadcast_image_owner_only"
+    },
+    {
+      "version": "20261222074000",
+      "name": "harden_wallet_amount_settlement"
     }
   ]
 }
