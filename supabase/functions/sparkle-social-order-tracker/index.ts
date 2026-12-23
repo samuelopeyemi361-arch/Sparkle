@@ -412,9 +412,61 @@ async function saveDataTrackingState(admin: any, tx: any, provider: any, state: 
   if (saved.error) throw new Error(saved.error.message);
   return true;
 }
+async function flagDataManualReview(
+  admin: any,
+  tx: any,
+  provider: any,
+  issue: string,
+  httpStatus = 0,
+  countAttempt = false,
+) {
+  const latest = await admin.from("wallet_transactions")
+    .select("metadata,status")
+    .eq("id", tx.id)
+    .eq("status", "pending")
+    .maybeSingle();
+  if (latest.error) throw new Error(latest.error.message);
+  if (!latest.data) return false;
+  const base = latest.data.metadata && typeof latest.data.metadata === "object"
+    ? latest.data.metadata : {};
+  const now = new Date();
+  const currentAttempts = Math.max(0, Number(base.dataTrackingAttempts || 0));
+  const metadata = {
+    ...base,
+    ...(provider && typeof provider === "object" ? { provider_check: provider } : {}),
+    dataTrackingState: "needs_review",
+    dataTrackingIssue: issue,
+    dataTrackingManualReview: true,
+    dataTrackingManualReviewAt: base.dataTrackingManualReviewAt || now.toISOString(),
+    dataTrackingAttempts: currentAttempts + (countAttempt ? 1 : 0),
+    dataTrackingLastCheckedAt: now.toISOString(),
+    dataTrackingLastHttpStatus: httpStatus || null,
+    dataTrackingLeaseUntil: null,
+    // This is a safety backstop. The sticky manual-review flag below prevents
+    // further supplier checks until an administrator explicitly resumes them.
+    dataNextCheckAt: new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+  };
+  const saved = await admin.from("wallet_transactions")
+    .update({ metadata })
+    .eq("id", tx.id)
+    .eq("status", "pending");
+  if (saved.error) throw new Error(saved.error.message);
+  return true;
+}
+
 async function processPendingDataOrder(admin: any, tx: any, gsubzKey: string) {
   const meta: Record<string, any> = tx.metadata || {};
   const reference = str(tx.reference);
+
+  // Once a Data order reaches manual review, do not keep querying GSubz every
+  // minute or every 15 minutes. Only an administrator should resume tracking.
+  if (meta.dataTrackingManualReview === true) {
+    await flagDataManualReview(
+      admin, tx, null,
+      str(meta.dataTrackingIssue) || "This Data order is paused for manual reconciliation.",
+    );
+    return "needs_review";
+  }
   if (!/^SPK-DT-[A-Za-z0-9_-]{8,100}$/i.test(reference)
       || lowerText(meta.provider || "gsubz") !== "gsubz") {
     await saveDataTrackingState(admin, tx, null, "needs_review", "Missing or invalid GSubz data-order reference", 5 * 60_000);
@@ -423,6 +475,7 @@ async function processPendingDataOrder(admin: any, tx: any, gsubzKey: string) {
 
   let response: Response;
   let provider: any = null;
+  let verificationReference = reference;
   try {
     const form = new FormData();
     form.append("api", gsubzKey);
@@ -435,6 +488,23 @@ async function processPendingDataOrder(admin: any, tx: any, gsubzKey: string) {
     });
     const raw = await response.text();
     try { provider = JSON.parse(raw); } catch { provider = { raw: raw.slice(0, 400) }; }
+
+    // GSubz callback/status records can expose only the first 36 characters
+    // of older Sparkle requestIDs. Try that exact prefix before transactionID.
+    if (gsubzLookupNotFound(provider, response.status) && reference.length > 36) {
+      verificationReference = reference.slice(0, 36);
+      const shortForm = new FormData();
+      shortForm.append("api", gsubzKey);
+      shortForm.append("requestID", verificationReference);
+      response = await fetch("https://api.gsubz.com/api/verify/", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + gsubzKey, Accept: "application/json" },
+        body: shortForm,
+        signal: AbortSignal.timeout(15_000),
+      });
+      const shortRaw = await response.text();
+      try { provider = JSON.parse(shortRaw); } catch { provider = { raw: shortRaw.slice(0, 400) }; }
+    }
 
     const savedTransactionId = str(meta.provider_transaction_id
       ?? meta.providerTransactionID
@@ -454,10 +524,22 @@ async function processPendingDataOrder(admin: any, tx: any, gsubzKey: string) {
       try { provider = JSON.parse(retryRaw); } catch { provider = { raw: retryRaw.slice(0, 400) }; }
     }
   } catch (error) {
+    const nextAttempt = Math.max(0, Number(meta.dataTrackingAttempts || 0)) + 1;
+    const reason = error instanceof Error
+      ? error.message.slice(0, 180)
+      : "GSubz status request timed out";
+    if (nextAttempt >= 20) {
+      await flagDataManualReview(
+        admin, tx, provider,
+        "GSubz could not return a final status after 20 checks. " + reason,
+        0, true,
+      );
+      return "needs_review";
+    }
     await saveDataTrackingState(
       admin, tx, provider, "retrying",
-      error instanceof Error ? error.message.slice(0, 180) : "GSubz status request timed out",
-      pendingDataRetryDelay(Number(meta.dataTrackingAttempts || 0) + 1)
+      reason,
+      pendingDataRetryDelay(nextAttempt)
     );
     return "retrying";
   }
@@ -484,9 +566,22 @@ async function processPendingDataOrder(admin: any, tx: any, gsubzKey: string) {
       : !response.ok
         ? "GSubz verification returned HTTP " + response.status + "."
         : "GSubz has not returned a definitive final status (" + (status || "unknown") + ").";
+    const checkedProvider = {
+      ...(provider && typeof provider === "object" ? provider : {}),
+      provider_check_reference: verificationReference,
+    };
+    const nextAttempt = Math.max(0, Number(meta.dataTrackingAttempts || 0)) + 1;
+    if (nextAttempt >= 20) {
+      await flagDataManualReview(
+        admin, tx, checkedProvider,
+        "GSubz did not provide a verifiable final Data status after 20 checks. " + reason,
+        response.status, true,
+      );
+      return "needs_review";
+    }
     await saveDataTrackingState(
-      admin, tx, provider, "retrying", reason,
-      pendingDataRetryDelay(Number(meta.dataTrackingAttempts || 0) + 1), response.status
+      admin, tx, checkedProvider, "retrying", reason,
+      pendingDataRetryDelay(nextAttempt), response.status
     );
     return "retrying";
   }
@@ -501,6 +596,7 @@ async function processPendingDataOrder(admin: any, tx: any, gsubzKey: string) {
     p_metadata: {
       ...meta,
       provider_check: provider,
+      provider_check_reference: verificationReference,
       dataTrackingState: success ? "completed" : "refunded",
       dataTrackingLastCheckedAt: new Date().toISOString(),
       dataTrackingLastHttpStatus: response.status,
