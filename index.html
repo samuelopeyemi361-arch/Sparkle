@@ -9500,13 +9500,25 @@ function openRechargePinHistoryOrder(index){
   if(!order)return;
   openRechargePinOrderSheet(order,0,true);
 }
+function rechargePinOrderPageSize(){return 14;}
+function rechargePinDisplayValue(value){
+  const raw=String(value||"").trim();
+  if(!raw)return "—";
+  const digits=raw.replace(/[\s-]/g,"");
+  if(/^\d{12,24}$/.test(digits))return digits.match(/.{1,4}/g).join("-");
+  return raw;
+}
+function rechargePinLoadValue(item){
+  const digits=String(item?.pin||"").replace(/\D/g,"");
+  return digits?"*311*"+digits+"#":"—";
+}
 function openRechargePinOrderSheet(order,pageIndex=0,isHistory=false){
   if(!order||!Array.isArray(order.pins)||!order.pins.length){
     alert("This saved order does not contain printable PIN details.");
     return;
   }
   window.sparkleRechargePinActiveOrder=order;
-  window.sparkleRechargePinImagePage=Math.max(0,Math.min(Number(pageIndex)||0,Math.ceil(order.pins.length/8)-1));
+  window.sparkleRechargePinImagePage=Math.max(0,Math.min(Number(pageIndex)||0,Math.ceil(order.pins.length/rechargePinOrderPageSize())-1));
   window.sparkleRechargePinIsHistory=Boolean(isHistory);
   const screen=document.getElementById("sparkle-purchase-summary-screen");
   const content=document.getElementById("sparkle-summary-screen-content");
@@ -9520,7 +9532,7 @@ function openRechargePinOrderSheet(order,pageIndex=0,isHistory=false){
     window.sparkleSummaryBaseUrl=window.location.pathname+window.location.hash;
     try{if(new URLSearchParams(window.location.search).get("page")!=="confirm")window.history.pushState({sparklePurchaseReview:true},"",window.location.pathname+"?page=confirm"+window.location.hash);}catch(e){}
   }
-  if(title)title.textContent="Your Sparkle PIN templates";
+  if(title)title.textContent="Your Recharge PINs";
   content.innerHTML=renderRechargePinVoucherMarkup(order,window.sparkleRechargePinImagePage);
   screen.classList.add("is-open");
   screen.setAttribute("aria-hidden","false");
@@ -9528,7 +9540,7 @@ function openRechargePinOrderSheet(order,pageIndex=0,isHistory=false){
 }
 function renderRechargePinVoucherMarkup(order,pageIndex){
   const pins=order.pins||[];
-  const pageSize=8;
+  const pageSize=rechargePinOrderPageSize();
   const pageCount=Math.max(1,Math.ceil(pins.length/pageSize));
   const page=Math.max(0,Math.min(Number(pageIndex)||0,pageCount-1));
   const begin=page*pageSize;
@@ -9538,61 +9550,58 @@ function renderRechargePinVoucherMarkup(order,pageIndex){
   const created=rechargePinDateLabel(order.created_at);
   const amount=Number(order.amount||0);
   let html='<style>'
-    +'.sparkle-pin-voucher{overflow:hidden;border:1px solid #dce6fb;border-radius:20px;background:#fff;box-shadow:0 12px 34px rgba(21,53,122,.10);color:#172b55}'
-    +'.sparkle-pin-voucher-hero{padding:22px 20px 18px;background:linear-gradient(125deg,#0c1d4c 0%,#1e50bd 58%,#7054df 100%);color:#fff}'
-    +'.sparkle-pin-voucher-brand{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:900;letter-spacing:1.4px}'
-    +'.sparkle-pin-voucher-star{width:27px;height:27px;display:grid;place-items:center;border-radius:9px;background:rgba(255,255,255,.16);font-size:17px}'
-    +'.sparkle-pin-voucher-kicker{margin-top:22px;font-size:10px;font-weight:800;letter-spacing:1.8px;opacity:.78}'
-    +'.sparkle-pin-voucher-hero h2{margin:6px 0 5px;font-size:23px;line-height:1.15;color:#fff;font-weight:900;letter-spacing:.2px}'
-    +'.sparkle-pin-voucher-hero p{margin:0;color:rgba(255,255,255,.84);font-size:12px}'
-    +'.sparkle-pin-voucher-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:15px 0 0}'
-    +'.sparkle-pin-voucher-meta>div{padding:10px;border:1px solid rgba(255,255,255,.16);border-radius:11px;background:rgba(255,255,255,.10);min-width:0}'
-    +'.sparkle-pin-voucher-meta span{display:block;font-size:9px;letter-spacing:.9px;text-transform:uppercase;color:rgba(255,255,255,.7)}'
-    +'.sparkle-pin-voucher-meta strong{display:block;margin-top:4px;color:#fff;font-size:12px;overflow-wrap:anywhere}'
-    +'.sparkle-pin-voucher-body{padding:15px;background:#f5f8ff}'
-    +'.sparkle-pin-voucher-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}'
-    +'.sparkle-pin-voucher-card{position:relative;overflow:hidden;padding:13px 12px 12px;border:1px solid #dce6f6;border-radius:15px;background:linear-gradient(145deg,#fff,#f9fbff);box-shadow:0 4px 13px rgba(21,53,122,.05);min-width:0}'
-    +'.sparkle-pin-voucher-card:before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:linear-gradient(180deg,#2763df,#7957e8)}'
-    +'.sparkle-pin-voucher-card-top{display:flex;align-items:center;justify-content:space-between;gap:5px}'
-    +'.sparkle-pin-voucher-card-top span:first-child{font-size:9px;color:#71809d;font-weight:800;letter-spacing:.8px}'
-    +'.sparkle-pin-voucher-value{padding:5px 7px;border-radius:8px;background:#e9efff;color:#2149a4;font-size:10px;font-weight:900;white-space:nowrap}'
-    +'.sparkle-pin-voucher-label{margin-top:14px;color:#7887a3;font-size:9px;font-weight:900;letter-spacing:1.1px}'
-    +'.sparkle-pin-voucher-number{margin-top:4px;color:#142c63;font-size:clamp(14px,4vw,19px);font-weight:900;line-height:1.35;overflow-wrap:anywhere;letter-spacing:.35px}'
-    +'.sparkle-pin-voucher-serial{margin-top:11px;padding-top:9px;border-top:1px dashed #d5dfef;color:#657493;font-size:10px;line-height:1.45;overflow-wrap:anywhere}'
-    +'.sparkle-pin-voucher-serial b{display:block;margin-bottom:3px;font-size:8px;letter-spacing:1px;color:#8592aa}'
-    +'.sparkle-pin-voucher-card-actions{display:flex;justify-content:flex-end;margin-top:8px}'
-    +'.sparkle-pin-voucher-card-actions button{border:0;background:transparent;color:#2854b5;font-size:10px;font-weight:800;padding:3px 0}'
-    +'.sparkle-pin-voucher-footer{padding:12px 15px;background:#fff;color:#8491a8;font-size:10px;line-height:1.5;text-align:center;border-top:1px solid #edf1f8}'
-    +'.sparkle-pin-voucher-page{display:flex;align-items:center;justify-content:center;gap:12px;margin:13px 0}'
-    +'.sparkle-pin-voucher-page button{border:1px solid #d8e2f5;border-radius:10px;background:#fff;color:#214797;padding:8px 11px;font-size:11px;font-weight:800}'
-    +'.sparkle-pin-voucher-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-top:12px}'
-    +'.sparkle-pin-voucher-actions button{border:0;border-radius:12px;padding:13px 9px;font-size:12px;font-weight:900;color:#fff;background:linear-gradient(135deg,#1747ab,#5c53d8);box-shadow:0 7px 16px rgba(35,73,169,.16)}'
-    +'.sparkle-pin-voucher-actions .sparkle-pin-done{grid-column:1/-1;background:#eef2f9;color:#263b67;box-shadow:none;border:1px solid #dce4f1}'
-    +'@media(max-width:390px){.sparkle-pin-voucher-grid{grid-template-columns:1fr}.sparkle-pin-voucher-hero h2{font-size:21px}}'
+    +'.sparkle-pin-voucher{overflow:hidden;border:1px solid #dce3ec;border-radius:12px;background:#fff;color:#111827}'
+    +'.sparkle-pin-voucher-head{padding:10px 12px;border-bottom:1px solid #e5e7eb;background:#fff}'
+    +'.sparkle-pin-voucher-head strong{display:block;color:#111827;font-size:12px;font-weight:900;letter-spacing:.5px}'
+    +'.sparkle-pin-voucher-head span{display:block;margin-top:3px;color:#6b7280;font-size:10px;line-height:1.4}'
+    +'.sparkle-pin-voucher-body{padding:10px;background:#fff}'
+    +'.sparkle-pin-voucher-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;border-top:1px dashed #9ca3af;border-left:1px dashed #9ca3af}'
+    +'.sparkle-pin-voucher-card{min-width:0;overflow:hidden;padding:8px 8px 7px;border-right:1px dashed #9ca3af;border-bottom:1px dashed #9ca3af;background:#fff;color:#111827}'
+    +'.sparkle-pin-voucher-card-top{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:8px;line-height:1.2}'
+    +'.sparkle-pin-voucher-card-top span:first-child{font-weight:700;color:#111827;letter-spacing:.3px}'
+    +'.sparkle-pin-voucher-value{font-weight:900;color:#000;white-space:nowrap}'
+    +'.sparkle-pin-voucher-pin{display:flex;align-items:baseline;gap:5px;margin-top:6px;min-width:0}'
+    +'.sparkle-pin-voucher-pin label,.sparkle-pin-voucher-row label{flex:0 0 auto;color:#6b7280;font-size:8px;font-weight:700}'
+    +'.sparkle-pin-voucher-number{min-width:0;color:#000;font-size:12px;font-weight:900;line-height:1.2;letter-spacing:.15px;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}'
+    +'.sparkle-pin-voucher-row{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin-top:4px;min-width:0;color:#111827;font-size:8px;line-height:1.25}'
+    +'.sparkle-pin-voucher-row span{min-width:0;text-align:right;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}'
+    +'.sparkle-pin-voucher-card-actions{display:flex;justify-content:flex-end;margin-top:3px}'
+    +'.sparkle-pin-voucher-card-actions button{border:0;background:transparent;color:#344f86;font-size:9px;font-weight:800;padding:2px 0}'
+    +'.sparkle-pin-voucher-page{display:flex;align-items:center;justify-content:center;gap:10px;margin:11px 0}'
+    +'.sparkle-pin-voucher-page button{border:1px solid #d8e0ea;border-radius:8px;background:#fff;color:#243b64;padding:7px 10px;font-size:10px;font-weight:800}'
+    +'.sparkle-pin-voucher-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}'
+    +'.sparkle-pin-voucher-actions button{border:0;border-radius:9px;padding:11px 8px;font-size:11px;font-weight:850;color:#fff;background:#183f9e}'
+    +'.sparkle-pin-voucher-actions .sparkle-pin-print-now{grid-column:1/-1;background:#101828}'
+    +'.sparkle-pin-voucher-actions .sparkle-pin-done{grid-column:1/-1;background:#eef2f7;color:#263b5e;border:1px solid #dce3ec}'
+    +'.sparkle-pin-voucher-note{margin-top:8px;color:#6b7280;font-size:9px;line-height:1.45}'
+    +'@media(max-width:390px){.sparkle-pin-voucher-body{padding:7px}.sparkle-pin-voucher-card{padding:7px 6px}.sparkle-pin-voucher-number{font-size:10px}.sparkle-pin-voucher-row,.sparkle-pin-voucher-card-top,.sparkle-pin-voucher-pin label,.sparkle-pin-voucher-row label{font-size:7px}}'
     +'</style>';
   html+='<div class="sparkle-pin-voucher">';
-  html+='<div class="sparkle-pin-voucher-hero"><div class="sparkle-pin-voucher-brand"><span class="sparkle-pin-voucher-star">✦</span> SPARKLE <span style="margin-left:auto;font-size:9px;letter-spacing:.8px;opacity:.72">THE SPARKLE</span></div>';
-  html+='<div class="sparkle-pin-voucher-kicker">PREMIUM RECHARGE CARD PRINT SHEET</div><h2>'+escapeHtml(network)+' RECHARGE CARDS</h2><p>Print-ready PIN and serial templates from your Sparkle order.</p>';
-  html+='<div class="sparkle-pin-voucher-meta"><div><span>Network</span><strong>'+escapeHtml(network)+'</strong></div><div><span>Value per card</span><strong>'+money(denomination)+'</strong></div><div><span>Quantity</span><strong>'+pins.length+' cards</strong></div><div><span>Order date</span><strong>'+escapeHtml(created)+'</strong></div></div></div>';
-  html+='<div class="sparkle-pin-voucher-body"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:0 0 12px"><strong style="font-size:12px;color:#263c6a">Your PIN cards</strong><span style="font-size:10px;color:#7b89a4">Showing '+(begin+1)+'–'+(begin+visible.length)+' of '+pins.length+'</span></div><div class="sparkle-pin-voucher-grid">';
+  html+='<div class="sparkle-pin-voucher-head"><strong>THESPARKLE · '+escapeHtml(network)+' RECHARGE PIN SHEET</strong><span>₦'+denomination.toLocaleString("en-NG")+' per card · '+pins.length+' PINs · Purchased '+escapeHtml(created)+'</span></div>';
+  html+='<div class="sparkle-pin-voucher-body"><div class="sparkle-pin-voucher-grid">';
   visible.forEach((item,index)=>{
     const fullIndex=begin+index;
-    html+='<article class="sparkle-pin-voucher-card"><div class="sparkle-pin-voucher-card-top"><span>CARD '+String(fullIndex+1).padStart(3,"0")+'</span><span class="sparkle-pin-voucher-value">'+money(denomination)+'</span></div>';
-    html+='<div class="sparkle-pin-voucher-label">RECHARGE PIN</div><div class="sparkle-pin-voucher-number">'+escapeHtml(item.pin)+'</div>';
-    html+='<div class="sparkle-pin-voucher-serial"><b>SERIAL NUMBER</b>'+escapeHtml(item.sn)+'</div>';
+    const serial=String(item.sn||"").trim()||"—";
+    const pin=rechargePinDisplayValue(item.pin);
+    const load=rechargePinLoadValue(item);
+    html+='<article class="sparkle-pin-voucher-card"><div class="sparkle-pin-voucher-card-top"><span>THESPARKLE</span><span class="sparkle-pin-voucher-value">'+escapeHtml(network)+' ₦'+denomination.toLocaleString("en-NG")+'</span></div>';
+    html+='<div class="sparkle-pin-voucher-pin"><label>PIN</label><strong class="sparkle-pin-voucher-number">'+escapeHtml(pin)+'</strong></div>';
+    html+='<div class="sparkle-pin-voucher-row"><label>S/N</label><span>'+escapeHtml(serial)+'</span></div>';
+    html+='<div class="sparkle-pin-voucher-row"><label>Load</label><span>'+escapeHtml(load)+'</span></div>';
+    html+='<div class="sparkle-pin-voucher-row"><label>Date</label><span>'+escapeHtml(created)+'</span></div>';
     html+='<div class="sparkle-pin-voucher-card-actions"><button type="button" onclick="copyRechargePinField('+fullIndex+',\'pin\')">Copy PIN</button></div></article>';
   });
   html+='</div><div class="sparkle-pin-voucher-page">';
-  if(pageCount>1)html+='<button type="button" onclick="changeRechargePinImagePage(-1)" '+(page===0?'disabled':'')+'>Previous</button><span style="font-size:11px;color:#677894;font-weight:800">Page '+(page+1)+' of '+pageCount+'</span><button type="button" onclick="changeRechargePinImagePage(1)" '+(page===pageCount-1?'disabled':'')+'>Next</button>';
-  html+='</div><div style="margin-top:8px;padding:11px;border-radius:11px;background:#eaf0ff;color:#536789;font-size:10px;line-height:1.5">Order reference: <strong style="color:#263e76">'+escapeHtml(order.request_id||"—")+'</strong><br>Wallet charge: <strong style="color:#263e76">'+money(amount)+'</strong> · All '+pins.length+' PINs are included in the PDF download.</div>';
-  html+='<div class="sparkle-pin-voucher-actions"><button id="sparkleRechargePinPdfButton" type="button" onclick="downloadRechargePinPdf()">↓ Download PDF</button><button type="button" onclick="downloadRechargePinImage()">↓ Download image</button><button type="button" class="sparkle-pin-done" onclick="sparkleFinishRechargePinFlow()">Done</button></div></div>';
-  html+='<div class="sparkle-pin-voucher-footer">Generated from your Sparkle account · Keep PINs and serial numbers secure<br>TheSparkle.com.ng</div></div>';
+  if(pageCount>1)html+='<button type="button" onclick="changeRechargePinImagePage(-1)" '+(page===0?'disabled':'')+'>Previous</button><span style="font-size:10px;color:#677894;font-weight:800">Page '+(page+1)+' of '+pageCount+'</span><button type="button" onclick="changeRechargePinImagePage(1)" '+(page===pageCount-1?'disabled':'')+'>Next</button>';
+  html+='</div><div class="sparkle-pin-voucher-note">Order reference: <strong>'+escapeHtml(order.request_id||"—")+'</strong> · Wallet charge: <strong>'+money(amount)+'</strong>. The full order is included when you print or download the PDF.</div>';
+  html+='<div class="sparkle-pin-voucher-actions"><button class="sparkle-pin-print-now" type="button" onclick="printRechargePinOrder()">Print / Save PDF</button><button id="sparkleRechargePinPdfButton" type="button" onclick="downloadRechargePinPdf()">Download PDF</button><button type="button" onclick="downloadRechargePinImage()">Download image</button><button type="button" class="sparkle-pin-done" onclick="sparkleFinishRechargePinFlow()">Done</button></div></div>';
+  html+='<div style="padding:7px 10px;border-top:1px solid #e5e7eb;color:#6b7280;font-size:9px;text-align:center">Keep your recharge PINs and serial numbers secure · TheSparkle.com.ng</div></div>';
   return html;
 }
 function changeRechargePinImagePage(direction){
   const order=window.sparkleRechargePinActiveOrder;
   if(!order)return;
-  const max=Math.max(0,Math.ceil(order.pins.length/8)-1);
+  const max=Math.max(0,Math.ceil(order.pins.length/rechargePinOrderPageSize())-1);
   const next=Math.max(0,Math.min(max,(Number(window.sparkleRechargePinImagePage)||0)+Number(direction||0)));
   openRechargePinOrderSheet(order,next,window.sparkleRechargePinIsHistory);
 }
@@ -9608,55 +9617,91 @@ function copyRechargePinField(index,field){
     input.remove();
   }
 }
-function roundRechargePinRect(ctx,x,y,width,height,radius,fill,stroke){
-  ctx.beginPath();ctx.moveTo(x+radius,y);ctx.lineTo(x+width-radius,y);ctx.quadraticCurveTo(x+width,y,x+width,y+radius);
-  ctx.lineTo(x+width,y+height-radius);ctx.quadraticCurveTo(x+width,y+height,x+width-radius,y+height);
-  ctx.lineTo(x+radius,y+height);ctx.quadraticCurveTo(x,y+height,x,y+height-radius);ctx.lineTo(x,y+radius);ctx.quadraticCurveTo(x,y,x+radius,y);
-  if(fill){ctx.fillStyle=fill;ctx.fill();}if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}
+function printRechargePinOrder(){
+  const order=window.sparkleRechargePinActiveOrder;
+  if(!order||!Array.isArray(order.pins)||!order.pins.length)return;
+  const printWindow=window.open("","_blank");
+  if(!printWindow){alert("Please allow pop-ups for TheSparkle to print or save your recharge PINs.");return;}
+  const pageSize=rechargePinOrderPageSize();
+  const pageCount=Math.max(1,Math.ceil(order.pins.length/pageSize));
+  const network=String(order.network||"Recharge").toUpperCase();
+  const denomination=Number(order.denomination||0);
+  const created=rechargePinDateLabel(order.created_at);
+  const sheets=[];
+  for(let page=0;page<pageCount;page++){
+    const cards=order.pins.slice(page*pageSize,(page+1)*pageSize).map(item=>{
+      const pin=rechargePinDisplayValue(item.pin);
+      const serial=String(item.sn||"").trim()||"—";
+      const load=rechargePinLoadValue(item);
+      return '<article class="card"><div class="top"><span>THESPARKLE</span><strong>'+escapeHtml(network)+' ₦'+denomination.toLocaleString("en-NG")+'</strong></div>'
+        +'<div class="pin"><label>PIN</label><b>'+escapeHtml(pin)+'</b></div>'
+        +'<div class="row"><label>S/N</label><span>'+escapeHtml(serial)+'</span></div>'
+        +'<div class="row"><label>Load</label><span>'+escapeHtml(load)+'</span></div>'
+        +'<div class="row date"><label>Date</label><span>'+escapeHtml(created)+'</span></div></article>';
+    }).join("");
+    sheets.push('<main class="sheet"><section class="grid">'+cards+'</section></main>');
+  }
+  const title="TheSparkle "+network+" Recharge PINs";
+  const documentHtml='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+escapeHtml(title)+'</title><style>'
+    +'*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff;color:#000;font-family:Arial,Helvetica,sans-serif;font-variant-numeric:tabular-nums}'
+    +'@page{size:A4 portrait;margin:5mm}'
+    +'.sheet{width:200mm;height:287mm;margin:0 auto;overflow:hidden;break-after:page;page-break-after:always;background:#fff}'
+    +'.sheet:last-child{break-after:auto;page-break-after:auto}'
+    +'.grid{display:grid;width:100%;height:100%;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(7,minmax(0,1fr));border-top:.35pt dashed #9ca3af;border-left:.35pt dashed #9ca3af}'
+    +'.card{min-width:0;min-height:0;overflow:hidden;padding:2.1mm 2.5mm 1.7mm;border-right:.35pt dashed #9ca3af;border-bottom:.35pt dashed #9ca3af;display:flex;flex-direction:column;justify-content:flex-start;break-inside:avoid;page-break-inside:avoid}'
+    +'.top{display:flex;align-items:center;justify-content:space-between;gap:2mm;color:#111;font-size:6.1pt;line-height:1.15;white-space:nowrap}'
+    +'.top span{font-weight:700;letter-spacing:.25pt}.top strong{font-size:6.2pt;font-weight:800}'
+    +'.pin{display:flex;align-items:baseline;gap:1.6mm;min-width:0;margin-top:2.1mm;line-height:1.2}'
+    +'.pin label,.row label{flex:0 0 auto;color:#6b7280;font-size:5.7pt;font-weight:600}'
+    +'.pin b{min-width:0;color:#000;font-size:8pt;line-height:1.15;font-weight:800;letter-spacing:.1pt;overflow-wrap:anywhere}'
+    +'.row{display:flex;align-items:baseline;justify-content:space-between;gap:2mm;margin-top:1.35mm;color:#111;font-size:5.65pt;line-height:1.15;min-width:0}'
+    +'.row span{min-width:0;text-align:right;overflow-wrap:anywhere}.row.date span{font-size:5.25pt}'
+    +'@media screen{body{background:#e5e7eb;padding:12px}.sheet{margin:0 auto 12px;box-shadow:0 1px 5px rgba(0,0,0,.16)}}'
+    +'@media print{html,body{width:200mm;background:#fff}.sheet{margin:0;box-shadow:none}.card{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
+    +'</style></head><body>'+sheets.join("")
+    +'<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print();},300);});<\/script></body></html>';
+  printWindow.document.open();
+  printWindow.document.write(documentHtml);
+  printWindow.document.close();
 }
 function drawRechargePinPageCanvas(order,pageIndex){
   const canvas=document.createElement("canvas");
   canvas.width=1260;canvas.height=1782;
   const ctx=canvas.getContext("2d");
-  if(!ctx)throw new Error("Your browser could not prepare the PIN template image.");
+  if(!ctx)throw new Error("Your browser could not prepare the PIN sheet image.");
   const W=canvas.width,H=canvas.height;
-  ctx.fillStyle="#f1f5ff";ctx.fillRect(0,0,W,H);
-  const hero=ctx.createLinearGradient(0,0,W,390);hero.addColorStop(0,"#0b1b48");hero.addColorStop(.58,"#1d4fb7");hero.addColorStop(1,"#7153df");
-  ctx.fillStyle=hero;ctx.fillRect(0,0,W,365);
-  ctx.fillStyle="rgba(255,255,255,.14)";roundRechargePinRect(ctx,66,44,42,42,13,"rgba(255,255,255,.14)");
-  ctx.fillStyle="#fff";ctx.textAlign="left";ctx.font="900 25px Arial";ctx.fillText("✦  SPARKLE",124,75);
-  ctx.textAlign="right";ctx.font="700 14px Arial";ctx.fillStyle="rgba(255,255,255,.78)";ctx.fillText("PREMIUM RECHARGE CARD TEMPLATES",W-66,72);
-  ctx.textAlign="left";ctx.fillStyle="#fff";ctx.font="900 48px Arial";ctx.fillText(String(order.network||"RECHARGE").toUpperCase()+" RECHARGE CARDS",66,160,1120);
-  ctx.font="400 22px Arial";ctx.fillStyle="rgba(255,255,255,.82)";ctx.fillText("Print-ready PIN and serial templates from your Sparkle order.",68,204);
-  const meta=[["NETWORK",String(order.network||"").toUpperCase()],["VALUE PER CARD","NGN "+Number(order.denomination||0).toLocaleString("en-NG")],["QUANTITY",String(order.pins.length)+" CARDS"],["PURCHASED",rechargePinDateLabel(order.created_at)]];
-  const metaX=66,metaY=245,metaW=270,metaGap=15,metaH=86;
-  meta.forEach((item,index)=>{
-    const x=metaX+index*(metaW+metaGap);roundRechargePinRect(ctx,x,metaY,metaW,metaH,14,"rgba(255,255,255,.13)","rgba(255,255,255,.24)");
-    ctx.textAlign="left";ctx.fillStyle="rgba(255,255,255,.68)";ctx.font="700 13px Arial";ctx.fillText(item[0],x+16,metaY+29);
-    ctx.fillStyle="#fff";ctx.font="800 18px Arial";ctx.fillText(item[1],x+16,metaY+61,metaW-30);
-  });
-  const start=pageIndex*8;
-  const visible=order.pins.slice(start,start+8);
-  const left=66,gapX=24,cardW=552,cardH=268,gapY=23,startY=390;
+  ctx.fillStyle="#fff";ctx.fillRect(0,0,W,H);
+  const pageSize=rechargePinOrderPageSize();
+  const start=pageIndex*pageSize;
+  const visible=order.pins.slice(start,start+pageSize);
+  const left=28,top=28,gridW=W-56,gridH=H-56,cardW=gridW/2,cardH=gridH/7;
+  const network=String(order.network||"Recharge").toUpperCase();
+  const denomination=Number(order.denomination||0);
+  const created=rechargePinDateLabel(order.created_at);
   visible.forEach((item,index)=>{
-    const col=index%2,row=Math.floor(index/2),x=left+col*(cardW+gapX),y=startY+row*(cardH+gapY);
-    roundRechargePinRect(ctx,x,y,cardW,cardH,20,"#fff","#dbe4f4");
-    const stripe=ctx.createLinearGradient(x,y,x,y+cardH);stripe.addColorStop(0,"#2361d7");stripe.addColorStop(1,"#7952de");
-    roundRechargePinRect(ctx,x,y,9,cardH,5,stripe);
-    ctx.textAlign="left";ctx.fillStyle="#7887a5";ctx.font="800 14px Arial";ctx.fillText("CARD "+String(start+index+1).padStart(3,"0"),x+30,y+43);
-    roundRechargePinRect(ctx,x+cardW-132,y+19,106,36,12,"#eaf0ff");
-    ctx.textAlign="center";ctx.fillStyle="#234ba3";ctx.font="900 16px Arial";ctx.fillText("NGN "+Number(order.denomination||0).toLocaleString("en-NG"),x+cardW-79,y+43);
-    ctx.textAlign="left";ctx.fillStyle="#8794ac";ctx.font="800 13px Arial";ctx.fillText("RECHARGE PIN",x+30,y+100);
-    const pin=String(item.pin||"");ctx.fillStyle="#142d65";ctx.font="900 "+Math.max(23,Math.min(44,620/Math.max(1,pin.length)))+"px Arial";ctx.fillText(pin,x+30,y+151,cardW-60);
-    ctx.strokeStyle="#dce5f3";ctx.setLineDash([6,5]);ctx.beginPath();ctx.moveTo(x+30,y+174);ctx.lineTo(x+cardW-30,y+174);ctx.stroke();ctx.setLineDash([]);
-    ctx.fillStyle="#8794ac";ctx.font="800 12px Arial";ctx.fillText("SERIAL NUMBER",x+30,y+207);
-    const serial=String(item.sn||"");ctx.fillStyle="#425779";ctx.font="700 "+Math.max(13,Math.min(19,430/Math.max(1,serial.length)))+"px Arial";ctx.fillText(serial,x+30,y+240,cardW-60);
+    const col=index%2,row=Math.floor(index/2),x=left+col*cardW,y=top+row*cardH;
+    const pin=rechargePinDisplayValue(item.pin);
+    const serial=String(item.sn||"").trim()||"—";
+    const load=rechargePinLoadValue(item);
+    ctx.save();
+    ctx.strokeStyle="#9ca3af";ctx.lineWidth=1.25;ctx.setLineDash([5,4]);ctx.strokeRect(x,y,cardW,cardH);ctx.setLineDash([]);
+    const pad=17,right=x+cardW-pad;
+    ctx.textBaseline="alphabetic";ctx.textAlign="left";ctx.fillStyle="#111";ctx.font="700 14px Arial";
+    ctx.fillText("THESPARKLE",x+pad,y+32);
+    ctx.textAlign="right";ctx.font="800 14px Arial";
+    ctx.fillText(network+" NGN "+denomination.toLocaleString("en-NG"),right,y+32,cardW*.58);
+    ctx.textAlign="left";ctx.fillStyle="#6b7280";ctx.font="600 12px Arial";
+    ctx.fillText("PIN",x+pad,y+84);
+    ctx.fillStyle="#000";ctx.font="800 "+Math.max(13,Math.min(20,720/Math.max(1,pin.length)))+"px Arial";
+    ctx.fillText(pin,x+pad+38,y+84,cardW-70);
+    ctx.fillStyle="#6b7280";ctx.font="600 12px Arial";ctx.textAlign="left";ctx.fillText("S/N",x+pad,y+130);
+    ctx.fillStyle="#111";ctx.font="12px Arial";ctx.textAlign="right";ctx.fillText(serial,right,y+130,cardW*.78);
+    ctx.fillStyle="#6b7280";ctx.font="600 12px Arial";ctx.textAlign="left";ctx.fillText("Load",x+pad,y+174);
+    ctx.fillStyle="#111";ctx.font="12px Arial";ctx.textAlign="right";ctx.fillText(load,right,y+174,cardW*.78);
+    ctx.fillStyle="#6b7280";ctx.font="600 12px Arial";ctx.textAlign="left";ctx.fillText("Date",x+pad,y+218);
+    ctx.fillStyle="#111";ctx.font="11px Arial";ctx.textAlign="right";ctx.fillText(created,right,y+218,cardW*.78);
+    ctx.restore();
   });
-  ctx.fillStyle="#7e8da8";ctx.textAlign="left";ctx.font="600 13px Arial";
-  const reference=String(order.request_id||"—");
-  ctx.fillText("ORDER REF: "+reference,68,1700,760);
-  ctx.textAlign="right";ctx.fillText("PAGE "+(pageIndex+1)+" OF "+Math.max(1,Math.ceil(order.pins.length/8)),W-68,1700);
-  ctx.textAlign="center";ctx.fillStyle="#9aa6bc";ctx.font="12px Arial";ctx.fillText("TheSparkle.com.ng  ·  Keep your recharge PINs and serial numbers secure",W/2,1735);
   return canvas;
 }
 function rechargePinDownloadName(order){
@@ -9687,7 +9732,7 @@ async function rechargePinCanvasJpeg(canvas){
 }
 async function downloadRechargePinPdf(){
   const order=window.sparkleRechargePinActiveOrder;if(!order)return;
-  const pageCount=Math.max(1,Math.ceil(order.pins.length/8));
+  const pageCount=Math.max(1,Math.ceil(order.pins.length/rechargePinOrderPageSize()));
   if(pageCount>300){alert("This order is too large for one PDF download. Please contact Sparkle support to split the template into smaller files.");return;}
   const button=document.getElementById("sparkleRechargePinPdfButton");
   const oldText=button?.textContent;
@@ -9723,7 +9768,7 @@ async function downloadRechargePinPdf(){
     pushText(xref);
     saveRechargePinBlob(new Blob(parts,{type:"application/pdf"}),rechargePinDownloadName(order)+".pdf");
   }catch(error){alert(error?.message||"Could not create the PDF. Please try downloading the image instead.");}
-  finally{if(button){button.disabled=false;button.textContent=oldText||"↓ Download PDF";}}
+  finally{if(button){button.disabled=false;button.textContent=oldText||"Download PDF";}}
 }
 window.sparkleFinishRechargePinFlow=async function(){
   try{if(typeof window.sparkleCloseDedicatedReview==="function")window.sparkleCloseDedicatedReview(true);}
