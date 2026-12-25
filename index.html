@@ -4683,12 +4683,13 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
         <button class="receipt-success-done" type="button" onclick="closeReceipt()">Done</button>
       </div>
       <div class="receipt-success-hero">
-        <div class="receipt-success-check" aria-hidden="true">
+        <div class="receipt-success-check" id="receiptSuccessCheck" role="img" aria-label="Transaction successful" aria-hidden="false">
           <svg viewBox="0 0 64 64" focusable="false"><path d="M15 33.5 26.5 45 50 20.5" fill="none" stroke="white" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </div>
         <h1 id="receiptSuccessTitle">Purchase successful</h1>
         <strong id="receiptSuccessAmount">₦0.00</strong>
         <p id="receiptSuccessService">TheSparkle transaction</p>
+        <p id="receiptSuccessMessage" class="receipt-success-message">Your transaction has been confirmed.</p>
       </div>
 
       <div class="receipt-success-action-grid" aria-label="Receipt actions">
@@ -4700,7 +4701,7 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
           <span class="receipt-success-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg></span>
           <span>Deposit</span>
         </button>
-        <button type="button" onclick="sparkleBuyAgainFromReceipt()">
+        <button type="button" id="receiptBuyAgainButton" onclick="sparkleBuyAgainFromReceipt()">
           <span class="receipt-success-action-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5"/><path d="M5.8 9A7 7 0 0 1 18 6.5L20 12M4 12l2 5.5A7 7 0 0 0 18.2 15"/></svg></span>
           <span>Buy Again</span>
         </button>
@@ -10432,6 +10433,10 @@ function clearCompletedPurchaseInputs(service){
   }
 }
 
+function sparkleShowPinPurchaseFailure(options){
+  const o=options||{};
+  showReceipt({service:o.service||"Purchase",reference:o.reference||"—",customer:o.customer||"",phone:o.phone||"",network:o.network||"",serviceLabel:o.serviceLabel||"",plan:o.plan||"",type_detail:o.plan||"",validity:o.validity||"",amount:Number(o.amount||0),status:o.status||"failed",resultMessage:o.message||"The purchase was not completed. Check your wallet and transaction history."},{afterPin:true});
+}
 async function processPendingPurchase(transactionPin){
   if(!pendingPurchase || !Array.isArray(pendingPurchase.items) || !pendingPurchase.items.length) {
     alert("No purchase is waiting for confirmation.");
@@ -10454,21 +10459,17 @@ async function processPendingPurchase(transactionPin){
         if(userId){await loadWallet(userId);await loadTransactions(userId);}
         const providerText=String(data.providerResponse?.api_response||data.providerResponse?.content?.token||data.providerResponse?.token||"");
         const tokenMatch=providerText.match(/(?:token(?:\s*(?:number|no|is))?\s*[:#-]?\s*)([0-9 ]{12,24})/i);
-        showReceipt({service:"Electricity",reference:data.reference||"—",customer:data.customerName||p.customerName||p.customerID,provider:p.networkLabel||p.serviceID,meter:p.customerID,type:(p.type||p.plan||"").toUpperCase(),phone:p.phone,amount:Number(data.amount||p.amount),electricityValue:Number(data.electricityValue||p.electricityValue),sparkleProfit:Number(data.sparkleProfit||p.sparkleProfit),token:tokenMatch?tokenMatch[1].trim():String(data.providerResponse?.content?.token||data.providerResponse?.token||"")});
+        showReceipt({service:"Electricity",reference:data.reference||"—",customer:data.customerName||p.customerName||p.customerID,provider:p.networkLabel||p.serviceID,meter:p.customerID,type:(p.type||p.plan||"").toUpperCase(),phone:p.phone,amount:Number(data.amount||p.amount),electricityValue:Number(data.electricityValue||p.electricityValue),sparkleProfit:Number(data.sparkleProfit||p.sparkleProfit),token:tokenMatch?tokenMatch[1].trim():String(data.providerResponse?.content?.token||data.providerResponse?.token||"")},{afterPin:true});
         return;
       }
-      if(data?.status==="service_unavailable"){
+      if(data?.status==="service_unavailable"||data?.status==="refunded"||data?.status==="failed"||data?.status==="unsuccessful"){
         pendingPurchase=null;if(userId){await loadWallet(userId);await loadTransactions(userId);}
-        alert("Service unavailable. Please try again later.");
+        sparkleShowPinPurchaseFailure({service:"Electricity",reference:data.reference,customer:data.customerName||p.customerName||p.customerID,phone:p.phone,amount:data.amount||p.amount,status:data.status,message:data.error||"The electricity purchase was not completed. Check the wallet and transaction history for the final status."});
         return;
-      }
-      if(data?.status==="refunded"){
-        pendingPurchase=null;if(userId){await loadWallet(userId);await loadTransactions(userId);}
-        alert((data.error||"Electricity order failed and wallet was refunded.")+" Reference: "+(data.reference||"not provided"));return;
       }
       if(data?.status==="pending"){
         pendingPurchase=null;if(userId){await loadWallet(userId);await loadTransactions(userId);}
-        showReceipt({service:"Electricity",reference:data.reference||"—",customer:data.customerName||p.customerName||p.customerID,provider:p.networkLabel||p.serviceID,meter:p.customerID,type:(p.type||p.plan||"").toUpperCase(),phone:p.phone,amount:Number(data.amount||p.amount),status:"pending"});
+        showReceipt({service:"Electricity",reference:data.reference||"—",customer:data.customerName||p.customerName||p.customerID,provider:p.networkLabel||p.serviceID,meter:p.customerID,type:(p.type||p.plan||"").toUpperCase(),phone:p.phone,amount:Number(data.amount||p.amount),status:"pending"},{afterPin:true});
         return;
       }
       throw new Error(await sparkleFunctionErrorMessage({message:data?.error||data?.message},"Electricity purchase was not completed. Your wallet has not been charged."));
@@ -10550,23 +10551,21 @@ async function processBulkRecharge(transactionPin){
         pendingPurchase=null;try{sessionStorage.removeItem("sparklePendingPurchase");}catch(e){}
         if(overlay)overlay.classList.remove("show");
         if(userId){await loadWallet(userId);await loadTransactions(userId);}
-        showReceipt({service:isCable?"Cable TV":"Education Pin",reference:data.reference||"—",customer:isCable?(data.customerName||p.phone):"—",provider:p.network,plan:p.plan,phone:isCable?p.phone:undefined,amount:Number(data.amount||p.amount),status:"successful"});
+        showReceipt({service:isCable?"Cable TV":"Education Pin",reference:data.reference||"—",customer:isCable?(data.customerName||p.phone):"—",provider:p.network,plan:p.plan,phone:isCable?p.phone:undefined,amount:Number(data.amount||p.amount),status:"successful"},{afterPin:true});
         return;
       }
-      if(data?.status==="service_unavailable"){
+      if(data?.status==="service_unavailable"||data?.status==="refunded"||data?.status==="not_started"||data?.status==="failed"||data?.status==="unsuccessful"){
         pendingPurchase=null;try{sessionStorage.removeItem("sparklePendingPurchase");}catch(e){}
         if(userId){await loadWallet(userId);await loadTransactions(userId);}
-        alert("Service unavailable. Please try again later.");
+        const resultStatus=data.status;
+        const defaultMessage=resultStatus==="refunded"?"The purchase was not completed. Your wallet refund has been processed.":resultStatus==="not_started"?"The purchase did not start. No money was deducted.":resultStatus==="service_unavailable"?"This service is temporarily unavailable. No successful purchase was confirmed.":"The purchase was not completed. Check your transaction history for the final wallet status.";
+        sparkleShowPinPurchaseFailure({service:isCable?"Cable TV":"Education Pin",reference:data.reference||requestID,customer:isCable?(data.customerName||p.phone):p.phone,phone:p.phone,network:p.network,plan:p.plan,amount:data.amount||p.amount,status:resultStatus,message:data.error||data.message||defaultMessage});
         return;
-      }
-      if(data?.status==="refunded"||data?.status==="not_started"){
-        if(data?.status==="refunded"){pendingPurchase=null;try{sessionStorage.removeItem("sparklePendingPurchase");}catch(e){} if(userId){await loadWallet(userId);await loadTransactions(userId);}}
-        throw new Error(String(data?.error||data?.message||(data?.status==="refunded"?"Purchase failed and your wallet was refunded.":"Purchase was not started; no money was deducted.")));
       }
       if(data?.status==="pending"){
         pendingPurchase=null;try{sessionStorage.removeItem("sparklePendingPurchase");}catch(e){}
         if(userId){await loadWallet(userId);await loadTransactions(userId);}
-        showReceipt({service:isCable?"Cable TV":"Education Pin",reference:data.reference||requestID,customer:isCable?(data.customerName||p.phone):p.phone,provider:p.network,plan:p.plan,phone:p.phone,amount:Number(data.amount||p.amount),status:"pending"});
+        showReceipt({service:isCable?"Cable TV":"Education Pin",reference:data.reference||requestID,customer:isCable?(data.customerName||p.phone):p.phone,provider:p.network,plan:p.plan,phone:p.phone,amount:Number(data.amount||p.amount),status:"pending"},{afterPin:true});
         return;
       }
       throw new Error(String(data?.error||data?.message||"The provider did not confirm the purchase. Check transaction history before retrying."));
@@ -10607,28 +10606,21 @@ async function processBulkRecharge(transactionPin){
       clearCompletedPurchaseInputs(isData?"data":"airtime");
       pendingPurchase=null;
       if(overlay) overlay.classList.remove("show");
-      showReceipt({service:isData?"Data":"Airtime",reference:data.reference||"—",customer:p.phone,provider:"TheSparkle.com.ng",network:p.network||"",serviceLabel:isData?(p.serviceLabel||p.serviceID||""):"",plan:isData?(p.plan||""):"",type_detail:isData?(p.plan||""):"",validity:isData?(p.validity||""):"",phone:p.phone,amount:Number(data.amount||p.amount)});
+      showReceipt({service:isData?"Data":"Airtime",reference:data.reference||"—",customer:p.phone,provider:"TheSparkle.com.ng",network:p.network||"",serviceLabel:isData?(p.serviceLabel||p.serviceID||""):"",plan:isData?(p.plan||""):"",type_detail:isData?(p.plan||""):"",validity:isData?(p.validity||""):"",phone:p.phone,amount:Number(data.amount||p.amount)},{afterPin:true});
       const userResult=await supabaseClient.auth.getUser();
       const userId=userResult?.data?.user?.id;
       if(userId){await loadWallet(userId);await loadTransactions(userId);}
       return;
     }
-    if(data?.status==="service_unavailable"){
+    if(data?.status==="service_unavailable"||data?.status==="refunded"||data?.status==="failed"||data?.status==="unsuccessful"||data?.status==="not_started"){
       pendingPurchase=null;
       if(overlay) overlay.classList.remove("show");
       const userResult=await supabaseClient.auth.getUser();
       const userId=userResult?.data?.user?.id;
       if(userId){await loadWallet(userId);await loadTransactions(userId);}
-      alert("Service unavailable. Please try again later.");
-      return;
-    }
-    if(data?.status==="refunded"){
-      pendingPurchase=null;
-      if(overlay) overlay.classList.remove("show");
-      const userResult=await supabaseClient.auth.getUser();
-      const userId=userResult?.data?.user?.id;
-      if(userId){await loadWallet(userId);await loadTransactions(userId);}
-      alert((data.error||(isData?"Data purchase failed.":"Airtime purchase failed."))+" Reference: "+(data.reference||"not provided"));
+      const resultStatus=data.status;
+      const defaultMessage=resultStatus==="refunded"?"The purchase was not completed. Your wallet refund has been processed.":resultStatus==="not_started"?"The purchase did not start. No money was deducted.":resultStatus==="service_unavailable"?"This service is temporarily unavailable. No successful purchase was confirmed.":"The purchase was not completed. Check your transaction history for the final wallet status.";
+      sparkleShowPinPurchaseFailure({service:isData?"Data":"Airtime",reference:data.reference,customer:p.phone,phone:p.phone,network:p.network,serviceLabel:p.serviceLabel||p.serviceID,plan:isData?p.plan:"",amount:data.amount||p.amount,status:resultStatus,message:data.error||data.message||defaultMessage});
       return;
     }
     if(data?.status==="pending"){
@@ -10637,7 +10629,7 @@ async function processBulkRecharge(transactionPin){
       const userResult=await supabaseClient.auth.getUser();
       const userId=userResult?.data?.user?.id;
       if(userId){await loadWallet(userId);await loadTransactions(userId);}
-      showReceipt({service:isData?"Data":"Airtime",reference:data.reference||"—",customer:p.phone,provider:"TheSparkle.com.ng",network:p.network||"",serviceLabel:isData?(p.serviceLabel||p.serviceID||""):"",plan:isData?(p.plan||""):"",type_detail:isData?(p.plan||""):"",validity:isData?(p.validity||""):"",phone:p.phone,amount:Number(data.amount||p.amount),status:"pending"});
+      showReceipt({service:isData?"Data":"Airtime",reference:data.reference||"—",customer:p.phone,provider:"TheSparkle.com.ng",network:p.network||"",serviceLabel:isData?(p.serviceLabel||p.serviceID||""):"",plan:isData?(p.plan||""):"",type_detail:isData?(p.plan||""):"",validity:isData?(p.validity||""):"",phone:p.phone,amount:Number(data.amount||p.amount),status:"pending"},{afterPin:true});
       return;
     }
     throw new Error(data?.error||(isData?"Data purchase was not completed.":"Airtime purchase was not completed."));
@@ -10668,8 +10660,9 @@ async function processBulkRecharge(transactionPin){
    RECEIPTS
    ===================================================== */
 
-function showReceipt(result){
+function showReceipt(result,options={}){
   const d=result||{};
+  const afterPin=options?.afterPin===true;
   const receiptModal=document.getElementById("receiptModal");
   if(!receiptModal){console.error("Sparkle receipt modal is missing.");return;}
   window.sparkleCurrentReceipt=d;
@@ -10681,7 +10674,7 @@ function showReceipt(result){
   receiptModal.classList.remove("is-success-mode");
   const safe=v=>escapeHtml(sparkleCustomerSafeText(v==null||v===""?"—":String(v)));
   const status=String(d.status||"successful").toLowerCase();
-  const failed=/fail|declin|revers|cancel|refund|expired/.test(status);
+  const failed=/fail|declin|revers|cancel|refund|expired|not_started|unsuccessful|service_unavailable/.test(status);
   const pending=/pending|process|initiated|unknown|awaiting/.test(status);
   const statusLabel=failed?(status.includes("refund")||status.includes("revers")?"REFUNDED / REVERSED":"TRANSACTION FAILED"):pending?"TRANSACTION PENDING":"TRANSACTION SUCCESSFUL";
   const statusColor=failed?"#dc2626":pending?"#d97706":"#059669";
@@ -10738,26 +10731,52 @@ function showReceipt(result){
   }
   const successScreen=document.getElementById("receiptSuccessScreen");
   const receiptDisclosure=document.getElementById("receiptDetailsDisclosure");
-  const successMode=!failed&&!pending;
+  const resultState=failed?"failed":pending?"pending":"successful";
+  window.sparkleCurrentReceiptStatus=resultState;
   try{
-    if(successScreen)successScreen.hidden=!successMode;
-    if(receiptDisclosure)receiptDisclosure.open=!successMode;
-    receiptModal.classList.toggle("is-success-mode",successMode);
-    if(successMode){
+    if(successScreen)successScreen.hidden=!afterPin;
+    if(receiptDisclosure)receiptDisclosure.open=!afterPin;
+    receiptModal.classList.toggle("is-success-mode",afterPin);
+    if(afterPin){
       const isDeposit=String(d.type||"").toLowerCase()==="credit"||/deposit|fund wallet/i.test(service);
       const title=document.getElementById("receiptSuccessTitle");
       const amount=document.getElementById("receiptSuccessAmount");
       const caption=document.getElementById("receiptSuccessService");
-      if(title)title.textContent=isDeposit?"Transfer successful":"Purchase successful";
+      const message=document.getElementById("receiptSuccessMessage");
+      const icon=document.getElementById("receiptSuccessCheck");
+      const buyButton=document.getElementById("receiptBuyAgainButton");
+      if(title)title.textContent=resultState==="pending"?"Transaction pending":resultState==="failed"?"Transaction failed":isDeposit?"Transfer successful":"Transaction successful";
       if(amount)amount.textContent=money(Math.abs(Number(d.amount)||0));
       if(caption)caption.textContent=service;
+      if(icon){
+        icon.classList.toggle("is-pending",resultState==="pending");
+        icon.classList.toggle("is-failed",resultState==="failed");
+        icon.setAttribute("aria-label",resultState==="pending"?"Transaction pending":resultState==="failed"?"Transaction failed":"Transaction successful");
+        icon.innerHTML=resultState==="pending"
+          ? '<svg viewBox="0 0 64 64" focusable="false"><circle cx="32" cy="32" r="22" fill="none" stroke="white" stroke-width="6"/><path d="M32 18v15l10 7" fill="none" stroke="white" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+          : resultState==="failed"
+            ? '<svg viewBox="0 0 64 64" focusable="false"><path d="m19 19 26 26M45 19 19 45" fill="none" stroke="white" stroke-width="7" stroke-linecap="round"/></svg>'
+            : '<svg viewBox="0 0 64 64" focusable="false"><path d="M15 33.5 26.5 45 50 20.5" fill="none" stroke="white" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      }
+      const defaultMessage=resultState==="pending"
+        ?"Your purchase is still being processed. Please do not submit the same purchase again while it is pending."
+        :resultState==="failed"
+          ?status.includes("refund")?"This purchase was not completed. Your wallet refund has been processed.":status==="not_started"?"This purchase did not go through. No money was deducted.":status==="service_unavailable"?"This service is temporarily unavailable. No successful purchase was confirmed.":"This purchase was not completed. Check your transaction history for the final wallet status."
+          :"Your purchase has been confirmed successfully.";
+      if(message)message.textContent=String(d.resultMessage||defaultMessage);
+      if(buyButton){
+        const label=buyButton.querySelector("span:last-child");
+        if(label)label.textContent=resultState==="pending"?(checkOrderButton&&checkOrderButton.style.display!=="none"?"Check Status":"Pending — Don't Retry"):"Buy Again";
+        buyButton.disabled=resultState==="pending"&&(!checkOrderButton||checkOrderButton.style.display==="none");
+        buyButton.style.opacity=buyButton.disabled?".62":"1";
+      }
       if(typeof window.sparkleShowReceiptPromo==="function")window.sparkleShowReceiptPromo(0,false);
       if(typeof window.sparkleStartReceiptPromo==="function")window.sparkleStartReceiptPromo();
     }else if(typeof window.sparkleStopReceiptPromo==="function"){
       window.sparkleStopReceiptPromo();
     }
   }catch(presentationError){
-    console.error("Sparkle success-screen presentation failed; showing standard receipt:",presentationError);
+    console.error("Sparkle transaction-result presentation failed; showing standard receipt:",presentationError);
     receiptModal.classList.remove("is-success-mode");
     if(successScreen)successScreen.hidden=true;
     if(receiptDisclosure)receiptDisclosure.open=true;
@@ -10783,18 +10802,18 @@ async function checkPendingPurchaseStatus(){
     const {data,error}=await supabaseClient.functions.invoke(endpoint,{body:{action:"check",reference}});
     if(error&&!data)throw new Error(error.message||"Could not check this purchase.");
     const status=String(data?.status||"").toLowerCase();
+    const current=window.sparkleCurrentReceipt||{};
     if(status==="successful"||status==="success"){
-      alert("The supplier confirmed this purchase was successful.");
-    }else if(status==="refunded"||status==="failed"){
-      alert("The supplier confirmed this purchase failed. Check your Sparkle wallet history for the refund.");
+      showReceipt({...current,status:"successful",resultMessage:"The supplier has now confirmed this purchase successfully."},{afterPin:true});
+    }else if(status==="refunded"||status==="failed"||status==="unsuccessful"){
+      showReceipt({...current,status:status==="refunded"?"refunded":"failed",resultMessage:status==="refunded"?"The supplier confirmed failure and your wallet refund has been processed.":"The supplier confirmed that this purchase failed. Check your wallet for the refund."},{afterPin:true});
     }else if(status==="pending"){
-      alert(data?.error||"The supplier has not confirmed success or failure yet. Your funds remain reserved. Do not buy again; check again later.");
+      showReceipt({...current,status:"pending",resultMessage:data?.error||"The supplier has not confirmed a final result yet. Your funds remain reserved. Do not buy again."},{afterPin:true});
     }else{
       alert(data?.error||"Sparkle could not verify this transaction. Please contact support before retrying.");
     }
     if(typeof loadAllTransactions==="function")await loadAllTransactions();
     if(typeof retryRecentTransactions==="function")await retryRecentTransactions();
-    if(status==="successful"||status==="success"||status==="refunded"||status==="failed")closeReceipt();
   }catch(error){
     alert(String(error?.message||"Could not check this purchase. Please try again later."));
   }finally{
@@ -14729,6 +14748,9 @@ document.addEventListener('DOMContentLoaded',refresh);
 #receiptModal.is-success-mode{align-items:center;background:rgba(5,7,10,.92);padding:18px}
 #receiptModal.is-success-mode .modal-box{width:100%;max-width:560px;max-height:94vh;max-height:94dvh;overflow-y:auto;padding:0;border:1px solid #292929;border-radius:23px;background:#191919;color:#f4f4f5;box-shadow:0 28px 90px rgba(0,0,0,.48)}
 #receiptSuccessScreen{padding:10px 17px 20px;background:#191919;color:#f4f4f5}
+.receipt-success-check.is-pending{background:linear-gradient(145deg,#f6bd43,#d98716);box-shadow:0 0 0 5px rgba(238,174,54,.1)}
+.receipt-success-check.is-failed{background:linear-gradient(145deg,#ff5b63,#cf2638);box-shadow:0 0 0 5px rgba(230,58,70,.1)}
+.receipt-success-message{max-width:390px;margin:10px auto 0!important;color:#b7b7b7!important;font-size:11px!important;line-height:1.45!important;text-align:center}
 .receipt-success-topbar{display:flex;align-items:center;justify-content:space-between;min-height:34px}
 .receipt-success-done{border:0;background:transparent;color:#4bd9b0;font-size:16px;font-weight:600;padding:6px 2px;cursor:pointer}
 .receipt-success-hero{text-align:center;padding:8px 0 17px}
@@ -14739,7 +14761,8 @@ document.addEventListener('DOMContentLoaded',refresh);
 .receipt-success-hero p{margin:9px 0 0;color:#a5a5a5;font-size:12px}
 .receipt-success-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:10px 0 23px}
 .receipt-success-action-grid button{display:flex;align-items:center;gap:11px;min-width:0;min-height:76px;padding:12px 13px;border:0;border-radius:17px;background:#2b2b2b;color:#eee;text-align:left;font:600 13px/1.25 Inter,system-ui,sans-serif;cursor:pointer;transition:background .16s ease,transform .16s ease}
-.receipt-success-action-grid button:hover{background:#353535;transform:translateY(-1px)}
+.receipt-success-action-grid button:hover:not(:disabled){background:#353535;transform:translateY(-1px)}
+.receipt-success-action-grid button:disabled{cursor:not-allowed;opacity:.62}
 .receipt-success-action-grid button:focus-visible,.receipt-success-service-row button:focus-visible,.receipt-success-carousel button:focus-visible{outline:2px solid #3bd6aa;outline-offset:3px}
 .receipt-success-action-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:13px;background:#effcf7;color:#10b981}
 .receipt-success-action-icon svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
@@ -14841,6 +14864,12 @@ document.addEventListener('DOMContentLoaded',refresh);
   }
   window.sparkleSuccessOpenService=openService;
   window.sparkleBuyAgainFromReceipt=function(){
+    if(window.sparkleCurrentReceiptStatus==="pending"){
+      const checker=document.getElementById("receiptCheckOrderButton");
+      if(checker&&checker.style.display!=="none"){checkPendingPurchaseStatus();return;}
+      alert("This transaction is still pending. Please do not buy it again yet. Check your transaction history or contact Sparkle support.");
+      return;
+    }
     const route=routeForReceipt();
     if(route){openService(route);return;}
     closeReceipt();showDashPage("home",null);
