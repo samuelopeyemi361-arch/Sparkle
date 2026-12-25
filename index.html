@@ -10670,7 +10670,15 @@ async function processBulkRecharge(transactionPin){
 
 function showReceipt(result){
   const d=result||{};
+  const receiptModal=document.getElementById("receiptModal");
+  if(!receiptModal){console.error("Sparkle receipt modal is missing.");return;}
   window.sparkleCurrentReceipt=d;
+  receiptModal.classList.add("show");
+  const initialDisclosure=document.getElementById("receiptDetailsDisclosure");
+  const initialSuccess=document.getElementById("receiptSuccessScreen");
+  if(initialDisclosure)initialDisclosure.open=true;
+  if(initialSuccess)initialSuccess.hidden=true;
+  receiptModal.classList.remove("is-success-mode");
   const safe=v=>escapeHtml(sparkleCustomerSafeText(v==null||v===""?"—":String(v)));
   const status=String(d.status||"successful").toLowerCase();
   const failed=/fail|declin|revers|cancel|refund|expired/.test(status);
@@ -10728,25 +10736,31 @@ function showReceipt(result){
     checkOrderButton.disabled=false;
     checkOrderButton.textContent="Check Status";
   }
-  const receiptModal=document.getElementById("receiptModal");
   const successScreen=document.getElementById("receiptSuccessScreen");
   const receiptDisclosure=document.getElementById("receiptDetailsDisclosure");
   const successMode=!failed&&!pending;
-  if(successScreen)successScreen.hidden=!successMode;
-  if(receiptDisclosure)receiptDisclosure.open=!successMode;
-  receiptModal.classList.toggle("is-success-mode",successMode);
-  if(successMode){
-    const isDeposit=String(d.type||"").toLowerCase()==="credit"||/deposit|fund wallet/i.test(service);
-    const title=document.getElementById("receiptSuccessTitle");
-    const amount=document.getElementById("receiptSuccessAmount");
-    const caption=document.getElementById("receiptSuccessService");
-    if(title)title.textContent=isDeposit?"Transfer successful":"Purchase successful";
-    if(amount)amount.textContent=money(Math.abs(Number(d.amount)||0));
-    if(caption)caption.textContent=service;
-    if(typeof window.sparkleShowReceiptPromo==="function")window.sparkleShowReceiptPromo(0,false);
-    if(typeof window.sparkleStartReceiptPromo==="function")window.sparkleStartReceiptPromo();
-  }else if(typeof window.sparkleStopReceiptPromo==="function"){
-    window.sparkleStopReceiptPromo();
+  try{
+    if(successScreen)successScreen.hidden=!successMode;
+    if(receiptDisclosure)receiptDisclosure.open=!successMode;
+    receiptModal.classList.toggle("is-success-mode",successMode);
+    if(successMode){
+      const isDeposit=String(d.type||"").toLowerCase()==="credit"||/deposit|fund wallet/i.test(service);
+      const title=document.getElementById("receiptSuccessTitle");
+      const amount=document.getElementById("receiptSuccessAmount");
+      const caption=document.getElementById("receiptSuccessService");
+      if(title)title.textContent=isDeposit?"Transfer successful":"Purchase successful";
+      if(amount)amount.textContent=money(Math.abs(Number(d.amount)||0));
+      if(caption)caption.textContent=service;
+      if(typeof window.sparkleShowReceiptPromo==="function")window.sparkleShowReceiptPromo(0,false);
+      if(typeof window.sparkleStartReceiptPromo==="function")window.sparkleStartReceiptPromo();
+    }else if(typeof window.sparkleStopReceiptPromo==="function"){
+      window.sparkleStopReceiptPromo();
+    }
+  }catch(presentationError){
+    console.error("Sparkle success-screen presentation failed; showing standard receipt:",presentationError);
+    receiptModal.classList.remove("is-success-mode");
+    if(successScreen)successScreen.hidden=true;
+    if(receiptDisclosure)receiptDisclosure.open=true;
   }
   receiptModal.classList.add("show");
 }
@@ -14711,6 +14725,7 @@ document.addEventListener('DOMContentLoaded',refresh);
 <style id="sparkle-transaction-success-experience">
 #receiptSuccessScreen[hidden]{display:none!important}
 #receiptDetailsDisclosure summary{display:none}
+#receiptModal:not(.is-success-mode) #receiptDetailsDisclosure summary{display:list-item;color:#334155;font-weight:700;cursor:pointer;margin-bottom:12px}
 #receiptModal.is-success-mode{align-items:center;background:rgba(5,7,10,.92);padding:18px}
 #receiptModal.is-success-mode .modal-box{width:100%;max-width:560px;max-height:94vh;max-height:94dvh;overflow-y:auto;padding:0;border:1px solid #292929;border-radius:23px;background:#191919;color:#f4f4f5;box-shadow:0 28px 90px rgba(0,0,0,.48)}
 #receiptSuccessScreen{padding:10px 17px 20px;background:#191919;color:#f4f4f5}
