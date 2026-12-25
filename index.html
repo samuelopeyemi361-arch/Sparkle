@@ -9878,7 +9878,7 @@ function printRechargePinOrder(){
   window.sparkleBuyAgainFromReceipt=function(){
     const route=routeForReceipt();
     if(route){openService(route);return;}
-    openService("home");
+    closeReceipt();showDashPage("home",null);
   };
   window.sparkleViewReceipts=function(){
     closeReceipt();
@@ -11029,7 +11029,7 @@ async function showTransactionReceipt(encoded){
   } catch(error){ console.error("Could not open Sparkle receipt:",error); alert("This receipt could not be opened. Please refresh transaction history and try again."); }
 }
 
-function closeReceipt(){document.getElementById("receiptModal").classList.remove("show");}
+function closeReceipt(){document.getElementById("receiptModal").classList.remove("show");if(typeof window.sparkleStopReceiptPromo==="function")window.sparkleStopReceiptPromo();}
 const sparkleReceiptScriptLoads=new Map();
 function sparkleLoadReceiptScript(src,check){
   if(check())return Promise.resolve();
