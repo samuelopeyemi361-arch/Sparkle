@@ -1,8 +1,8 @@
 {
   "source": "supabase_migrations.schema_migrations",
-  "captured_at": "2026-12-22T06:36:42.190Z",
+  "captured_at": "2026-12-25T10:43:36.000Z",
   "project_ref": "dcuvhtpqwyljsudzirxg",
-  "applied_count": 76,
+  "applied_count": 77,
   "note": "Production migration-history snapshot. Update this manifest whenever a new migration is applied.",
   "migrations": [
     {
@@ -308,6 +308,10 @@
     {
       "version": "20261222080500",
       "name": "require_exact_cents_for_admin_wallet_adjustment"
+    },
+    {
+      "version": "20261225104336",
+      "name": "add_broadcast_delivery_tracking"
     }
   ]
 }
