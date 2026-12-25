@@ -91,6 +91,35 @@ async function updateCampaignStats(admin: any, campaignId: string) {
   if (error) throw error;
   return { pending, sent, failed, skipped, status: campaignStatus };
 }
+
+async function updateCampaignDeliveryStats(admin: any, campaignId: string) {
+  const states = ["not_checked", "sent", "delivered", "delivery_delayed", "bounced", "complained", "suppressed", "failed"];
+  const countStatus = async (status: string) => {
+    const { count, error } = await admin.from("sparkle_email_campaign_recipients")
+      .select("id", { count: "exact", head: true }).eq("campaign_id", campaignId)
+      .eq("delivery_status", status).not("provider_email_id", "is", null);
+    if (error) throw error;
+    return Number(count || 0);
+  };
+  const counts = await Promise.all(states.map(countStatus));
+  const [notChecked, pending, delivered, delayed, bounced, complained, suppressed, failed] = counts;
+  const checkedAt = new Date().toISOString();
+  const { error } = await admin.from("sparkle_email_campaigns").update({
+    delivery_not_checked_count: notChecked,
+    delivery_pending_count: pending,
+    delivered_count: delivered,
+    delivery_delayed_count: delayed,
+    bounced_count: bounced,
+    complained_count: complained,
+    suppressed_count: suppressed,
+    provider_failed_count: failed,
+    delivery_checked_at: checkedAt,
+    updated_at: checkedAt
+  }).eq("id", campaignId);
+  if (error) throw error;
+  return { delivery: { not_checked: notChecked, pending, delivered, delayed, bounced, complained, suppressed, failed }, delivery_checked_at: checkedAt };
+}
+
 async function resendSingle(to: string, subject: string, html: string, text: string) {
   const response = await fetch("https://api.resend.com/emails", {
     method: "POST", headers: { Authorization: "Bearer " + resendKey, "Content-Type": "application/json" },
@@ -160,9 +189,80 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "list") {
-      const { data, error } = await admin.from("sparkle_email_campaigns").select("id,name,subject,status,audience_total,sent_count,failed_count,skipped_count,last_error,created_at,sent_at").order("created_at", { ascending: false }).limit(30);
+      const { data, error } = await admin.from("sparkle_email_campaigns").select("id,name,subject,status,audience_total,sent_count,failed_count,skipped_count,last_error,created_at,sent_at,delivery_not_checked_count,delivery_pending_count,delivered_count,delivery_delayed_count,bounced_count,complained_count,suppressed_count,provider_failed_count,delivery_checked_at").order("created_at", { ascending: false }).limit(30);
       if (error) throw error;
       return json({ success: true, campaigns: data || [] });
+    }
+
+
+    if (action === "sync_delivery") {
+      if (!resendKey) return json({ success: false, error: "Resend delivery lookup is not configured." }, 503);
+      const campaignId = clean(body.campaign_id, 36);
+      if (!/^[0-9a-f-]{36}$/i.test(campaignId)) return json({ success: false, error: "Choose a valid campaign." }, 400);
+      const offsetValue = Number(body.offset || 0);
+      const offset = Number.isFinite(offsetValue) ? Math.max(0, Math.min(100000, Math.floor(offsetValue))) : 0;
+      const { data: campaign, error: campaignError } = await admin.from("sparkle_email_campaigns")
+        .select("id").eq("id", campaignId).maybeSingle();
+      if (campaignError || !campaign) return json({ success: false, error: "Campaign not found." }, 404);
+      const { data: rows, count: total, error: rowsError } = await admin.from("sparkle_email_campaign_recipients")
+        .select("id,provider_email_id,delivery_status", { count: "exact" })
+        .eq("campaign_id", campaignId).not("provider_email_id", "is", null)
+        .order("created_at", { ascending: true }).order("id", { ascending: true }).range(offset, offset + 39);
+      if (rowsError) throw rowsError;
+      const now = new Date().toISOString();
+      const mapped: Record<string, string> = {
+        sent: "sent", delivered: "delivered", delivery_delayed: "delivery_delayed",
+        bounced: "bounced", complained: "complained", failed: "failed", suppressed: "suppressed",
+        opened: "delivered", clicked: "delivered"
+      };
+      let lookupErrors = 0;
+      let cursor = 0;
+      const work = async () => {
+        while (cursor < (rows || []).length) {
+          const row = rows[cursor++];
+          try {
+            const response = await fetch("https://api.resend.com/emails/" + encodeURIComponent(row.provider_email_id), {
+              method: "GET",
+              headers: { Authorization: "Bearer " + resendKey },
+              signal: AbortSignal.timeout(12000)
+            });
+            const result = await response.json().catch(() => ({}));
+            if (!response.ok) {
+              lookupErrors++;
+              await admin.from("sparkle_email_campaign_recipients").update({
+                delivery_error: clean(result?.message || result?.error || ("Resend lookup returned HTTP " + response.status), 400),
+                delivery_checked_at: now
+              }).eq("id", row.id).eq("campaign_id", campaignId);
+              continue;
+            }
+            const event = clean(result?.last_event, 40).toLowerCase();
+            const nextState = mapped[event];
+            const update: Record<string, unknown> = {
+              delivery_checked_at: now,
+              delivery_error: nextState ? null : (event ? "Unrecognized Resend status: " + event : "Resend has not reported a delivery status yet.")
+            };
+            if (nextState) update.delivery_status = nextState;
+            if (typeof result?.message_id === "string" && result.message_id.length <= 998) update.provider_message_id = result.message_id;
+            const { error } = await admin.from("sparkle_email_campaign_recipients").update(update)
+              .eq("id", row.id).eq("campaign_id", campaignId);
+            if (error) throw error;
+          } catch (error) {
+            lookupErrors++;
+            await admin.from("sparkle_email_campaign_recipients").update({
+              delivery_error: clean(error instanceof Error ? error.message : "Provider status lookup failed.", 400),
+              delivery_checked_at: now
+            }).eq("id", row.id).eq("campaign_id", campaignId);
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(4, (rows || []).length) }, () => work()));
+      const stats = await updateCampaignDeliveryStats(admin, campaignId);
+      const processed = (rows || []).length;
+      const totalRows = Number(total || 0);
+      return json({
+        success: true, processed, total: totalRows, nextOffset: offset + processed,
+        hasMore: offset + processed < totalRows, lookupErrors, ...stats
+      });
     }
 
     if (action === "send_test") {
@@ -324,7 +424,9 @@ Deno.serve(async (req: Request) => {
       const sentRows = sendRows.map((r: any, index: number) => ({
         id: r.id, campaign_id: campaignId, user_id: r.user_id, email_address: r.email_address,
         status: "sent", attempt_count: Number(r.attempt_count || 0) + 1,
-        provider_email_id: providerRows[index]?.id || null, last_error: null, sent_at: sentAt
+        provider_email_id: providerRows[index]?.id || null, provider_message_id: providerRows[index]?.message_id || null,
+        delivery_status: "not_checked", delivery_error: null, delivery_checked_at: null,
+        last_error: null, sent_at: sentAt
       }));
       const { error: sentError } = await admin.from("sparkle_email_campaign_recipients").upsert(sentRows, { onConflict: "id" });
       if (sentError) throw sentError;
