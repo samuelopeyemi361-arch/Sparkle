@@ -9757,196 +9757,7 @@ function printRechargePinOrder(){
     +'@media screen{body{background:#e5e7eb;padding:12px}.sheet{margin:0 auto 12px;box-shadow:0 1px 5px rgba(0,0,0,.16)}}'
     +'@media print{html,body{width:200mm;background:#fff}.sheet{margin:0;box-shadow:none}.card{-webkit-print-color-adjust:exact;print-color-adjust:exact}}'
     +'</style></head><body>'+sheets.join("")
-    +'<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print();},300);});<\/script>
-<style id="sparkle-transaction-success-experience">
-#receiptSuccessScreen[hidden]{display:none!important}
-#receiptDetailsDisclosure summary{display:none}
-#receiptModal.is-success-mode{align-items:center;background:rgba(5,7,10,.92);padding:18px}
-#receiptModal.is-success-mode .modal-box{width:100%;max-width:560px;max-height:94vh;max-height:94dvh;overflow-y:auto;padding:0;border:1px solid #292929;border-radius:23px;background:#191919;color:#f4f4f5;box-shadow:0 28px 90px rgba(0,0,0,.48)}
-#receiptSuccessScreen{padding:10px 17px 20px;background:#191919;color:#f4f4f5}
-.receipt-success-topbar{display:flex;align-items:center;justify-content:space-between;min-height:34px}
-.receipt-success-done{border:0;background:transparent;color:#4bd9b0;font-size:16px;font-weight:600;padding:6px 2px;cursor:pointer}
-.receipt-success-hero{text-align:center;padding:8px 0 17px}
-.receipt-success-check{width:68px;height:68px;margin:0 auto 20px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#18d89e,#08a978);box-shadow:0 0 0 5px rgba(23,208,151,.08)}
-.receipt-success-check svg{width:49px;height:49px}
-.receipt-success-hero h1{margin:0 0 24px;color:#f5f5f5;font-size:22px;font-weight:550;letter-spacing:.1px}
-.receipt-success-hero>strong{display:block;color:#f5f5f5;font-size:31px;line-height:1.1;font-weight:850;letter-spacing:.25px;font-variant-numeric:tabular-nums}
-.receipt-success-hero p{margin:9px 0 0;color:#a5a5a5;font-size:12px}
-.receipt-success-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:10px 0 23px}
-.receipt-success-action-grid button{display:flex;align-items:center;gap:11px;min-width:0;min-height:76px;padding:12px 13px;border:0;border-radius:17px;background:#2b2b2b;color:#eee;text-align:left;font:600 13px/1.25 Inter,system-ui,sans-serif;cursor:pointer;transition:background .16s ease,transform .16s ease}
-.receipt-success-action-grid button:hover{background:#353535;transform:translateY(-1px)}
-.receipt-success-action-grid button:focus-visible,.receipt-success-service-row button:focus-visible,.receipt-success-carousel button:focus-visible{outline:2px solid #3bd6aa;outline-offset:3px}
-.receipt-success-action-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:13px;background:#effcf7;color:#10b981}
-.receipt-success-action-icon svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.receipt-success-services{margin-top:0;padding:19px 17px 13px;border-radius:20px;background:#0d070b;color:#f5f5f5}
-.receipt-success-services h2{margin:0 0 12px;padding:0 2px;color:#f5f5f5;font-size:19px;font-weight:800;letter-spacing:-.25px}
-.receipt-success-service-row{display:flex;align-items:center;gap:11px;min-width:0;min-height:76px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.045)}
-.receipt-success-service-row:last-child{border-bottom:0}
-.receipt-success-service-art{display:grid;place-items:center;flex:0 0 49px;width:49px;height:49px;border-radius:13px;background:#f7f7f7;color:#111;font-size:25px}
-.receipt-success-service-copy{display:flex;flex:1 1 auto;flex-direction:column;gap:4px;min-width:0}
-.receipt-success-service-copy strong{overflow-wrap:anywhere;color:#f4f4f5;font-size:13px;font-weight:750;line-height:1.25}
-.receipt-success-service-copy small{color:#a3a3a3;font-size:10.5px;line-height:1.3}
-.receipt-success-service-row>button{flex:0 0 86px;min-height:43px;border:0;border-radius:999px;background:#20c99b;color:#062f29;font-size:13px;font-weight:850;cursor:pointer}
-.receipt-success-carousel{margin-top:18px}
-.receipt-success-carousel-track{height:188px;position:relative;overflow:hidden;border-radius:18px;background:#075fe9;isolation:isolate}
-.receipt-success-carousel-slide{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:17px 16px;color:#fff;opacity:0;visibility:hidden;transform:translateX(15px);transition:opacity .4s ease,transform .4s ease,visibility .4s;pointer-events:none;overflow:hidden}
-.receipt-success-carousel-slide:before{content:"";position:absolute;z-index:-1;width:72%;height:170%;right:-20%;top:-55%;border:1px solid rgba(255,255,255,.18);border-radius:50%;transform:rotate(-25deg)}
-.receipt-success-carousel-slide.is-active{opacity:1;visibility:visible;transform:translateX(0);pointer-events:auto}
-.receipt-promo-connect{background:linear-gradient(112deg,#0647ad,#0872f2 65%,#16a6ef)}
-.receipt-promo-number{background:linear-gradient(112deg,#11275d,#215bc3 60%,#4b93ee)}
-.receipt-promo-gift{background:linear-gradient(112deg,#342078,#5d45cf 58%,#a14bd3)}
-.receipt-promo-social{background:linear-gradient(112deg,#064f59,#078b82 58%,#20c79a)}
-.receipt-promo-crypto{background:linear-gradient(112deg,#382055,#8a3ec3 58%,#db7b41)}
-.receipt-promo-bills{background:linear-gradient(112deg,#075b74,#087bb2 58%,#20b8c4)}
-.receipt-success-carousel-copy{position:relative;z-index:2;flex:1 1 60%;min-width:0;max-width:64%}
-.receipt-success-carousel-copy small{display:block;margin-bottom:8px;color:rgba(255,255,255,.76);font-size:8px;font-weight:900;letter-spacing:1.1px}
-.receipt-success-carousel-copy h2{margin:0 0 7px;color:#fff;font-size:clamp(18px,4.5vw,25px);font-weight:900;line-height:1.04;letter-spacing:-.55px}
-.receipt-success-carousel-copy p{margin:0;color:rgba(255,255,255,.84);font-size:10px;line-height:1.4}
-.receipt-success-carousel-copy button{display:inline-flex;align-items:center;gap:9px;min-height:31px;margin-top:11px;padding:7px 12px;border:0;border-radius:9px;background:#fff;color:#123b7c;font-size:10px;font-weight:900;cursor:pointer}
-.receipt-success-carousel-art{position:relative;z-index:1;display:grid;place-items:center;flex:0 1 36%;min-width:95px;height:100%}
-.receipt-success-carousel-art .receipt-promo-orbit{position:absolute;width:145px;height:75px;border:1px solid rgba(255,255,255,.35);border-radius:50%;transform:rotate(-28deg)}
-.receipt-success-carousel-art>b{display:grid;place-items:center;width:78px;height:92px;border:1px solid rgba(255,255,255,.42);border-radius:18px;background:rgba(255,255,255,.18);box-shadow:0 11px 25px rgba(0,0,0,.15);font-size:43px;font-weight:800;transform:rotate(7deg);backdrop-filter:blur(3px)}
-.receipt-success-carousel-art>i,.receipt-success-carousel-art>em{position:absolute;display:grid;place-items:center;width:31px;height:31px;border:1px solid rgba(255,255,255,.45);border-radius:10px;background:rgba(255,255,255,.2);font-size:17px;font-style:normal}
-.receipt-success-carousel-art>i{top:22px;right:4px;transform:rotate(12deg)}
-.receipt-success-carousel-art>em{bottom:17px;left:1px;transform:rotate(-9deg)}
-.receipt-success-carousel-dots{display:flex;justify-content:center;align-items:center;gap:6px;padding:10px 0 0}
-.receipt-success-carousel-dots button{width:6px;height:6px;padding:0;border:0;border-radius:50%;background:#656565;cursor:pointer;transition:width .2s ease,background .2s ease}
-.receipt-success-carousel-dots button[aria-pressed="true"]{width:19px;border-radius:99px;background:#36d7a8}
-#receiptModal.is-success-mode #receiptDetailsDisclosure{margin:0 17px 18px;padding:0;border:1px solid #383838;border-radius:12px;background:#202020;color:#eee}
-#receiptModal.is-success-mode #receiptDetailsDisclosure summary{display:list-item;padding:11px 13px;color:#c9d2dc;font-size:11px;font-weight:700;cursor:pointer}
-#receiptModal.is-success-mode #receiptDetailsDisclosure[open]{padding:12px;background:#f8fafc;color:#14213d}
-#receiptModal.is-success-mode #receiptDetailsDisclosure[open] summary{padding:0 0 10px;color:#334155}
-#receiptModal.is-success-mode .receipt-card{border-radius:12px}
-#receiptModal.is-success-mode .receipt-actions{margin-top:10px}
-@media(max-width:600px){
-  #receiptModal.is-success-mode{align-items:stretch;padding:0}
-  #receiptModal.is-success-mode .modal-box{width:100%;max-width:none;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;border:0;border-radius:0}
-  #receiptSuccessScreen{padding:9px 14px max(20px,env(safe-area-inset-bottom))}
-  .receipt-success-check{width:62px;height:62px;margin-bottom:17px}
-  .receipt-success-hero h1{font-size:21px;margin-bottom:22px}
-  .receipt-success-hero>strong{font-size:29px}
-  .receipt-success-action-grid{gap:9px;margin-bottom:19px}
-  .receipt-success-action-grid button{min-height:70px;padding:10px;border-radius:16px;font-size:12px}
-  .receipt-success-action-icon{width:43px;height:43px;flex-basis:43px}
-  .receipt-success-services{padding:16px 13px 10px;border-radius:18px}
-  .receipt-success-services h2{font-size:18px}
-  .receipt-success-service-row{min-height:68px;gap:9px}
-  .receipt-success-service-art{width:44px;height:44px;flex-basis:44px;font-size:23px}
-  .receipt-success-service-copy strong{font-size:12px}
-  .receipt-success-service-copy small{font-size:9.5px}
-  .receipt-success-service-row>button{flex-basis:75px;min-height:40px;font-size:12px}
-  .receipt-success-carousel-track{height:174px;border-radius:16px}
-  .receipt-success-carousel-slide{padding:14px 12px}
-  .receipt-success-carousel-copy h2{font-size:20px}
-  .receipt-success-carousel-copy p{font-size:9px}
-  .receipt-success-carousel-art{min-width:85px}
-  .receipt-success-carousel-art>b{width:67px;height:79px;font-size:37px}
-  #receiptModal.is-success-mode #receiptDetailsDisclosure{margin:0 14px 18px}
-}
-@media(prefers-reduced-motion:reduce){
-  .receipt-success-carousel-slide,.receipt-success-carousel-dots button{transition:none!important}
-}
-</style>
-<script id="sparkle-transaction-success-actions">
-(function(){
-  "use strict";
-  const receiptServiceMap=[
-    [/^data\b/i,"data"],[/airtime/i,"airtime"],[/electric/i,"electricity"],
-    [/cable|gotv|dstv|startimes/i,"cable"],[/education|waec|neco|jamb/i,"education"],
-    [/recharge.*pin|pin printing/i,"rechargepin"],[/virtual.*number|sms.*otp|number/i,"smsotp"],
-    [/gift.?card/i,"giftCards"],[/social.*market/i,"socialMarket"],
-    [/crypto/i,"cryptoTrade"],[/telegram/i,"telegram"],
-    [/bulk.*sms/i,"bulkSms"],[/game|app top.?up/i,"gamesTopup"]
-  ];
-  function currentReceipt(){return window.sparkleCurrentReceipt||{};}
-  function routeForReceipt(){
-    const d=currentReceipt();
-    const service=String(d.service||"");
-    const match=receiptServiceMap.find(([pattern])=>pattern.test(service));
-    return match?match[1]:"";
-  }
-  function openService(service){
-    closeReceipt();
-    if(service==="smsotp"){openServicePage("smsotp");if(typeof loadNumberCountries==="function")loadNumberCountries();return;}
-    if(service==="cryptoTrade"){openServicePage("cryptoTrade");if(typeof sparkleCryptoTradeInit==="function")sparkleCryptoTradeInit();return;}
-    if(service==="telegram"){openServicePage("telegram");if(typeof window.sparkleTelegramOpen==="function")window.sparkleTelegramOpen();return;}
-    if(service==="market"){showDashPage("marketPage",null);return;}
-    if(service){openServicePage(service);return;}
-    showDashPage("home",null);
-  }
-  window.sparkleSuccessOpenService=openService;
-  window.sparkleBuyAgainFromReceipt=function(){
-    const route=routeForReceipt();
-    if(route){openService(route);return;}
-    closeReceipt();showDashPage("home",null);
-  };
-  window.sparkleViewReceipts=function(){
-    closeReceipt();
-    const nav=Array.from(document.querySelectorAll(".nav-item")).find(button=>String(button.getAttribute("onclick")||"").includes("transactionsPage"));
-    showDashPage("transactionsPage",nav||null);
-  };
-  window.shareSparkleReceipt=async function(){
-    const d=currentReceipt();
-    const amount=money(Math.abs(Number(d.amount)||0));
-    const text=[
-      "TheSparkle transaction receipt",
-      "Service: "+String(d.service||"—"),
-      "Amount: "+amount,
-      "Status: Successful",
-      "Reference: "+String(d.reference||d.id||"—"),
-      "Date: "+new Date(d.created_at||Date.now()).toLocaleString("en-NG")
-    ].join("\n");
-    try{
-      if(typeof navigator.share==="function"){
-        await navigator.share({title:"TheSparkle Receipt",text});
-        return;
-      }
-      if(navigator.clipboard?.writeText){
-        await navigator.clipboard.writeText(text);
-        alert("Receipt details copied. You can now share them.");
-        return;
-      }
-      alert(text);
-    }catch(error){
-      if(error?.name==="AbortError")return;
-      try{await navigator.clipboard.writeText(text);alert("Receipt details copied. You can now share them.");}
-      catch(copyError){alert(text);}
-    }
-  };
-
-  let promoIndex=0;
-  function promoParts(){
-    const root=document.getElementById("sparkleReceiptPromoCarousel");
-    return {
-      root,
-      slides:root?Array.from(root.querySelectorAll("[data-receipt-promo-slide]")):[],
-      dots:root?Array.from(root.querySelectorAll(".receipt-success-carousel-dots button")):[]
-    };
-  }
-  window.sparkleShowReceiptPromo=function(index,manual){
-    const {slides,dots}=promoParts();
-    if(!slides.length)return;
-    promoIndex=((Number(index)||0)%slides.length+slides.length)%slides.length;
-    slides.forEach((slide,i)=>{
-      const active=i===promoIndex;
-      slide.classList.toggle("is-active",active);
-      slide.setAttribute("aria-hidden",active?"false":"true");
-    });
-    dots.forEach((dot,i)=>dot.setAttribute("aria-pressed",i===promoIndex?"true":"false"));
-    if(manual)window.sparkleStartReceiptPromo();
-  };
-  window.sparkleStopReceiptPromo=function(){
-    if(window.sparkleReceiptPromoTimer){clearInterval(window.sparkleReceiptPromoTimer);window.sparkleReceiptPromoTimer=null;}
-  };
-  window.sparkleStartReceiptPromo=function(){
-    window.sparkleStopReceiptPromo();
-    window.sparkleReceiptPromoTimer=setInterval(()=>window.sparkleShowReceiptPromo(promoIndex+1,false),4300);
-  };
-  window.sparkleCurrentReceiptForSuccess=null;
-})();
-</script>
-
-</body></html>';
+    +'<script>window.addEventListener("load",function(){setTimeout(function(){window.focus();window.print();},300);});<\/script></body></html>';
   printWindow.document.open();
   printWindow.document.write(documentHtml);
   printWindow.document.close();
@@ -14897,5 +14708,192 @@ document.addEventListener('DOMContentLoaded',refresh);
 })();
 </script>
 
+<style id="sparkle-transaction-success-experience">
+#receiptSuccessScreen[hidden]{display:none!important}
+#receiptDetailsDisclosure summary{display:none}
+#receiptModal.is-success-mode{align-items:center;background:rgba(5,7,10,.92);padding:18px}
+#receiptModal.is-success-mode .modal-box{width:100%;max-width:560px;max-height:94vh;max-height:94dvh;overflow-y:auto;padding:0;border:1px solid #292929;border-radius:23px;background:#191919;color:#f4f4f5;box-shadow:0 28px 90px rgba(0,0,0,.48)}
+#receiptSuccessScreen{padding:10px 17px 20px;background:#191919;color:#f4f4f5}
+.receipt-success-topbar{display:flex;align-items:center;justify-content:space-between;min-height:34px}
+.receipt-success-done{border:0;background:transparent;color:#4bd9b0;font-size:16px;font-weight:600;padding:6px 2px;cursor:pointer}
+.receipt-success-hero{text-align:center;padding:8px 0 17px}
+.receipt-success-check{width:68px;height:68px;margin:0 auto 20px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(145deg,#18d89e,#08a978);box-shadow:0 0 0 5px rgba(23,208,151,.08)}
+.receipt-success-check svg{width:49px;height:49px}
+.receipt-success-hero h1{margin:0 0 24px;color:#f5f5f5;font-size:22px;font-weight:550;letter-spacing:.1px}
+.receipt-success-hero>strong{display:block;color:#f5f5f5;font-size:31px;line-height:1.1;font-weight:850;letter-spacing:.25px;font-variant-numeric:tabular-nums}
+.receipt-success-hero p{margin:9px 0 0;color:#a5a5a5;font-size:12px}
+.receipt-success-action-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:10px 0 23px}
+.receipt-success-action-grid button{display:flex;align-items:center;gap:11px;min-width:0;min-height:76px;padding:12px 13px;border:0;border-radius:17px;background:#2b2b2b;color:#eee;text-align:left;font:600 13px/1.25 Inter,system-ui,sans-serif;cursor:pointer;transition:background .16s ease,transform .16s ease}
+.receipt-success-action-grid button:hover{background:#353535;transform:translateY(-1px)}
+.receipt-success-action-grid button:focus-visible,.receipt-success-service-row button:focus-visible,.receipt-success-carousel button:focus-visible{outline:2px solid #3bd6aa;outline-offset:3px}
+.receipt-success-action-icon{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;border-radius:13px;background:#effcf7;color:#10b981}
+.receipt-success-action-icon svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.receipt-success-services{margin-top:0;padding:19px 17px 13px;border-radius:20px;background:#0d070b;color:#f5f5f5}
+.receipt-success-services h2{margin:0 0 12px;padding:0 2px;color:#f5f5f5;font-size:19px;font-weight:800;letter-spacing:-.25px}
+.receipt-success-service-row{display:flex;align-items:center;gap:11px;min-width:0;min-height:76px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.045)}
+.receipt-success-service-row:last-child{border-bottom:0}
+.receipt-success-service-art{display:grid;place-items:center;flex:0 0 49px;width:49px;height:49px;border-radius:13px;background:#f7f7f7;color:#111;font-size:25px}
+.receipt-success-service-copy{display:flex;flex:1 1 auto;flex-direction:column;gap:4px;min-width:0}
+.receipt-success-service-copy strong{overflow-wrap:anywhere;color:#f4f4f5;font-size:13px;font-weight:750;line-height:1.25}
+.receipt-success-service-copy small{color:#a3a3a3;font-size:10.5px;line-height:1.3}
+.receipt-success-service-row>button{flex:0 0 86px;min-height:43px;border:0;border-radius:999px;background:#20c99b;color:#062f29;font-size:13px;font-weight:850;cursor:pointer}
+.receipt-success-carousel{margin-top:18px}
+.receipt-success-carousel-track{height:188px;position:relative;overflow:hidden;border-radius:18px;background:#075fe9;isolation:isolate}
+.receipt-success-carousel-slide{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:17px 16px;color:#fff;opacity:0;visibility:hidden;transform:translateX(15px);transition:opacity .4s ease,transform .4s ease,visibility .4s;pointer-events:none;overflow:hidden}
+.receipt-success-carousel-slide:before{content:"";position:absolute;z-index:-1;width:72%;height:170%;right:-20%;top:-55%;border:1px solid rgba(255,255,255,.18);border-radius:50%;transform:rotate(-25deg)}
+.receipt-success-carousel-slide.is-active{opacity:1;visibility:visible;transform:translateX(0);pointer-events:auto}
+.receipt-promo-connect{background:linear-gradient(112deg,#0647ad,#0872f2 65%,#16a6ef)}
+.receipt-promo-number{background:linear-gradient(112deg,#11275d,#215bc3 60%,#4b93ee)}
+.receipt-promo-gift{background:linear-gradient(112deg,#342078,#5d45cf 58%,#a14bd3)}
+.receipt-promo-social{background:linear-gradient(112deg,#064f59,#078b82 58%,#20c79a)}
+.receipt-promo-crypto{background:linear-gradient(112deg,#382055,#8a3ec3 58%,#db7b41)}
+.receipt-promo-bills{background:linear-gradient(112deg,#075b74,#087bb2 58%,#20b8c4)}
+.receipt-success-carousel-copy{position:relative;z-index:2;flex:1 1 60%;min-width:0;max-width:64%}
+.receipt-success-carousel-copy small{display:block;margin-bottom:8px;color:rgba(255,255,255,.76);font-size:8px;font-weight:900;letter-spacing:1.1px}
+.receipt-success-carousel-copy h2{margin:0 0 7px;color:#fff;font-size:clamp(18px,4.5vw,25px);font-weight:900;line-height:1.04;letter-spacing:-.55px}
+.receipt-success-carousel-copy p{margin:0;color:rgba(255,255,255,.84);font-size:10px;line-height:1.4}
+.receipt-success-carousel-copy button{display:inline-flex;align-items:center;gap:9px;min-height:31px;margin-top:11px;padding:7px 12px;border:0;border-radius:9px;background:#fff;color:#123b7c;font-size:10px;font-weight:900;cursor:pointer}
+.receipt-success-carousel-art{position:relative;z-index:1;display:grid;place-items:center;flex:0 1 36%;min-width:95px;height:100%}
+.receipt-success-carousel-art .receipt-promo-orbit{position:absolute;width:145px;height:75px;border:1px solid rgba(255,255,255,.35);border-radius:50%;transform:rotate(-28deg)}
+.receipt-success-carousel-art>b{display:grid;place-items:center;width:78px;height:92px;border:1px solid rgba(255,255,255,.42);border-radius:18px;background:rgba(255,255,255,.18);box-shadow:0 11px 25px rgba(0,0,0,.15);font-size:43px;font-weight:800;transform:rotate(7deg);backdrop-filter:blur(3px)}
+.receipt-success-carousel-art>i,.receipt-success-carousel-art>em{position:absolute;display:grid;place-items:center;width:31px;height:31px;border:1px solid rgba(255,255,255,.45);border-radius:10px;background:rgba(255,255,255,.2);font-size:17px;font-style:normal}
+.receipt-success-carousel-art>i{top:22px;right:4px;transform:rotate(12deg)}
+.receipt-success-carousel-art>em{bottom:17px;left:1px;transform:rotate(-9deg)}
+.receipt-success-carousel-dots{display:flex;justify-content:center;align-items:center;gap:6px;padding:10px 0 0}
+.receipt-success-carousel-dots button{width:6px;height:6px;padding:0;border:0;border-radius:50%;background:#656565;cursor:pointer;transition:width .2s ease,background .2s ease}
+.receipt-success-carousel-dots button[aria-pressed="true"]{width:19px;border-radius:99px;background:#36d7a8}
+#receiptModal.is-success-mode #receiptDetailsDisclosure{margin:0 17px 18px;padding:0;border:1px solid #383838;border-radius:12px;background:#202020;color:#eee}
+#receiptModal.is-success-mode #receiptDetailsDisclosure summary{display:list-item;padding:11px 13px;color:#c9d2dc;font-size:11px;font-weight:700;cursor:pointer}
+#receiptModal.is-success-mode #receiptDetailsDisclosure[open]{padding:12px;background:#f8fafc;color:#14213d}
+#receiptModal.is-success-mode #receiptDetailsDisclosure[open] summary{padding:0 0 10px;color:#334155}
+#receiptModal.is-success-mode .receipt-card{border-radius:12px}
+#receiptModal.is-success-mode .receipt-actions{margin-top:10px}
+@media(max-width:600px){
+  #receiptModal.is-success-mode{align-items:stretch;padding:0}
+  #receiptModal.is-success-mode .modal-box{width:100%;max-width:none;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;border:0;border-radius:0}
+  #receiptSuccessScreen{padding:9px 14px max(20px,env(safe-area-inset-bottom))}
+  .receipt-success-check{width:62px;height:62px;margin-bottom:17px}
+  .receipt-success-hero h1{font-size:21px;margin-bottom:22px}
+  .receipt-success-hero>strong{font-size:29px}
+  .receipt-success-action-grid{gap:9px;margin-bottom:19px}
+  .receipt-success-action-grid button{min-height:70px;padding:10px;border-radius:16px;font-size:12px}
+  .receipt-success-action-icon{width:43px;height:43px;flex-basis:43px}
+  .receipt-success-services{padding:16px 13px 10px;border-radius:18px}
+  .receipt-success-services h2{font-size:18px}
+  .receipt-success-service-row{min-height:68px;gap:9px}
+  .receipt-success-service-art{width:44px;height:44px;flex-basis:44px;font-size:23px}
+  .receipt-success-service-copy strong{font-size:12px}
+  .receipt-success-service-copy small{font-size:9.5px}
+  .receipt-success-service-row>button{flex-basis:75px;min-height:40px;font-size:12px}
+  .receipt-success-carousel-track{height:174px;border-radius:16px}
+  .receipt-success-carousel-slide{padding:14px 12px}
+  .receipt-success-carousel-copy h2{font-size:20px}
+  .receipt-success-carousel-copy p{font-size:9px}
+  .receipt-success-carousel-art{min-width:85px}
+  .receipt-success-carousel-art>b{width:67px;height:79px;font-size:37px}
+  #receiptModal.is-success-mode #receiptDetailsDisclosure{margin:0 14px 18px}
+}
+@media(prefers-reduced-motion:reduce){
+  .receipt-success-carousel-slide,.receipt-success-carousel-dots button{transition:none!important}
+}
+</style>
+<script id="sparkle-transaction-success-actions">
+(function(){
+  "use strict";
+  const receiptServiceMap=[
+    [/^data\b/i,"data"],[/airtime/i,"airtime"],[/electric/i,"electricity"],
+    [/cable|gotv|dstv|startimes/i,"cable"],[/education|waec|neco|jamb/i,"education"],
+    [/recharge.*pin|pin printing/i,"rechargepin"],[/virtual.*number|sms.*otp|number/i,"smsotp"],
+    [/gift.?card/i,"giftCards"],[/social.*market/i,"socialMarket"],
+    [/crypto/i,"cryptoTrade"],[/telegram/i,"telegram"],
+    [/bulk.*sms/i,"bulkSms"],[/game|app top.?up/i,"gamesTopup"]
+  ];
+  function currentReceipt(){return window.sparkleCurrentReceipt||{};}
+  function routeForReceipt(){
+    const d=currentReceipt();
+    const service=String(d.service||"");
+    const match=receiptServiceMap.find(([pattern])=>pattern.test(service));
+    return match?match[1]:"";
+  }
+  function openService(service){
+    closeReceipt();
+    if(service==="smsotp"){openServicePage("smsotp");if(typeof loadNumberCountries==="function")loadNumberCountries();return;}
+    if(service==="cryptoTrade"){openServicePage("cryptoTrade");if(typeof sparkleCryptoTradeInit==="function")sparkleCryptoTradeInit();return;}
+    if(service==="telegram"){openServicePage("telegram");if(typeof window.sparkleTelegramOpen==="function")window.sparkleTelegramOpen();return;}
+    if(service==="market"){showDashPage("marketPage",null);return;}
+    if(service){openServicePage(service);return;}
+    showDashPage("home",null);
+  }
+  window.sparkleSuccessOpenService=openService;
+  window.sparkleBuyAgainFromReceipt=function(){
+    const route=routeForReceipt();
+    if(route){openService(route);return;}
+    closeReceipt();showDashPage("home",null);
+  };
+  window.sparkleViewReceipts=function(){
+    closeReceipt();
+    const nav=Array.from(document.querySelectorAll(".nav-item")).find(button=>String(button.getAttribute("onclick")||"").includes("transactionsPage"));
+    showDashPage("transactionsPage",nav||null);
+  };
+  window.shareSparkleReceipt=async function(){
+    const d=currentReceipt();
+    const amount=money(Math.abs(Number(d.amount)||0));
+    const text=[
+      "TheSparkle transaction receipt",
+      "Service: "+String(d.service||"—"),
+      "Amount: "+amount,
+      "Status: Successful",
+      "Reference: "+String(d.reference||d.id||"—"),
+      "Date: "+new Date(d.created_at||Date.now()).toLocaleString("en-NG")
+    ].join("\n");
+    try{
+      if(typeof navigator.share==="function"){
+        await navigator.share({title:"TheSparkle Receipt",text});
+        return;
+      }
+      if(navigator.clipboard?.writeText){
+        await navigator.clipboard.writeText(text);
+        alert("Receipt details copied. You can now share them.");
+        return;
+      }
+      alert(text);
+    }catch(error){
+      if(error?.name==="AbortError")return;
+      try{await navigator.clipboard.writeText(text);alert("Receipt details copied. You can now share them.");}
+      catch(copyError){alert(text);}
+    }
+  };
+
+  let promoIndex=0;
+  function promoParts(){
+    const root=document.getElementById("sparkleReceiptPromoCarousel");
+    return {
+      root,
+      slides:root?Array.from(root.querySelectorAll("[data-receipt-promo-slide]")):[],
+      dots:root?Array.from(root.querySelectorAll(".receipt-success-carousel-dots button")):[]
+    };
+  }
+  window.sparkleShowReceiptPromo=function(index,manual){
+    const {slides,dots}=promoParts();
+    if(!slides.length)return;
+    promoIndex=((Number(index)||0)%slides.length+slides.length)%slides.length;
+    slides.forEach((slide,i)=>{
+      const active=i===promoIndex;
+      slide.classList.toggle("is-active",active);
+      slide.setAttribute("aria-hidden",active?"false":"true");
+    });
+    dots.forEach((dot,i)=>dot.setAttribute("aria-pressed",i===promoIndex?"true":"false"));
+    if(manual)window.sparkleStartReceiptPromo();
+  };
+  window.sparkleStopReceiptPromo=function(){
+    if(window.sparkleReceiptPromoTimer){clearInterval(window.sparkleReceiptPromoTimer);window.sparkleReceiptPromoTimer=null;}
+  };
+  window.sparkleStartReceiptPromo=function(){
+    window.sparkleStopReceiptPromo();
+    window.sparkleReceiptPromoTimer=setInterval(()=>window.sparkleShowReceiptPromo(promoIndex+1,false),4300);
+  };
+  window.sparkleCurrentReceiptForSuccess=null;
+})();
+</script>
 </body>
 </html>
