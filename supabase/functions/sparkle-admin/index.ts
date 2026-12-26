@@ -34,6 +34,12 @@ Deno.serve(async (req: Request) => {
   const actor = authData?.user;
   if (authError || !actor) return reply({ success: false, error: "Your session has expired. Sign in again." }, 401);
 
+  // Single-owner admin access: no other account can use admin operations.
+  const OWNER_ADMIN_ID = "ca9af56e-567f-40b7-ab08-17503089a0d2";
+  if (actor.id !== OWNER_ADMIN_ID) {
+    return reply({ success: false, error: "Administrator access is restricted to the Sparkle owner." }, 403);
+  }
+
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: actorProfile, error: roleError } = await admin
     .from("profiles").select("id, email, username, role").eq("id", actor.id).maybeSingle();
@@ -60,6 +66,34 @@ Deno.serve(async (req: Request) => {
         customers: users.count || 0, wallets: walletBalances.length, totalWalletBalance,
         transactionCount: txRows.count || 0
       }, recentTransactions: recentRows.data || [] });
+    }
+
+
+    if (action === "daily_profit") {
+      const fromDate = str(body.from_date);
+      const toDate = str(body.to_date);
+      const validDate = (value: string) => {
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+        const parsed = new Date(value + "T00:00:00.000Z");
+        return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+      };
+      if (!validDate(fromDate) || !validDate(toDate)) {
+        return reply({ success: false, error: "Choose valid start and end dates." }, 400);
+      }
+      const fromMs = Date.parse(fromDate + "T00:00:00Z");
+      const toMs = Date.parse(toDate + "T00:00:00Z");
+      if (toMs < fromMs || (toMs - fromMs) / 86400000 > 365) {
+        return reply({ success: false, error: "Choose a date range of up to 366 days." }, 400);
+      }
+      const { data, error } = await admin.rpc("sparkle_admin_daily_profit", {
+        p_from_date: fromDate,
+        p_to_date: toDate
+      });
+      if (error) {
+        console.error("[sparkle-admin-daily-profit]", error);
+        return reply({ success: false, error: "Daily profit could not be calculated. Please refresh and try again." }, 500);
+      }
+      return reply({ success: true, from_date: fromDate, to_date: toDate, days: data || [] });
     }
 
     if (action === "users") {
@@ -248,6 +282,10 @@ Deno.serve(async (req: Request) => {
       if (!/^[0-9a-f-]{36}$/i.test(targetId) || !["admin", "customer"].includes(role)) {
         return reply({ success: false, error: "Invalid account or role." }, 400);
       }
+      // The Sparkle owner is the only account permitted to hold administrator role.
+      if (role === "admin" && targetId !== OWNER_ADMIN_ID) {
+        return reply({ success: false, error: "The Sparkle owner is the only permitted administrator." }, 403);
+      }
       if (targetId === actor.id && role !== "admin") return reply({ success: false, error: "You cannot remove your own administrator access here." }, 409);
       const { data: target, error: targetError } = await admin.from("profiles").select("id,email,role").eq("id", targetId).maybeSingle();
       if (targetError || !target) return reply({ success: false, error: "Customer not found." }, 404);
@@ -261,6 +299,30 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "wallet_adjust") {
+      // A valid owner session alone is not enough for money-changing actions.
+      // Require a verified second factor (AAL2) before any manual wallet credit/debit.
+      // getUser() above has already validated this exact bearer token with Supabase.
+      // Read AAL from that validated JWT: getAuthenticatorAssuranceLevel() relies on
+      // a locally stored session, which this server-side client intentionally does not keep.
+      let tokenAal = "";
+      try {
+        const jwt = authorization.slice("Bearer ".length);
+        const payloadPart = jwt.split(".")[1];
+        if (!payloadPart) throw new Error("Missing JWT payload");
+        const normalized = payloadPart.replace(/-/g, "+").replace(/_/g, "/");
+        const decoded = atob(normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "="));
+        const claims = JSON.parse(decoded);
+        tokenAal = String(claims.aal || "");
+      } catch (_) {
+        tokenAal = "";
+      }
+      if (tokenAal !== "aal2") {
+        return reply({
+          success: false,
+          error: "Authenticator verification is required for this admin session. Complete the authenticator check in Admin, then try again."
+        }, 403);
+      }
+
       const targetId = str(body.user_id);
       const amount = Number(body.amount);
       const reason = str(body.reason);
