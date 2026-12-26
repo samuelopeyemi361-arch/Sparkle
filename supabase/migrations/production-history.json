@@ -1,8 +1,8 @@
 {
   "source": "supabase_migrations.schema_migrations",
-  "captured_at": "2026-12-25T10:43:36.000Z",
+  "captured_at": "2026-12-26T06:58:11.879Z",
   "project_ref": "dcuvhtpqwyljsudzirxg",
-  "applied_count": 77,
+  "applied_count": 78,
   "note": "Production migration-history snapshot. Update this manifest whenever a new migration is applied.",
   "migrations": [
     {
@@ -312,6 +312,10 @@
     {
       "version": "20261225104336",
       "name": "add_broadcast_delivery_tracking"
+    },
+    {
+      "version": "20261226065641",
+      "name": "add_admin_daily_profit"
     }
   ]
 }
