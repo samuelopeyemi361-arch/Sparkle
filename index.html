@@ -2442,6 +2442,33 @@ body.dark-mode #dashboard #cryptoTradePage .sparkle-crypto-disclaimer strong{col
 #adminPage .sparkle-admin-status-filters button.active{background:linear-gradient(120deg,#2865df,#5a83f1);border-color:transparent;color:#fff}
 #adminPage .sparkle-admin-audit{border-left:3px solid #5a80e8}#adminPage .sparkle-admin-empty{padding:18px;text-align:center;color:#7d89a1;border:1px dashed #d9e2f2;border-radius:12px;font-size:12px}
 @media(min-width:700px){#adminPage .sparkle-admin-stats{grid-template-columns:repeat(4,minmax(0,1fr))}#adminPage .sparkle-admin-stats strong{font-size:24px}#adminPage #sparkleAdminUsersPane{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:13px;align-items:start}#adminPage #sparkleAdminUsersPane>.sparkle-admin-panel{margin-bottom:0}#adminPage .sparkle-admin-top{margin-bottom:22px}}
+
+#adminPage .sparkle-admin-profit-panel{margin:14px 0 16px}
+#adminPage .sparkle-admin-profit-intro{font-size:11px;line-height:1.6;color:#74819c;margin:0 0 12px}
+#adminPage .sparkle-admin-profit-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:end;margin:12px 0}
+#adminPage .sparkle-admin-profit-controls label{display:block;font-size:11px;font-weight:800;color:#435373}
+#adminPage .sparkle-admin-profit-controls input{display:block;width:100%;min-width:0;margin-top:5px;padding:10px;border:1px solid #dce5f4;border-radius:10px;background:#fbfcff;color:#19264b;font:13px inherit}
+#adminPage .sparkle-admin-profit-controls button{grid-column:1/-1;border:0;border-radius:10px;padding:11px 14px;background:linear-gradient(120deg,#245ed5,#5782ef);color:#fff;font-size:12px;font-weight:850}
+#adminPage .sparkle-admin-profit-days{display:grid;gap:10px;margin-top:12px}
+#adminPage .sparkle-admin-profit-day{border:1px solid #e3eafa;border-radius:14px;background:#fff;padding:13px}
+#adminPage .sparkle-admin-profit-day-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+#adminPage .sparkle-admin-profit-day-head strong{font-size:13px;color:#192d60}
+#adminPage .sparkle-admin-profit-day-total{text-align:right;color:#173b83;font-size:16px;font-weight:900;white-space:nowrap}
+#adminPage .sparkle-admin-profit-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#adminPage .sparkle-admin-profit-cell{min-width:0;padding:9px 8px;border:1px solid #e9eef8;border-radius:10px;background:#f8faff}
+#adminPage .sparkle-admin-profit-cell small{display:block;color:#7a87a2;font-size:9px;font-weight:750;line-height:1.3}
+#adminPage .sparkle-admin-profit-cell b{display:block;margin-top:5px;color:#243f82;font-size:12px;overflow-wrap:anywhere}
+#adminPage .sparkle-admin-profit-cell span{display:block;margin-top:3px;color:#8a96ad;font-size:9px;line-height:1.4}
+#adminPage .sparkle-admin-profit-details{margin-top:10px;border-top:1px solid #edf1f8;padding-top:9px}
+#adminPage .sparkle-admin-profit-details summary{font-size:11px;font-weight:800;color:#3159ad;cursor:pointer;padding:3px 0}
+#adminPage .sparkle-admin-profit-subrow{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid #f0f3f8;font-size:10px}
+#adminPage .sparkle-admin-profit-subrow:last-child{border-bottom:0}
+#adminPage .sparkle-admin-profit-subrow span{min-width:0;color:#33415f;line-height:1.5}
+#adminPage .sparkle-admin-profit-subrow small{display:block;color:#8490a8;font-size:9px}
+#adminPage .sparkle-admin-profit-subrow b{white-space:nowrap;color:#1d438d;font-size:11px}
+#adminPage .sparkle-admin-profit-warning{margin-top:9px;padding:8px 10px;border:1px solid #f3dfb1;border-radius:9px;background:#fffaf0;color:#865a13;font-size:10px;line-height:1.5}
+#adminPage .sparkle-admin-profit-empty{padding:14px;border:1px dashed #dce5f4;border-radius:12px;color:#7b88a2;font-size:11px;text-align:center}
+@media(max-width:480px){#adminPage .sparkle-admin-profit-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#adminPage .sparkle-admin-profit-day{padding:10px}}
 </style>
 
 <style id="sparkle-owner-editor-styles">
@@ -4122,7 +4149,17 @@ body.dark-mode #dashboard .sparkle-bulk-add{background:#10233e;border-color:#385
             <div><small>Wallet balances</small><strong id="sparkleAdminWalletTotal">—</strong></div>
             <div><small>Transactions recorded</small><strong id="sparkleAdminTxCount">—</strong></div>
           </div>
-          <div class="sparkle-admin-tabs"><button class="active" type="button" onclick="sparkleAdminTab('users',this)">Customers</button><button type="button" onclick="sparkleAdminTab('transactions',this)">Transactions</button><button type="button" onclick="sparkleAdminTab('audit',this)">Admin audit log</button><button type="button" onclick="sparkleAdminTab('editor',this)">Website Editor</button><button type="button" onclick="sparkleAdminTab('numberRates',this)">Number Delivery Rates</button><button type="button" onclick="window.location.href='/support-inbox.html'">Live Chat</button><button type="button" onclick="window.location.href='/broadcast.html'">Email Broadcast</button></div>
+          <section id="sparkleAdminDailyProfitPanel" class="sparkle-admin-panel sparkle-admin-profit-panel">
+<div class="sparkle-admin-panel-heading"><div><h2>Daily Profit</h2><p>Each Lagos calendar day is calculated separately.</p></div><span class="sparkle-admin-role">Owner only</span></div>
+<p class="sparkle-admin-profit-intro">Deposit profit = customer deposit fee less 1% of the gross deposit. Data profit = customer charge less GSubz's recorded supplier cost. Virtual-number profit = customer charge less the recorded number-provider cost. Only successful transactions count; refunded and failed orders are excluded.</p>
+<div class="sparkle-admin-profit-controls">
+<label for="sparkleAdminProfitFrom">From date<input id="sparkleAdminProfitFrom" type="date"></label>
+<label for="sparkleAdminProfitTo">To date<input id="sparkleAdminProfitTo" type="date"></label>
+<button type="button" onclick="sparkleAdminLoadDailyProfit()">View daily profit</button>
+</div>
+<div id="sparkleAdminDailyProfitList" aria-live="polite"><div class="sparkle-admin-profit-empty">Loading daily profit…</div></div>
+</section>
+<div class="sparkle-admin-tabs"><button class="active" type="button" onclick="sparkleAdminTab('users',this)">Customers</button><button type="button" onclick="sparkleAdminTab('transactions',this)">Transactions</button><button type="button" onclick="sparkleAdminTab('audit',this)">Admin audit log</button><button type="button" onclick="sparkleAdminTab('editor',this)">Website Editor</button><button type="button" onclick="sparkleAdminTab('numberRates',this)">Number Delivery Rates</button><button type="button" onclick="window.location.href='/support-inbox.html'">Live Chat</button><button type="button" onclick="window.location.href='/broadcast.html'">Email Broadcast</button></div>
           <div id="sparkleAdminUsersPane" class="sparkle-admin-pane">
             <div class="sparkle-admin-panel"><div class="sparkle-admin-panel-heading"><div><h2>Customer accounts</h2><p>Search by account email and select a customer to view account history.</p></div></div><div class="sparkle-admin-search"><input id="sparkleAdminUserSearch" type="search" placeholder="Search customer email" autocomplete="off"><button type="button" onclick="sparkleAdminLoadUsers(1)">Search</button></div><div id="sparkleAdminUsersList" class="sparkle-admin-list">Loading customers…</div><div class="sparkle-admin-pagination"><button type="button" onclick="sparkleAdminLoadUsers(Math.max(1,sparkleAdminUserPage-1))">Previous</button><span id="sparkleAdminUserPageLabel">Page 1</span><button type="button" onclick="sparkleAdminLoadUsers(sparkleAdminUserPage+1)">Next</button></div></div>
             <div id="sparkleAdminCustomerDetail" class="sparkle-admin-panel" style="display:none"><div class="sparkle-admin-panel-heading"><div><h2 id="sparkleAdminSelectedName">Customer details</h2><p id="sparkleAdminSelectedEmail"></p><p id="sparkleAdminSelectedPhone" style="margin-top:6px;color:#344b70;font-size:12px;font-weight:750">Phone number: Not provided</p></div><span id="sparkleAdminSelectedRole" class="sparkle-admin-role">Customer</span></div><div class="sparkle-admin-balance"><small>Current wallet balance</small><strong id="sparkleAdminSelectedBalance">₦0.00</strong></div><div class="sparkle-admin-control-grid"><label>Account role<select id="sparkleAdminRoleSelect"><option value="customer">Customer</option><option value="admin">Administrator</option></select></label><button type="button" onclick="sparkleAdminChangeRole()">Update role</button></div><div id="sparkleAdminDeleteUserWrap" style="display:none;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:14px 0;padding:13px;border:1px solid #f0c6ca;border-radius:13px;background:#fff8f8"><div style="min-width:0;flex:1"><strong style="display:block;color:#a92731;font-size:12px">Unverified customer account</strong><p style="margin:5px 0 0;color:#7d5960;font-size:11px;line-height:1.5">Permanent deletion is available only for accounts whose email is confirmed as unverified. Accounts with wallet, payment, order, Virtual Number, or referral-financial history are protected.</p></div><button type="button" onclick="sparkleAdminDeleteSelectedUser()" style="border:0;border-radius:10px;background:#b4232e;color:#fff;font-weight:850;font-size:12px;padding:11px 14px">Delete unverified account</button></div><div class="sparkle-admin-adjust"><h3>Wallet adjustment</h3><p>Credits and debits are recorded in the wallet ledger with a reason. A debit cannot make the wallet negative.</p><label>Amount in NGN <input id="sparkleAdminAdjustAmount" type="number" inputmode="decimal" min="-10000000" max="10000000" step="0.01" placeholder="Example: 500 or -200"></label><label>Reason for adjustment <input id="sparkleAdminAdjustReason" maxlength="240" placeholder="Explain why this adjustment is needed"></label><button type="button" onclick="sparkleAdminAdjustWallet()">Confirm wallet adjustment</button></div><h3 class="sparkle-admin-subheading">Recent wallet transactions</h3><div id="sparkleAdminCustomerTransactions" class="sparkle-admin-list">Select a customer to view transactions.</div></div>
@@ -13181,7 +13218,68 @@ async function sparkleAdminTestSupplierAlertEmail(button){
   }
 }
 function sparkleAdminOpen(){showDashPage('adminPage',null);sparkleAdminNotice('Verifying administrator access…');sparkleAdminRefresh();}
-async function sparkleAdminRefresh(){try{const data=await sparkleAdminCall('dashboard');document.getElementById('sparkleAdminCustomerCount').textContent=Number(data.stats?.customers||0).toLocaleString('en-NG');document.getElementById('sparkleAdminWalletCount').textContent=Number(data.stats?.wallets||0).toLocaleString('en-NG');document.getElementById('sparkleAdminWalletTotal').textContent=sparkleAdminMoney(data.stats?.totalWalletBalance);document.getElementById('sparkleAdminTxCount').textContent=Number(data.stats?.transactionCount||0).toLocaleString('en-NG');sparkleAdminNotice('Secure admin access confirmed for '+String(data.admin?.email||'your account')+'.','success');if(sparkleAdminCurrentTab==='users')await sparkleAdminLoadUsers(sparkleAdminUserPage);else if(sparkleAdminCurrentTab==='transactions')await sparkleAdminLoadTransactions(sparkleAdminTxPage);else if(sparkleAdminCurrentTab==='audit')await sparkleAdminLoadAudit();else sparkleOwnerEditorPreview();}catch(e){sparkleAdminNotice(e.message||'Unable to load the admin panel.','error');}}
+
+function sparkleAdminLagosDate(value=new Date()){
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Lagos',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(value);
+  const get=(type)=>parts.find(x=>x.type===type)?.value||'00';
+  return get('year')+'-'+get('month')+'-'+get('day');
+}
+function sparkleAdminShiftDate(value,days){
+  const parts=String(value).split('-').map(Number);
+  const shifted=new Date(Date.UTC(parts[0],parts[1]-1,parts[2]+days));
+  return shifted.getUTCFullYear()+'-'+String(shifted.getUTCMonth()+1).padStart(2,'0')+'-'+String(shifted.getUTCDate()).padStart(2,'0');
+}
+async function sparkleAdminLoadDailyProfit(){
+  const list=document.getElementById('sparkleAdminDailyProfitList');
+  const fromInput=document.getElementById('sparkleAdminProfitFrom');
+  const toInput=document.getElementById('sparkleAdminProfitTo');
+  if(!list||!fromInput||!toInput)return;
+  const today=sparkleAdminLagosDate();
+  if(!toInput.value)toInput.value=today;
+  if(!fromInput.value)fromInput.value=sparkleAdminShiftDate(toInput.value,-29);
+  const from=fromInput.value,to=toInput.value;
+  if(!from||!to){list.innerHTML='<div class="sparkle-admin-profit-empty">Choose both dates to view daily profit.</div>';return;}
+  list.innerHTML='<div class="sparkle-admin-profit-empty">Calculating daily profit…</div>';
+  try{
+    const result=await sparkleAdminCall('daily_profit',{from_date:from,to_date:to});
+    const days=result.days||[];
+    if(!days.length){list.innerHTML='<div class="sparkle-admin-profit-empty">No daily records in this date range.</div>';return;}
+    const money=(v)=>sparkleAdminMoney(Number(v||0));
+    const detailRows=(items,kind)=>{
+      if(!items||!items.length)return '<div class="sparkle-admin-profit-subrow"><span>No successful '+kind+' orders</span><b>₦0.00</b></div>';
+      return items.map(item=>{
+        const title=kind==='data'?(String(item.network||'')+' · '+String(item.plan||'Data plan')):(String(item.service||'Virtual Number')+' · '+String(item.country||''));
+        const extra=Number(item.orders||0)+' orders · Sales '+money(item.sales)+' · Supplier cost '+money(item.supplier_cost)+(Number(item.unverified_orders||0)?' · '+Number(item.unverified_orders)+' cost unverified':'');
+        return '<div class="sparkle-admin-profit-subrow"><span><strong>'+sparkleAdminEscape(title)+'</strong><small>'+sparkleAdminEscape(extra)+'</small></span><b>'+money(item.profit)+'</b></div>';
+      }).join('');
+    };
+    list.innerHTML='<div class="sparkle-admin-profit-days">'+days.map(day=>{
+      const date=new Date(String(day.profit_day)+'T12:00:00+01:00').toLocaleDateString('en-NG',{weekday:'short',day:'2-digit',month:'short',year:'numeric'});
+      const depositInfo=Number(day.deposit_count||0)+' deposits · Gross '+money(day.deposit_gross)+' · Fees '+money(day.deposit_fee)+' · 1% Paystack cost '+money(day.paystack_cost);
+      const dataInfo=Number(day.data_orders||0)+' orders · Sales '+money(day.data_sales)+' · Supplier cost '+money(day.data_supplier_cost);
+      const numberInfo=Number(day.virtual_number_orders||0)+' orders · Sales '+money(day.virtual_number_sales)+' · Supplier cost '+money(day.virtual_number_cost);
+      const plans=day.data_plans||[],numbers=day.virtual_number_services||[];
+      const warnings=[];
+      if(Number(day.deposit_unverified||0))warnings.push(Number(day.deposit_unverified)+' deposit(s) had no saved fee/cost details and were not included.');
+      if(Number(day.data_unverified||0))warnings.push(Number(day.data_unverified)+' successful data order(s) had no saved supplier cost and were not included.');
+      if(Number(day.virtual_number_unverified||0))warnings.push(Number(day.virtual_number_unverified)+' successful virtual-number order(s) had no saved provider cost and were not included.');
+      return '<article class="sparkle-admin-profit-day">'+
+        '<div class="sparkle-admin-profit-day-head"><strong>'+sparkleAdminEscape(date)+'</strong><div class="sparkle-admin-profit-day-total">'+money(day.total_profit)+'</div></div>'+
+        '<div class="sparkle-admin-profit-grid">'+
+          '<div class="sparkle-admin-profit-cell"><small>Deposit profit</small><b>'+money(day.deposit_profit)+'</b><span>'+sparkleAdminEscape(depositInfo)+'</span></div>'+
+          '<div class="sparkle-admin-profit-cell"><small>Data profit</small><b>'+money(day.data_profit)+'</b><span>'+sparkleAdminEscape(dataInfo)+'</span></div>'+
+          '<div class="sparkle-admin-profit-cell"><small>Virtual-number profit</small><b>'+money(day.virtual_number_profit)+'</b><span>'+sparkleAdminEscape(numberInfo)+'</span></div>'+
+        '</div>'+
+        '<details class="sparkle-admin-profit-details"><summary>Data-plan profit breakdown ('+plans.length+' plans)</summary>'+detailRows(plans,'data')+'</details>'+
+        '<details class="sparkle-admin-profit-details"><summary>Virtual-number breakdown ('+numbers.length+' services)</summary>'+detailRows(numbers,'number')+'</details>'+
+        (warnings.length?'<div class="sparkle-admin-profit-warning">'+warnings.map(sparkleAdminEscape).join('<br>')+'</div>':'')+
+      '</article>';
+    }).join('')+'</div>';
+  }catch(error){
+    list.innerHTML='<div class="sparkle-admin-profit-empty">'+sparkleAdminEscape(error?.message||'Daily profit could not be loaded. Refresh and try again.')+'</div>';
+  }
+}
+async function sparkleAdminRefresh(){try{const data=await sparkleAdminCall('dashboard');document.getElementById('sparkleAdminCustomerCount').textContent=Number(data.stats?.customers||0).toLocaleString('en-NG');document.getElementById('sparkleAdminWalletCount').textContent=Number(data.stats?.wallets||0).toLocaleString('en-NG');document.getElementById('sparkleAdminWalletTotal').textContent=sparkleAdminMoney(data.stats?.totalWalletBalance);document.getElementById('sparkleAdminTxCount').textContent=Number(data.stats?.transactionCount||0).toLocaleString('en-NG');await sparkleAdminLoadDailyProfit();sparkleAdminNotice('Secure admin access confirmed for '+String(data.admin?.email||'your account')+'.','success');if(sparkleAdminCurrentTab==='users')await sparkleAdminLoadUsers(sparkleAdminUserPage);else if(sparkleAdminCurrentTab==='transactions')await sparkleAdminLoadTransactions(sparkleAdminTxPage);else if(sparkleAdminCurrentTab==='audit')await sparkleAdminLoadAudit();else sparkleOwnerEditorPreview();}catch(e){sparkleAdminNotice(e.message||'Unable to load the admin panel.','error');}}
 function sparkleAdminTab(tab,button){sparkleAdminCurrentTab=tab;document.querySelectorAll('#adminPage .sparkle-admin-tabs button').forEach(b=>b.classList.toggle('active',b===button));document.getElementById('sparkleAdminUsersPane').style.display=tab==='users'?'':'none';document.getElementById('sparkleAdminTransactionsPane').style.display=tab==='transactions'?'':'none';document.getElementById('sparkleAdminAuditPane').style.display=tab==='audit'?'':'none';document.getElementById('sparkleAdminEditorPane').style.display=tab==='editor'?'':'none';document.getElementById('sparkleAdminNumberRatesPane').style.display=tab==='numberRates'?'':'none';if(tab==='numberRates')sparkleAdminLoadNumberRates();if(tab==='users')sparkleAdminLoadUsers(1);if(tab==='transactions')sparkleAdminLoadTransactions(1);if(tab==='audit')sparkleAdminLoadAudit();if(tab==='editor')sparkleOwnerEditorPreview();}
 function sparkleAdminEscape(value){return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function sparkleAdminVerificationBadge(verified){if(verified===true)return '<span class="sparkle-admin-verification is-verified" title="Email verified" aria-label="Email verified"><span aria-hidden="true">✓</span> Verified</span>';if(verified===false)return '<span class="sparkle-admin-verification is-unverified" title="Email not verified" aria-label="Email not verified"><span aria-hidden="true">!</span> Not verified</span>';return '<span class="sparkle-admin-verification is-unknown" title="Email verification status unavailable">Status unavailable</span>';}
