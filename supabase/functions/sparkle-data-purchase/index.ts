@@ -498,7 +498,7 @@ Deno.serve(async (req) => {
           Accept: "application/json",
         },
         body: form,
-        signal: AbortSignal.timeout(45000),
+        signal: AbortSignal.timeout(60000),
       },
     );
 
