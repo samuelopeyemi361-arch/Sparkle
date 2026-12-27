@@ -191,8 +191,17 @@ Deno.serve(async (req: Request) => {
   }
 
   const providerStatus = normalise(transaction?.status ?? transaction?.transaction_status);
-  const successful = ["successful", "success", "completed", "complete", "transaction_successful"].includes(providerStatus) || (changeType === "COMPLETED" && !failed);
-  const failed = ["failed", "failure", "rejected", "cancelled", "canceled", "transaction_failed", "transaction_failure"].includes(providerStatus);
+  // GSubz's COMPLETED event is a notification that processing finished; the
+  // transaction.status field remains the authority for success vs failure.
+  // Classify both values before using either to avoid a temporal-dead-zone error.
+  const successful = [
+    "successful", "success", "completed", "complete",
+    "transaction_successful", "transaction_completed",
+  ].includes(providerStatus);
+  const failed = [
+    "failed", "failure", "rejected", "cancelled", "canceled",
+    "transaction_failed", "transaction_failure",
+  ].includes(providerStatus);
   const supplierPaid = numericField(transaction, "amountPaid", "amount_paid", "paid_amount");
   const providerTransactionId = clean(transaction?.transactionID ?? transaction?.transaction_id) || null;
 
