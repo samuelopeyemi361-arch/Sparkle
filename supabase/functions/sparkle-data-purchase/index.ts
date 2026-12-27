@@ -230,6 +230,30 @@ Deno.serve(async (req) => {
         notFound = Number(providerData?.code ?? providerData?.data?.code ?? providerData?.content?.code ?? providerData?.data?.content?.code) === 404 || description.includes("NOT_FOUND") || description.includes("CONTENT_NOT_FOUND");
       }
 
+      // GSubz callback IDs may be shortened to 32 characters. A 36-character
+      // Sparkle reference can therefore return CONTENT_NOT_FOUND when verified
+      // at full length. Try the provider-visible 32-character prefix before
+      // falling back to a saved transactionID. A 404 remains inconclusive.
+      if (notFound && reference.length > 32) {
+        verificationReference = reference.slice(0, 32);
+        const prefixForm = new FormData();
+        prefixForm.append("api", gsubzKey);
+        prefixForm.append("requestID", verificationReference);
+        verificationResponse = await fetch("https://api.gsubz.com/api/verify/", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${gsubzKey}`, Accept: "application/json" },
+          body: prefixForm,
+          signal: AbortSignal.timeout(20000),
+        });
+        const prefixRaw = await verificationResponse.text();
+        try { providerData = JSON.parse(prefixRaw); } catch { providerData = { raw: prefixRaw.slice(0, 500) }; }
+        providerStatus = String(providerData?.status ?? providerData?.data?.status ?? providerData?.data?.transaction_status ?? providerData?.transaction_status ?? "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+        description = String(providerData?.description ?? providerData?.data?.description ?? providerData?.content?.description ?? providerData?.data?.content?.description ?? "").trim().toUpperCase();
+        if (["TRANSACTION_SUCCESSFUL", "TRANSACTION_COMPLETED"].includes(description)) providerStatus = "successful";
+        if (["TRANSACTION_FAILED", "TRANSACTION_FAILURE"].includes(description)) providerStatus = "transaction_failed";
+        notFound = Number(providerData?.code ?? providerData?.data?.code ?? providerData?.content?.code ?? providerData?.data?.content?.code) === 404 || description.includes("NOT_FOUND") || description.includes("CONTENT_NOT_FOUND");
+      }
+
       // GSubz verification accepts either requestID or transactionID. If both requestID
       // lookups miss, retry using the supplier's saved transactionID.
       if (notFound && savedTransactionID) {
