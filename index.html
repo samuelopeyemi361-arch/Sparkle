@@ -13380,7 +13380,7 @@ async function sparkleAdminResumeData(reference){
     sparkleAdminNotice(e.message||'Could not resume this Data order.','error');
   }
 }
-function sparkleAdminChangeRole(){if(!sparkleAdminSelectedUser)return sparkleAdminNotice('Select a customer first.','error');const role=document.getElementById('sparkleAdminRoleSelect').value;if(!confirm('Change '+(sparkleAdminSelectedUser.email||'this account')+' role to '+role+'?'))return;try{await sparkleAdminCall('set_role',{user_id:sparkleAdminSelectedUser.id,role});sparkleAdminNotice('Account role updated.','success');await sparkleAdminSelectUser(sparkleAdminSelectedUser.id);await sparkleAdminLoadUsers(sparkleAdminUserPage);await sparkleAdminLoadAudit();}catch(e){sparkleAdminNotice(e.message,'error');}}
+async function sparkleAdminChangeRole(){if(!sparkleAdminSelectedUser)return sparkleAdminNotice('Select a customer first.','error');const role=document.getElementById('sparkleAdminRoleSelect').value;if(!confirm('Change '+(sparkleAdminSelectedUser.email||'this account')+' role to '+role+'?'))return;try{await sparkleAdminCall('set_role',{user_id:sparkleAdminSelectedUser.id,role});sparkleAdminNotice('Account role updated.','success');await sparkleAdminSelectUser(sparkleAdminSelectedUser.id);await sparkleAdminLoadUsers(sparkleAdminUserPage);await sparkleAdminLoadAudit();}catch(e){sparkleAdminNotice(e.message,'error');}}
 async function sparkleAdminDeleteSelectedUser(){
   const user=sparkleAdminSelectedUser;
   if(!user)return sparkleAdminNotice('Select a customer first.','error');
