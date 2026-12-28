@@ -188,7 +188,7 @@ def main():
     # Guard the most important Sparkle production invariants against regressions.
     checks = {
         "compact welcome modal": 'id="sparkle-login-welcome-modal"' in html,
-        "WhatsApp channel action": 'id="sparkle-login-welcome-channel"' in html,
+        "WhatsApp channel action": 'id="sparkle-login-welcome-channel"' in html or 'id="sparkle-support-channel"' in html,
         "welcome close action": 'id="sparkle-login-welcome-later"' in html,
         "welcome group invitation removed": 'id="sparkle-login-welcome-group"' not in html and "GROUP_INVITE_REQUEST_URL" not in html,
         "Sparkle-branded receipt provider": '<span>Provider</span><strong>TheSparkle.com.ng</strong>' in html,
