@@ -6171,7 +6171,10 @@ try {
     .select("first_name,last_name,full_name,username,phone,email,referral_code,role")
     .eq("id",user.id).maybeSingle();
   profile=profileResult.data||null;
-  if(typeof sparkleAdminSetVisible === "function") sparkleAdminSetVisible(profile?.role === "admin");
+  // Do not clear a previously verified admin flag on a transient profile read error.
+  if(!profileResult.error && profile && typeof sparkleAdminSetVisible === "function") {
+    sparkleAdminSetVisible(profile.role === "admin");
+  }
   if(profileResult.error) console.warn("Dashboard profile lookup:",profileResult.error.message);
 } catch(profileLoadError) { console.warn("Dashboard profile request failed:",profileLoadError); }
 
@@ -11537,8 +11540,31 @@ supabaseClient.auth.onAuthStateChange((event, session)=>{
     applyDepth++;
     try {
       if (adminRoute) {
-        if (window.sparkleAdminRouteAllowed === true && typeof sparkleAdminOpen === "function") {
-          sparkleAdminOpen();
+        // The dashboard's role flag is populated asynchronously. Verify the
+        // current user's profile here instead of silently redirecting an
+        // administrator when /admin is opened before that flag is ready.
+        const { data: adminProfile, error: adminProfileError } = await supabaseClient
+          .from("profiles").select("role").eq("id", user.id).maybeSingle();
+        if (token !== renderToken) return;
+        if (adminProfileError) {
+          showDashPage("adminPage", null);
+          if (typeof sparkleAdminNotice === "function") {
+            sparkleAdminNotice("We couldn't verify administrator access. Please tap Refresh to try again.", "error");
+          }
+          return;
+        }
+        const isAdmin = adminProfile?.role === "admin";
+        window.sparkleAdminRouteAllowed = isAdmin;
+        if (typeof sparkleAdminSetVisible === "function") sparkleAdminSetVisible(isAdmin);
+        if (isAdmin) {
+          if (typeof sparkleAdminOpen === "function") {
+            sparkleAdminOpen();
+          } else {
+            showDashPage("adminPage", null);
+            if (typeof sparkleAdminNotice === "function") {
+              sparkleAdminNotice("Administrator tools are loading. Tap Refresh if this message remains.", "error");
+            }
+          }
         } else {
           writePath("/dashboard", true);
           showDashPage("home", null);
