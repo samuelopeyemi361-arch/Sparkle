@@ -6217,11 +6217,12 @@ name.charAt(0).toUpperCase();
 // Load independent dashboard sections in parallel. A failure in one request
 // must never leave account details or Recent Transactions stuck on Loading.
 const dashboardTasks = [
-  ["profile", () => loadProfile(user.id)],
+  // Reuse the single profile/session read above across dashboard sections.
+  ["profile", () => loadProfile(user.id, profile, user)],
   ["wallet", () => loadWallet(user.id)],
   ["transactions", () => loadTransactions(user.id)],
-  ["dedicated account", () => createDedicatedAccount()],
-  ["referrals", () => loadReferralStats()],
+  ["dedicated account", () => createDedicatedAccount(user, profile)],
+  ["referrals", () => loadReferralStats(user, profile)],
 ];
 await Promise.allSettled(dashboardTasks.map(async ([label, task]) => {
   try { await task(); }
@@ -6245,17 +6246,19 @@ await Promise.allSettled(dashboardTasks.map(async ([label, task]) => {
    PROFILE
    ===================================================== */
 
-async function loadProfile(userId){
+async function loadProfile(userId, dashboardProfile=null, authenticatedUser=null){
 
-const {data,error} =
-await supabaseClient
-.from("profiles")
-.select(
-"first_name,last_name,full_name,username,phone,email,referral_code"
-)
-.eq("id",userId)
-.single();
-
+let data=dashboardProfile||null;
+let error=null;
+if(!dashboardProfile){
+  const profileResult=await supabaseClient
+    .from("profiles")
+    .select("first_name,last_name,full_name,username,phone,email,referral_code")
+    .eq("id",userId)
+    .single();
+  data=profileResult.data;
+  error=profileResult.error;
+}
 
 if(error){
 
@@ -6334,8 +6337,7 @@ if(completionBar) completionBar.style.width = completion + "%";
 if(completionCaption) completionCaption.textContent = completion === 100 ? "Your details look complete" : "Add missing details to complete your profile";
 
 try {
-  const {data:authData} = await supabaseClient.auth.getUser();
-  const authUser = authData?.user;
+  const authUser = authenticatedUser || (await supabaseClient.auth.getUser())?.data?.user;
   const verified = !!(authUser?.email_confirmed_at || authUser?.confirmed_at);
   const verification = document.getElementById("profileVerificationStatus");
   if(verification){
@@ -8009,7 +8011,7 @@ if(supabaseClient?.auth?.onAuthStateChange){supabaseClient.auth.onAuthStateChang
    PAYSTACK DEDICATED VIRTUAL ACCOUNT
    ===================================================== */
 
-async function createDedicatedAccount(){
+async function createDedicatedAccount(authenticatedUser=null, dashboardProfile=null){
   const setStatus=(value)=>{const el=document.getElementById("dvaStatus");if(el)el.textContent=value;};
   const showAccount=(row)=>{
     if(!row?.account_number) return false;
@@ -8024,9 +8026,12 @@ async function createDedicatedAccount(){
   };
   try{
     setStatus("Checking saved account…");
-    const {data:userData,error:userError}=await supabaseClient.auth.getUser();
-    if(userError||!userData?.user){setStatus("Sign in to load account details");return false;}
-    const user=userData.user;
+    let user=authenticatedUser||null;
+    if(!user){
+      const {data:userData,error:userError}=await supabaseClient.auth.getUser();
+      if(userError||!userData?.user){setStatus("Sign in to load account details");return false;}
+      user=userData.user;
+    }
     // Prefer the saved account record. Do not call the provider again if it already exists.
     try{
       const saved=await supabaseClient.from("paystack_dedicated_accounts")
@@ -8034,11 +8039,13 @@ async function createDedicatedAccount(){
       if(saved.data?.account_number){showAccount(saved.data);return true;}
       if(saved.error) console.warn("Saved dedicated account lookup:",saved.error.message);
     }catch(savedError){console.warn("Saved dedicated account lookup failed:",savedError);}
-    let profile=null;
-    try{
-      const result=await supabaseClient.from("profiles").select("full_name,first_name,last_name,phone,email").eq("id",user.id).maybeSingle();
-      profile=result.data||null;
-    }catch(e){console.warn("Profile lookup skipped:",e);}
+    let profile=dashboardProfile||null;
+    if(!dashboardProfile){
+      try{
+        const result=await supabaseClient.from("profiles").select("full_name,first_name,last_name,phone,email").eq("id",user.id).maybeSingle();
+        profile=result.data||null;
+      }catch(e){console.warn("Profile lookup skipped:",e);}
+    }
     const firstName=profile?.first_name||user.user_metadata?.first_name||"";
     const lastName=profile?.last_name||user.user_metadata?.last_name||"";
     const name=(profile?.full_name||`${firstName} ${lastName}`.trim()||user.user_metadata?.full_name||user.user_metadata?.name||user.email?.split("@")[0]||"Sparkle User").trim();
@@ -8089,19 +8096,23 @@ function copyDVA(){
    REFERRALS
    ===================================================== */
 
-async function loadReferralStats(){
-  const {data:userData}=await supabaseClient.auth.getUser();
-  if(!userData?.user) return;
-  const user=userData.user;
+async function loadReferralStats(authenticatedUser=null, dashboardProfile=null){
+  const user=authenticatedUser || (await supabaseClient.auth.getUser())?.data?.user;
+  if(!user) return;
   const money=n=>"₦"+Number(n||0).toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
 
-  // Use the profile as the source of truth, with auth metadata as a safe
-  // fallback for older accounts whose username was not copied into profiles.
-  const {data:profile,error:profileError}=await supabaseClient
-    .from("profiles")
-    .select("username,referral_code")
-    .eq("id",user.id)
-    .maybeSingle();
+  // Reuse the dashboard profile when available; fetch only for standalone refreshes.
+  let profile=dashboardProfile||null;
+  let profileError=null;
+  if(!dashboardProfile){
+    const profileResult=await supabaseClient
+      .from("profiles")
+      .select("username,referral_code")
+      .eq("id",user.id)
+      .maybeSingle();
+    profile=profileResult.data;
+    profileError=profileResult.error;
+  }
 
   const metadata=user.user_metadata || {};
   const metadataUsername = metadata.username || metadata.user_name || metadata.userName || metadata.handle || metadata.referral_code || user.app_metadata?.username || "";
@@ -8127,15 +8138,22 @@ async function loadReferralStats(){
   }
 
   let count=0, total=0, withdrawn=0;
-  const {data:refCount,error:countError}=await supabaseClient.rpc("sparkle_count_referred_users");
+  // These dashboard summaries are independent; fetch them together instead of
+  // making the referral section wait through three sequential network round trips.
+  const [countResult,rewardResult,withdrawalResult]=await Promise.all([
+    supabaseClient.rpc("sparkle_count_referred_users"),
+    supabaseClient.from("sparkle_referral_rewards")
+      .select("id,referred_user_id,purchase_amount,reward_amount,status,created_at")
+      .eq("referrer_user_id",user.id)
+      .order("created_at",{ascending:false}),
+    supabaseClient.from("sparkle_referral_withdrawals")
+      .select("amount,status")
+      .eq("user_id",user.id)
+  ]);
+  const {data:refCount,error:countError}=countResult;
   if(!countError) count=Number(refCount||0);
   else console.warn("Referral count could not be loaded:",countError.message);
-
-  const {data:rewards,error:rewardError}=await supabaseClient
-    .from("sparkle_referral_rewards")
-    .select("id,referred_user_id,purchase_amount,reward_amount,status,created_at")
-    .eq("referrer_user_id",user.id)
-    .order("created_at",{ascending:false});
+  const {data:rewards,error:rewardError}=rewardResult;
   if(!rewardError && rewards){
     total=rewards.filter(x=>x.status==="credited").reduce((sum,x)=>sum+Number(x.reward_amount||0),0);
     const history=document.getElementById("referralRewardHistory");
@@ -8152,10 +8170,7 @@ async function loadReferralStats(){
     if(history) history.textContent="Referral reward history is not available right now.";
   }
 
-  const {data:withdrawals,error:withdrawalError}=await supabaseClient
-    .from("sparkle_referral_withdrawals")
-    .select("amount,status")
-    .eq("user_id",user.id);
+  const {data:withdrawals,error:withdrawalError}=withdrawalResult;
   if(!withdrawalError && withdrawals) withdrawn=withdrawals.filter(x=>x.status==="completed").reduce((sum,x)=>sum+Number(x.amount||0),0);
 
   const available=Math.max(0,total-withdrawn);
