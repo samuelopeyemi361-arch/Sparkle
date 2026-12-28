@@ -13351,7 +13351,7 @@ function sparkleAdminStatusBadge(status){
 function sparkleAdminTxHtml(t){
   return '<div class="sparkle-admin-tx"><div class="sparkle-admin-tx-top"><strong>'+sparkleAdminEscape(t.service||t.type||'Wallet transaction')+'</strong><span class="amount">'+sparkleAdminMoney(t.amount)+'</span></div>'+sparkleAdminStatusBadge(t.status)+'<small>'+sparkleAdminEscape(t.customer?.email||t.reference||t.type||'')+'<br>'+sparkleAdminEscape(t.type||'')+' · Recorded status: '+sparkleAdminEscape(t.status||'unknown')+' · '+sparkleAdminEscape(t.created_at?new Date(t.created_at).toLocaleString('en-NG'):'—')+'<br>Reference: '+sparkleAdminEscape(t.reference||'—')+'</small></div>';
 }
-async async function sparkleAdminLoadDataReviews(){
+async function sparkleAdminLoadDataReviews(){
   const list=document.getElementById('sparkleAdminDataReviewsList');
   if(!list)return;
   list.innerHTML='<div class="sparkle-admin-empty">Loading pending Data reviews…</div>';
