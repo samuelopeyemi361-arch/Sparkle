@@ -34,11 +34,9 @@ Deno.serve(async (req: Request) => {
   const actor = authData?.user;
   if (authError || !actor) return reply({ success: false, error: "Your session has expired. Sign in again." }, 401);
 
-  // Single-owner admin access: no other account can use admin operations.
+  // Keep the owner identity scoped to sensitive administrator actions.
+  // Other authenticated accounts with the admin role retain their existing tools.
   const OWNER_ADMIN_ID = "ca9af56e-567f-40b7-ab08-17503089a0d2";
-  if (actor.id !== OWNER_ADMIN_ID) {
-    return reply({ success: false, error: "Administrator access is restricted to the Sparkle owner." }, 403);
-  }
 
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: actorProfile, error: roleError } = await admin
@@ -70,6 +68,9 @@ Deno.serve(async (req: Request) => {
 
 
     if (action === "daily_profit") {
+      if (actor.id !== OWNER_ADMIN_ID) {
+        return reply({ success: false, error: "Daily profit reports are restricted to the Sparkle owner." }, 403);
+      }
       const fromDate = str(body.from_date);
       const toDate = str(body.to_date);
       const validDate = (value: string) => {
@@ -234,6 +235,92 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === "data_manual_reviews") {
+      const { data, error } = await admin.from("wallet_transactions")
+        .select("id,user_id,amount,reference,status,metadata,created_at")
+        .eq("service", "Data")
+        .eq("status", "pending")
+        .eq("metadata->>dataTrackingManualReview", "true")
+        .order("created_at", { ascending: false })
+        .limit(50);
+      if (error) throw new Error("Could not load Data orders awaiting manual review.");
+      const ids = [...new Set((data || []).map((x: any) => x.user_id))];
+      const profiles = ids.length
+        ? await admin.from("profiles").select("id,email").in("id", ids)
+        : { data: [], error: null };
+      if (profiles.error) throw new Error("Could not load customer details for pending Data reviews.");
+      const byId = new Map((profiles.data || []).map((p: any) => [p.id, p]));
+      return reply({
+        success: true,
+        orders: (data || []).map((x: any) => ({ ...x, customer: byId.get(x.user_id) || null }))
+      });
+    }
+
+    if (action === "resume_data_tracking") {
+      if (actor.id !== OWNER_ADMIN_ID) {
+        return reply({ success: false, error: "Only the Sparkle owner can resume a Data order from manual review." }, 403);
+      }
+      const reference = str(body.reference);
+      if (!/^SPK-DT-[A-Za-z0-9_-]{8,100}$/i.test(reference)) {
+        return reply({ success: false, error: "Choose a valid Sparkle Data transaction reference." }, 400);
+      }
+      const { data: tx, error: txError } = await admin.from("wallet_transactions")
+        .select("id,user_id,amount,reference,status,service,metadata")
+        .eq("reference", reference)
+        .eq("service", "Data")
+        .maybeSingle();
+      if (txError) throw new Error("Could not load the selected Data transaction.");
+      if (!tx) return reply({ success: false, error: "Data transaction not found." }, 404);
+      if (String(tx.status).toLowerCase() !== "pending") {
+        return reply({ success: false, error: "Only pending Data transactions can be resumed. No wallet balance was changed." }, 409);
+      }
+      const current = tx.metadata && typeof tx.metadata === "object" ? tx.metadata : {};
+      if (current.dataTrackingManualReview !== true) {
+        return reply({ success: false, error: "This Data transaction is no longer marked for manual review." }, 409);
+      }
+      const now = new Date().toISOString();
+      const previousAttempts = Math.max(0, Number(current.dataTrackingAttempts || 0));
+      const metadata = {
+        ...current,
+        dataTrackingPreviousManualReview: {
+          issue: str(current.dataTrackingIssue),
+          attempts: previousAttempts,
+          markedAt: current.dataTrackingManualReviewAt || null
+        },
+        dataTrackingManualReview: false,
+        dataTrackingManualReviewResumedAt: now,
+        dataTrackingManualReviewResumedBy: actor.id,
+        dataTrackingManualReviewResumes: Math.max(0, Number(current.dataTrackingManualReviewResumes || 0)) + 1,
+        dataTrackingAttempts: 0,
+        dataTrackingState: "retrying",
+        dataTrackingIssue: null,
+        dataTrackingLeaseUntil: null,
+        dataNextCheckAt: now
+      };
+      const { data: updated, error: updateError } = await admin.from("wallet_transactions")
+        .update({ metadata })
+        .eq("id", tx.id)
+        .eq("user_id", tx.user_id)
+        .eq("status", "pending")
+        .eq("metadata->>dataTrackingManualReview", "true")
+        .select("id")
+        .maybeSingle();
+      if (updateError) throw new Error("Could not resume supplier verification for this Data transaction.");
+      if (!updated) return reply({ success: false, error: "This Data transaction changed before it could be resumed. Refresh and review it again." }, 409);
+      const { error: auditError } = await admin.from("sparkle_admin_audit_logs").insert({
+        actor_user_id: actor.id,
+        action: "resume_data_tracking",
+        target_user_id: tx.user_id,
+        details: {
+          reference,
+          previous_attempts: previousAttempts,
+          previous_issue: str(current.dataTrackingIssue),
+          resumed_at: now
+        }
+      });
+      return reply({ success: true, reference, resumed_at: now, audit_logged: !auditError });
+    }
+
     if (action === "transactions") {
       const page = int(body.page, 1, 1, 100000);
       const limit = int(body.limit, 50, 1, 100);
@@ -299,6 +386,9 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === "wallet_adjust") {
+      if (actor.id !== OWNER_ADMIN_ID) {
+        return reply({ success: false, error: "Only the Sparkle owner can make manual wallet adjustments." }, 403);
+      }
       // A valid owner session alone is not enough for money-changing actions.
       // Require a verified second factor (AAL2) before any manual wallet credit/debit.
       // getUser() above has already validated this exact bearer token with Supabase.

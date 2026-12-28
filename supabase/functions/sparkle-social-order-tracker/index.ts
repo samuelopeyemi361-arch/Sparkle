@@ -506,6 +506,24 @@ async function processPendingDataOrder(admin: any, tx: any, gsubzKey: string) {
       try { provider = JSON.parse(shortRaw); } catch { provider = { raw: shortRaw.slice(0, 400) }; }
     }
 
+    // Match the manual Data checker: GSubz may index a shortened 32-character
+    // request ID. This is another lookup only; a not-found response stays
+    // inconclusive and must never trigger a refund.
+    if (gsubzLookupNotFound(provider, response.status) && reference.length > 32) {
+      verificationReference = reference.slice(0, 32);
+      const prefixForm = new FormData();
+      prefixForm.append("api", gsubzKey);
+      prefixForm.append("requestID", verificationReference);
+      response = await fetch("https://api.gsubz.com/api/verify/", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + gsubzKey, Accept: "application/json" },
+        body: prefixForm,
+        signal: AbortSignal.timeout(15_000),
+      });
+      const prefixRaw = await response.text();
+      try { provider = JSON.parse(prefixRaw); } catch { provider = { raw: prefixRaw.slice(0, 400) }; }
+    }
+
     const savedTransactionId = str(meta.provider_transaction_id
       ?? meta.providerTransactionID
       ?? meta.provider_response?.transactionID
