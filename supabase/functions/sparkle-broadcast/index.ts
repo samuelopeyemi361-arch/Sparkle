@@ -215,19 +215,43 @@ Deno.serve(async (req: Request) => {
         bounced: "bounced", complained: "complained", failed: "failed", suppressed: "suppressed",
         opened: "delivered", clicked: "delivered"
       };
+      // Resend's per-second API limit applies to delivery lookups. Pace
+      // requests across all workers so a single status refresh stays below
+      // that limit instead of turning valid messages into unchecked rows.
+      let nextLookupAt = Date.now();
+      const waitForLookupSlot = async () => {
+        const scheduledAt = Math.max(Date.now(), nextLookupAt);
+        nextLookupAt = scheduledAt + 180;
+        const delay = scheduledAt - Date.now();
+        if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
+      };
       let lookupErrors = 0;
       let cursor = 0;
       const work = async () => {
         while (cursor < (rows || []).length) {
           const row = rows[cursor++];
           try {
-            const response = await fetch("https://api.resend.com/emails/" + encodeURIComponent(row.provider_email_id), {
-              method: "GET",
-              headers: { Authorization: "Bearer " + resendKey },
-              signal: AbortSignal.timeout(12000)
-            });
-            const result = await response.json().catch(() => ({}));
-            if (!response.ok) {
+            let response: Response;
+            let result: any = {};
+            for (let attempt = 0; attempt < 4; attempt++) {
+              await waitForLookupSlot();
+              response = await fetch("https://api.resend.com/emails/" + encodeURIComponent(row.provider_email_id), {
+                method: "GET",
+                headers: { Authorization: "Bearer " + resendKey },
+                signal: AbortSignal.timeout(12000)
+              });
+              result = await response.json().catch(() => ({}));
+              if (response.status !== 429 || attempt === 3) break;
+
+              const retryAfter = clean(response.headers.get("retry-after"), 80);
+              let retryMs = retryAfter && /^\\d+(?:\\.\\d+)?$/.test(retryAfter)
+                ? Number(retryAfter) * 1000
+                : retryAfter ? Date.parse(retryAfter) - Date.now() : NaN;
+              if (!Number.isFinite(retryMs) || retryMs <= 0) retryMs = [1000, 2000, 4000][attempt];
+              retryMs = Math.min(15000, Math.max(1000, retryMs));
+              await new Promise((resolve) => setTimeout(resolve, retryMs));
+            }
+            if (!response!.ok) {
               lookupErrors++;
               await admin.from("sparkle_email_campaign_recipients").update({
                 delivery_error: clean(result?.message || result?.error || ("Resend lookup returned HTTP " + response.status), 400),
