@@ -73,6 +73,53 @@ serve(async (req) => {
     if (req.method === "GET") {
       const action = url.searchParams.get("action") || "plans";
 
+      // Read-only service availability check. GSubz's category endpoint lists
+      // only active services; Get Plans can still return a disabled service's
+      // cached catalogue.
+      if (action === "service_status") {
+        const service = String(url.searchParams.get("service") || "").trim().toLowerCase();
+        if (!DATA_SERVICES.includes(service)) {
+          return json({ success: false, error: "Invalid data service." }, 400);
+        }
+
+        try {
+          const activeResponse = await fetch(GSUBZ_BASE + "/api/category/", {
+            method: "GET",
+            headers: { Accept: "application/json" },
+            signal: AbortSignal.timeout(12000),
+          });
+          const categoryData = await activeResponse.json();
+          const categories = Array.isArray(categoryData)
+            ? categoryData
+            : Array.isArray(categoryData?.data)
+              ? categoryData.data
+              : Array.isArray(categoryData?.categories)
+                ? categoryData.categories
+                : null;
+
+          if (!activeResponse.ok || !categories) {
+            return json({ success: false, error: "Service availability is temporarily unavailable." }, 502);
+          }
+
+          const activeServiceIDs = new Set<string>();
+          for (const category of categories) {
+            if (!Array.isArray(category?.services)) continue;
+            for (const item of category.services) {
+              const serviceID = String(item?.serviceID || "").trim().toLowerCase();
+              if (serviceID) activeServiceIDs.add(serviceID);
+            }
+          }
+
+          return json({
+            success: true,
+            service,
+            available: activeServiceIDs.has(service),
+          });
+        } catch {
+          return json({ success: false, error: "Service availability is temporarily unavailable." }, 502);
+        }
+      }
+
       if (action === "services") {
         return json({
           success: true,
