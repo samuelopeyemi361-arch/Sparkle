@@ -8282,6 +8282,9 @@ let selectedDataServiceLabel = "";
 let dataPlansCache = {};
 let dataPlansCacheUpdatedAt = {};
 const DATA_PLANS_CACHE_TTL_MS = 30000;
+let dataServiceAvailabilityCache = {};
+let dataServiceAvailabilityRetryTimer = null;
+const DATA_SERVICE_AVAILABILITY_RECHECK_MS = 60000;
 let dataServiceLoadToken = 0;
 let selectedCablePlan = null;
 
@@ -8311,6 +8314,34 @@ async function gsubzRequest(path, method="GET", data=null){
   
   if(error){console.error("Sparkle service POST error:",error);throw new Error("The service is temporarily unavailable. Please try again.");}
   if(result&&result.error){const err=new Error("The service is temporarily unavailable. Please refresh and try again.");err.responseBody=result;throw err;}return result;
+}
+
+async function sparkleCheckDataServiceAvailability(serviceID){
+  const result=await gsubzRequest("/?action=service_status&service="+encodeURIComponent(serviceID),"GET");
+  if(result?.success!==true||result?.service!==serviceID||typeof result?.available!=="boolean"){
+    throw new Error("Could not confirm data-service availability.");
+  }
+  return result.available;
+}
+function sparkleClearDataServiceAvailabilityRetry(){
+  if(dataServiceAvailabilityRetryTimer!==null){
+    clearTimeout(dataServiceAvailabilityRetryTimer);
+    dataServiceAvailabilityRetryTimer=null;
+  }
+}
+function sparkleScheduleDataServiceAvailabilityRetry(serviceID,network){
+  sparkleClearDataServiceAvailabilityRetry();
+  dataServiceAvailabilityRetryTimer=setTimeout(()=>{
+    dataServiceAvailabilityRetryTimer=null;
+    const currentService=String(document.getElementById("dataService")?.value||"");
+    const currentNetwork=String(document.getElementById("dataNetwork")?.value||"");
+    if(currentService!==serviceID||currentNetwork!==network)return;
+    if(document.visibilityState==="hidden"){
+      sparkleScheduleDataServiceAvailabilityRetry(serviceID,network);
+      return;
+    }
+    loadDataPlans(serviceID);
+  },DATA_SERVICE_AVAILABILITY_RECHECK_MS);
 }
 
 // Nigerian mobile prefixes are a best-effort hint. Mobile-number portability
@@ -8541,6 +8572,7 @@ function renderDataServiceOptions(network){
 }
 
 function onDataNetworkChange(){
+  sparkleClearDataServiceAvailabilityRetry();
   sparkleClearRequiredHint("dataService");sparkleClearRequiredHint("dataPlan");
   updateNetworkBadge("data");
   const network=document.getElementById("dataNetwork")?.value||"";
@@ -8572,6 +8604,7 @@ function onDataNetworkChange(){
 }
 
 function onDataServiceChange(){
+  sparkleClearDataServiceAvailabilityRetry();
   sparkleClearRequiredHint("dataService");sparkleClearRequiredHint("dataPlan");
   const select=document.getElementById("dataService");
   const serviceID=String(select?.value||"").trim();
@@ -8623,6 +8656,40 @@ async function loadDataPlans(serviceID){
   if(error) error.innerHTML="";
 
   try{
+    // Always check the supplier's active-service list before showing cached
+    // plan cards. Get Plans alone can still return a disabled service's plans.
+    let serviceAvailable=false;
+    try{
+      serviceAvailable=await sparkleCheckDataServiceAvailability(requestedServiceID);
+    }catch(availabilityError){
+      if(!isRequestCurrent())return;
+      delete dataPlansCache[requestedServiceID];
+      delete dataPlansCacheUpdatedAt[requestedServiceID];
+      const categories=document.getElementById("dataCategories");
+      if(categories)categories.innerHTML="";
+      clearDataPlans("We couldn't confirm this service's availability right now. Please try again shortly.");
+      sparkleScheduleDataServiceAvailabilityRetry(requestedServiceID,requestNetwork);
+      return;
+    }
+    if(!isRequestCurrent())return;
+    if(!serviceAvailable){
+      dataServiceAvailabilityCache[requestedServiceID]=false;
+      delete dataPlansCache[requestedServiceID];
+      delete dataPlansCacheUpdatedAt[requestedServiceID];
+      const categories=document.getElementById("dataCategories");
+      if(categories)categories.innerHTML="";
+      clearDataPlans("This data service is temporarily unavailable. Sparkle will check again automatically.");
+      sparkleScheduleDataServiceAvailabilityRetry(requestedServiceID,requestNetwork);
+      return;
+    }
+    const wasUnavailable=dataServiceAvailabilityCache[requestedServiceID]===false;
+    dataServiceAvailabilityCache[requestedServiceID]=true;
+    sparkleClearDataServiceAvailabilityRetry();
+    if(wasUnavailable){
+      delete dataPlansCache[requestedServiceID];
+      delete dataPlansCacheUpdatedAt[requestedServiceID];
+    }
+
     const mainCacheFresh=Array.isArray(dataPlansCache[requestedServiceID])
       && Number.isFinite(Number(dataPlansCacheUpdatedAt[requestedServiceID]))
       && Date.now()-Number(dataPlansCacheUpdatedAt[requestedServiceID])<DATA_PLANS_CACHE_TTL_MS;
@@ -10099,7 +10166,7 @@ function addBulkRow(service){
   const index=bulkRows[service].length;bulkRows[service].push({index});renderBulkRows(service);sparkleInitBulkNetworkAutodetect(service);
 }
 function sparkleInitBulkNetworkAutodetect(service){if(service!=="airtime"&&service!=="data")return;}
-function removeBulkRow(service,index){bulkRows[service]=bulkRows[service].filter(x=>String(x.index)!==String(index));renderBulkRows(service);}
+function removeBulkRow(service,index){const row=sparkleBulkFindRow(service,index);if(row?.availabilityRetryTimer)clearTimeout(row.availabilityRetryTimer);bulkRows[service]=bulkRows[service].filter(x=>String(x.index)!==String(index));renderBulkRows(service);}
 function sparkleBulkNetworkOptions(selected){return '<option value="">Select network</option>'+sparkleBulkNetworkNames.map(n=>'<option value="'+n+'" '+(selected===n?'selected':'')+'>'+n+'</option>').join("");}
 function sparkleBulkRenderServiceOptions(row){const options=DATA_SERVICE_OPTIONS[row.network]||[];return '<option value="">Select data service</option>'+options.map(o=>'<option value="'+escapeHtml(o.id)+'" '+(row.serviceID===o.id?'selected':'')+'>'+escapeHtml(o.label)+'</option>').join("");}
 function renderBulkRows(service){
@@ -10118,19 +10185,44 @@ function renderBulkRows(service){
   box.innerHTML=bulkRows[service].map((r,i)=>'<div class="bulk-row"><select class="form-select" data-field="network"><option>DSTV</option><option>GOtv</option><option>Startimes</option></select><input class="form-input" data-field="phone" placeholder="Smartcard/IUC"><select class="form-select" data-field="plan"><option>Compact</option><option>Confam</option><option>Premium</option><option>Jolli</option></select><input class="form-input" data-field="amount" type="number" placeholder="Amount"><button class="bulk-remove" onclick="removeBulkRow(\''+service+'\','+r.index+')">×</button></div>').join("");
   updateBulkTotal(service);
 }
+function sparkleBulkScheduleDataServiceRetry(index,serviceID,token){
+  const row=sparkleBulkFindRow("data",index);if(!row)return;
+  if(row.availabilityRetryTimer)clearTimeout(row.availabilityRetryTimer);
+  row.availabilityRetryTimer=setTimeout(()=>{
+    const current=sparkleBulkFindRow("data",index);
+    if(!current||current.serviceID!==serviceID||current.planLoadToken!==token)return;
+    current.availabilityRetryTimer=null;
+    sparkleBulkLoadDataPlans(index,serviceID);
+  },DATA_SERVICE_AVAILABILITY_RECHECK_MS);
+}
 async function sparkleBulkLoadDataPlans(index,serviceID){
   const row=sparkleBulkFindRow("data",index);if(!row||!serviceID)return;
+  if(row.availabilityRetryTimer){clearTimeout(row.availabilityRetryTimer);row.availabilityRetryTimer=null;}
   const token=++row.planLoadToken;row.planLoading=true;row.planError="";row.plans=[];row.planValue="";row.plan="";row.validity="";row.amount="";renderBulkRows("data");
   try{
+    const available=await sparkleCheckDataServiceAvailability(serviceID);
+    const current=sparkleBulkFindRow("data",index);
+    if(!current||current.planLoadToken!==token||current.serviceID!==serviceID)return;
+    if(!available){
+      sparkleBulkDataPlanCache.delete(serviceID);
+      current.plans=[];current.planLoading=false;
+      current.planError="This service is temporarily unavailable. Sparkle will check again automatically.";
+      sparkleBulkScheduleDataServiceRetry(index,serviceID,token);
+      renderBulkRows("data");
+      return;
+    }
     let promise=sparkleBulkDataPlanCache.get(serviceID);
     if(!promise){promise=gsubzRequest("/api/plans/?service="+encodeURIComponent(serviceID),"GET").then(normalizePlans);sparkleBulkDataPlanCache.set(serviceID,promise);}
-    const plans=await promise;const current=sparkleBulkFindRow("data",index);
-    if(!current||current.planLoadToken!==token||current.serviceID!==serviceID)return;
-    current.plans=Array.isArray(plans)?plans:[];current.planLoading=false;
-    if(!current.plans.length)current.planError="No live plans returned. Choose another service or retry.";
+    const plans=await promise;const latest=sparkleBulkFindRow("data",index);
+    if(!latest||latest.planLoadToken!==token||latest.serviceID!==serviceID)return;
+    if(latest.availabilityRetryTimer){clearTimeout(latest.availabilityRetryTimer);latest.availabilityRetryTimer=null;}
+    latest.plans=Array.isArray(plans)?plans:[];latest.planLoading=false;
+    if(!latest.plans.length)latest.planError="No live plans returned. Choose another service or retry.";
   }catch(error){
     sparkleBulkDataPlanCache.delete(serviceID);const current=sparkleBulkFindRow("data",index);
-    if(!current||current.planLoadToken!==token)return;current.planLoading=false;current.planError="Could not load live plans. Select the service again to retry.";
+    if(!current||current.planLoadToken!==token)return;
+    current.planLoading=false;current.planError="We couldn't confirm this service is available. Sparkle will check again automatically.";
+    sparkleBulkScheduleDataServiceRetry(index,serviceID,token);
   }
   renderBulkRows("data");
 }
@@ -10140,9 +10232,11 @@ function sparkleBulkFieldChanged(element){
   const row=sparkleBulkFindRow(service,root.dataset.bulkIndex);if(!row)return;
   const field=element.dataset.field;
   if(field==="network"){
+    if(row.availabilityRetryTimer){clearTimeout(row.availabilityRetryTimer);row.availabilityRetryTimer=null;}
     row.network=element.value;row.networkManual=true;
     if(service==="data"){row.serviceID="";row.serviceLabel="";row.plans=[];row.planValue="";row.plan="";row.validity="";row.amount="";row.planError="";row.planLoadToken++;renderBulkRows(service);}
   }else if(field==="serviceID"&&service==="data"){
+    if(row.availabilityRetryTimer){clearTimeout(row.availabilityRetryTimer);row.availabilityRetryTimer=null;}
     row.serviceID=element.value;row.serviceLabel=(DATA_SERVICE_OPTIONS[row.network]||[]).find(o=>o.id===row.serviceID)?.label||"";
     if(row.serviceID)sparkleBulkLoadDataPlans(row.index,row.serviceID);
     else{row.plans=[];row.planValue="";row.plan="";row.validity="";row.amount="";renderBulkRows(service);}
