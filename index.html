@@ -8711,6 +8711,26 @@ async function loadDataPlans(serviceID){
       const mtnFallbacks=["mtn_sme","mtn_gifting","mtn_awoof"].filter(id=>id!==requestedServiceID);
       for(const fallback of mtnFallbacks){
         try{
+          let fallbackAvailable=false;
+          try{
+            fallbackAvailable=await sparkleCheckDataServiceAvailability(fallback);
+          }catch(fallbackStatusError){
+            if(!isRequestCurrent())return;
+            console.warn("MTN fallback availability check failed:",fallbackStatusError);
+            continue;
+          }
+          if(!isRequestCurrent())return;
+          if(!fallbackAvailable){
+            dataServiceAvailabilityCache[fallback]=false;
+            delete dataPlansCache[fallback];
+            delete dataPlansCacheUpdatedAt[fallback];
+            continue;
+          }
+          if(dataServiceAvailabilityCache[fallback]===false){
+            delete dataPlansCache[fallback];
+            delete dataPlansCacheUpdatedAt[fallback];
+          }
+          dataServiceAvailabilityCache[fallback]=true;
           const fallbackCacheFresh=Array.isArray(dataPlansCache[fallback])
             && Number.isFinite(Number(dataPlansCacheUpdatedAt[fallback]))
             && Date.now()-Number(dataPlansCacheUpdatedAt[fallback])<DATA_PLANS_CACHE_TTL_MS;
