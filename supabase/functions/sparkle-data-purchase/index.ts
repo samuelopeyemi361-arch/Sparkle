@@ -361,6 +361,25 @@ Deno.serve(async (req) => {
     }, 400);
   }
 
+  // Check supplier availability before PIN verification or wallet reservation.
+  // This protects against a stale plan card when GSubz has disabled a service.
+  let serviceStatus: any;
+  try {
+    const availabilityResponse = await fetch(
+      supabaseUrl + "/functions/v1/gsubz?action=service_status&service=" + encodeURIComponent(serviceID),
+      { method: "GET", headers: { apikey: anonKey, Authorization: authorization, Accept: "application/json" }, signal: AbortSignal.timeout(15000) },
+    );
+    serviceStatus = await availabilityResponse.json();
+    if (!availabilityResponse.ok || serviceStatus?.success !== true || typeof serviceStatus?.available !== "boolean") {
+      return reply({ success: false, status: "not_started", error: "We could not confirm this service is available. No payment was taken; please try again shortly." }, 502);
+    }
+    if (!serviceStatus.available) {
+      return reply({ success: false, status: "not_started", error: "This data service is temporarily unavailable. Please choose another service or check back shortly. No payment was taken." }, 409);
+    }
+  } catch {
+    return reply({ success: false, status: "not_started", error: "We could not confirm this service is available. No payment was taken; please try again shortly." }, 502);
+  }
+
   // Fetch the authoritative, server-calculated customer price. Data catalogue
   // responses expose only this price, never supplier cost or Sparkle's margin.
   let catalogue: any;
