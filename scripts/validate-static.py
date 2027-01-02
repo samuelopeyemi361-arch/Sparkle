@@ -193,7 +193,7 @@ def main():
         raise SystemExit("Data availability Edge Function sources are missing")
     gsubz_availability_source = gsubz_availability.read_text(encoding="utf-8")
     data_purchase_source = data_purchase.read_text(encoding="utf-8")
-    for marker in ('action === "service_status"', 'https://api.gsubz.com/api/category/'):
+    for marker in ('action === "service_status"', 'GSUBZ_BASE + "/api/category/"'):
         if marker not in gsubz_availability_source:
             raise SystemExit(f"Supplier data availability check is missing: {marker}")
     if "service_status" not in data_purchase_source:
