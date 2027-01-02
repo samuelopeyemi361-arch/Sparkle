@@ -185,6 +185,22 @@ def main():
         if not (ROOT / required).is_file():
             raise SystemExit(f"Required public asset missing: {required}")
 
+    # Data availability must be checked from the supplier's active-service list
+    # in the UI and again on the server before PIN verification or wallet reserve.
+    gsubz_availability = ROOT / "supabase/functions/gsubz/index.ts"
+    data_purchase = ROOT / "supabase/functions/sparkle-data-purchase/index.ts"
+    if not gsubz_availability.is_file() or not data_purchase.is_file():
+        raise SystemExit("Data availability Edge Function sources are missing")
+    gsubz_availability_source = gsubz_availability.read_text(encoding="utf-8")
+    data_purchase_source = data_purchase.read_text(encoding="utf-8")
+    for marker in ('action === "service_status"', 'GSUBZ_BASE + "/api/category/"'):
+        if marker not in gsubz_availability_source:
+            raise SystemExit(f"Supplier data availability check is missing: {marker}")
+    if "service_status" not in data_purchase_source:
+        raise SystemExit("Data purchases must verify supplier availability before checkout")
+    if "sparkleCheckDataServiceAvailability" not in html or "temporarily unavailable" not in html:
+        raise SystemExit("Data plan lists must hide unavailable services and explain the status")
+
     # Guard the most important Sparkle production invariants against regressions.
     checks = {
         "compact welcome modal": 'id="sparkle-login-welcome-modal"' in html,
